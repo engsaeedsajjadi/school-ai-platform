@@ -45,6 +45,8 @@ export type TenantAccess = {
   permissions: string[];
   school_ids: string[];
   region_ids: string[];
+  /** Schools where the caller may manage members; null = the whole tenant. */
+  member_school_ids: string[] | null;
   via_support_grant: boolean;
 };
 
@@ -360,10 +362,11 @@ export const api = {
     request<TenantBootstrapResult>("/platform/tenants", { method: "POST", body: JSON.stringify(input) }),
 
   totpSetup: () => request<TotpSetup>("/auth/mfa/totp/setup", { method: "POST" }),
-  totpEnable: (code: string) =>
-    request<User>("/auth/mfa/totp/enable", { method: "POST", body: JSON.stringify({ code }) }),
-  totpDisable: (code: string) =>
-    request<User>("/auth/mfa/totp/disable", { method: "POST", body: JSON.stringify({ code }) }),
+  // Changing a factor needs the account password too, so a stolen session cannot do it.
+  totpEnable: (code: string, password: string) =>
+    request<User>("/auth/mfa/totp/enable", { method: "POST", body: JSON.stringify({ code, password }) }),
+  totpDisable: (code: string, password: string) =>
+    request<User>("/auth/mfa/totp/disable", { method: "POST", body: JSON.stringify({ code, password }) }),
 
   tenantAccess: (tenantId: string) => request<TenantAccess>(`${t(tenantId)}/access`),
   listSchools: (tenantId: string) => request<School[]>(`${t(tenantId)}/schools`),

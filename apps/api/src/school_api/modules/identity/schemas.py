@@ -51,9 +51,13 @@ class MfaVerifyRequest(BaseModel):
     code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 
 
-class TotpCode(BaseModel):
+class TotpConfirm(BaseModel):
+    """Changing a factor needs fresh proof of both: the account password and a current code.
+    A stolen session alone cannot enrol an attacker's authenticator or remove the user's."""
+
     model_config = ConfigDict(extra="forbid")
     code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
+    password: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
 
 
 class TotpSetup(BaseModel):

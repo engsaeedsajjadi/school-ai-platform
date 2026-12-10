@@ -52,7 +52,7 @@ export function Field({
         {...input}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
-        className="min-h-11 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-base text-text placeholder:text-text-muted aria-[invalid=true]:border-danger"
+        className="min-h-11 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-base text-text placeholder:text-text-muted aria-[invalid=true]:border-danger"
       />
       {hint && !error ? (
         <p id={`${id}-hint`} className="text-xs text-text-muted">
@@ -94,7 +94,7 @@ export function Select({
         {...select}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="min-h-11 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-base text-text aria-[invalid=true]:border-danger"
+        className="min-h-11 w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-base text-text aria-[invalid=true]:border-danger"
       >
         {children}
       </select>

@@ -443,7 +443,22 @@ def test_access_endpoint_reports_roles_and_scope(
     assert r["permissions"] == ["academics.read", "tenant.read"]
     assert r["region_ids"] == []
     assert r["school_ids"] == [str(main_school(db, world.tenant_a).id)]
+    assert r["member_school_ids"] == []  # a teacher manages no members anywhere
     assert client.get(tenant_url(random_uuid(), "/access"), headers=auth(token)).status_code == 404
+
+
+def test_tenant_admin_with_a_school_membership_still_manages_every_school(
+    client: TestClient, world: World, db: Session
+) -> None:
+    """An organisation owner who also teaches at one school keeps tenant-wide member scope:
+    the assignable schools come from the effective scope, not from which rows carry a school."""
+    school = main_school(db, world.tenant_a)
+    grant(db, world.owner_a, world.tenant_a, "teacher", school=school)
+    db.commit()
+    token = login(client, "owner@a.example.com")
+    r = client.get(tenant_url(world.tenant_a.id, "/access"), headers=auth(token)).json()
+    assert r["school_ids"] == [str(school.id)]
+    assert r["member_school_ids"] is None
 
 
 # --- MFA -------------------------------------------------------------------------------------
@@ -455,12 +470,14 @@ def _enrol(client: TestClient, token: str) -> str:
     secret: str = setup.json()["secret"]
     assert setup.json()["otpauth_uri"].startswith("otpauth://totp/")
     wrong = client.post(
-        "/api/v1/auth/mfa/totp/enable", json={"code": "000000"}, headers=auth(token)
+        "/api/v1/auth/mfa/totp/enable",
+        json={"code": "000000", "password": PASSWORD},
+        headers=auth(token),
     )
     assert wrong.status_code == 422
     ok = client.post(
         "/api/v1/auth/mfa/totp/enable",
-        json={"code": totp.code_at(secret, time.time())},
+        json={"code": totp.code_at(secret, time.time()), "password": PASSWORD},
         headers=auth(token),
     )
     assert ok.status_code == 200 and ok.json()["mfa_enabled"] is True
@@ -562,16 +579,60 @@ def test_disable_mfa_requires_code(client: TestClient, world: World) -> None:
     secret = _enrol(client, token)
     assert (
         client.post(
-            "/api/v1/auth/mfa/totp/disable", json={"code": "000000"}, headers=auth(token)
+            "/api/v1/auth/mfa/totp/disable",
+            json={"code": "000000", "password": PASSWORD},
+            headers=auth(token),
         ).status_code
         == 422
     )
     r = client.post(
         "/api/v1/auth/mfa/totp/disable",
-        json={"code": totp.code_at(secret, time.time() + 30)},
+        json={"code": totp.code_at(secret, time.time() + 30), "password": PASSWORD},
         headers=auth(token),
     )
     assert r.status_code == 200 and r.json()["mfa_enabled"] is False
+
+
+def test_stolen_session_cannot_enrol_its_own_factor(client: TestClient, world: World) -> None:
+    """A session without the password cannot activate a secret it set up, so it cannot be
+    elevated to pwd+totp or lock the real user out of their account."""
+    token = login(client, "owner@a.example.com")
+    secret = client.post("/api/v1/auth/mfa/totp/setup", headers=auth(token)).json()["secret"]
+    r = client.post(
+        "/api/v1/auth/mfa/totp/enable",
+        json={"code": totp.code_at(secret, time.time()), "password": "not-the-password"},
+        headers=auth(token),
+    )
+    assert r.status_code == 422
+    me = client.get("/api/v1/auth/me", headers=auth(token)).json()
+    assert me["mfa_enabled"] is False
+    missing = client.post(
+        "/api/v1/auth/mfa/totp/enable",
+        json={"code": totp.code_at(secret, time.time())},
+        headers=auth(token),
+    )
+    assert missing.status_code == 422
+
+
+def test_disable_mfa_is_rate_limited(client: TestClient, world: World) -> None:
+    token = login(client, "owner@a.example.com")
+    secret = _enrol(client, token)
+    limit = get_settings().mfa_max_failures
+    for _ in range(limit):
+        r = client.post(
+            "/api/v1/auth/mfa/totp/disable",
+            json={"code": "000000", "password": PASSWORD},
+            headers=auth(token),
+        )
+        assert r.status_code == 422
+    # Even the right code is refused once the guesses are spent.
+    r = client.post(
+        "/api/v1/auth/mfa/totp/disable",
+        json={"code": totp.code_at(secret, time.time() + 30), "password": PASSWORD},
+        headers=auth(token),
+    )
+    assert r.status_code == 429
+    assert client.get("/api/v1/auth/me", headers=auth(token)).json()["mfa_enabled"] is True
 
 
 def test_totp_matches_rfc6238_vectors() -> None:

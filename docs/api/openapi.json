@@ -1413,6 +1413,21 @@
       "TenantAccessOut": {
         "description": "What the caller may do in this tenant; the UI uses it only to decide what to show.",
         "properties": {
+          "member_school_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member School Ids"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -1457,6 +1472,7 @@
           "permissions",
           "school_ids",
           "region_ids",
+          "member_school_ids",
           "via_support_grant"
         ],
         "title": "TenantAccessOut",
@@ -1706,19 +1722,27 @@
         "title": "TokenResponse",
         "type": "object"
       },
-      "TotpCode": {
+      "TotpConfirm": {
         "additionalProperties": false,
+        "description": "Changing a factor needs fresh proof of both: the account password and a current code.\nA stolen session alone cannot enrol an attacker's authenticator or remove the user's.",
         "properties": {
           "code": {
             "pattern": "^[0-9]{6}$",
             "title": "Code",
             "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
           }
         },
         "required": [
-          "code"
+          "code",
+          "password"
         ],
-        "title": "TotpCode",
+        "title": "TotpConfirm",
         "type": "object"
       },
       "TotpSetup": {
@@ -2081,7 +2105,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TotpCode"
+                "$ref": "#/components/schemas/TotpConfirm"
               }
             }
           },
@@ -2177,7 +2201,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TotpCode"
+                "$ref": "#/components/schemas/TotpConfirm"
               }
             }
           },

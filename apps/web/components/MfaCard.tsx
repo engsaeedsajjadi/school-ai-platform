@@ -19,6 +19,8 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | undefined>();
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | undefined>();
   const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -41,15 +43,17 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
   async function confirm(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const v = validateCode(code);
+    const pv = password ? undefined : "رمز عبور فعلی را وارد کنید.";
     setCodeError(v);
-    if (v) return;
+    setPasswordError(pv);
+    if (v || pv) return;
     setBusy(true);
     setMessage(null);
     try {
       const updated =
         step.kind === "disable"
-          ? await api.totpDisable(normalizeCode(code))
-          : await api.totpEnable(normalizeCode(code));
+          ? await api.totpDisable(normalizeCode(code), password)
+          : await api.totpEnable(normalizeCode(code), password);
       onUserChange(updated);
       setMessage({
         tone: "success",
@@ -60,6 +64,7 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
       fail(err);
     } finally {
       setCode("");
+      setPassword("");
       setBusy(false);
     }
   }
@@ -109,11 +114,23 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
                     باز کردن در برنامه (روی گوشی)
                   </a>
                 </li>
-                <li>کد ۶ رقمی‌ای که برنامه نشان می‌دهد را وارد کنید.</li>
+                <li>رمز عبور فعلی و کد ۶ رقمی‌ای که برنامه نشان می‌دهد را وارد کنید.</li>
               </ol>
             ) : (
-              <p className="text-text-muted">برای غیرفعال‌سازی، کد فعلی برنامه احراز هویت را وارد کنید.</p>
+              <p className="text-text-muted">
+                برای غیرفعال‌سازی، رمز عبور و کد فعلی برنامه احراز هویت را وارد کنید.
+              </p>
             )}
+            <Field
+              id="mfa-password"
+              label="رمز عبور فعلی"
+              type="password"
+              autoComplete="current-password"
+              dir="ltr"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={passwordError}
+            />
             <Field
               id="mfa-code"
               label="کد تأیید"
@@ -135,7 +152,9 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
                 onClick={() => {
                   setStep({ kind: "idle" });
                   setCode("");
+                  setPassword("");
                   setCodeError(undefined);
+                  setPasswordError(undefined);
                 }}
               >
                 انصراف

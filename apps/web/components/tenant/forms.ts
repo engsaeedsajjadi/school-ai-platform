@@ -1,5 +1,5 @@
 /** Client-side checks that mirror the API's validation, so mistakes show next to the field. */
-import type { MemberInput, RegionInput, SchoolInput, SupportGrantInput } from "@/lib/api";
+import type { MemberInput, RegionInput, School, SchoolInput, SupportGrantInput, TenantAccess } from "@/lib/api";
 import { parseJalaliDate, toLatinDigits } from "@/lib/date";
 import { regionParentKind, regionScopedRoles, schoolScopedRoles } from "@/lib/messages";
 
@@ -75,4 +75,10 @@ export function validateDated(v: DatedForm): {
 export function parseWholeNumber(text: string): number | null {
   const t = toLatinDigits(text.trim());
   return /^\d+$/.test(t) ? Number(t) : null;
+}
+
+/** Schools the caller may add members to, from the API's effective scope (null = all). */
+export function assignableSchools(access: Pick<TenantAccess, "member_school_ids">, schools: School[]): School[] {
+  const scope = access.member_school_ids;
+  return scope === null ? schools : schools.filter((s) => scope.includes(s.id));
 }

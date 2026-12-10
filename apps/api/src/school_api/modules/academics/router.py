@@ -50,7 +50,9 @@ def _school(permission: Permission, dep: Callable[..., TenantAccess]):  # type: 
     """Resolve the path school inside the caller's scope for `permission` (404 otherwise)."""
 
     def _dep(
-        school_id: uuid.UUID, access: TenantAccess = Depends(dep), db: Session = Depends(get_db)
+        school_id: uuid.UUID,
+        access: TenantAccess = Depends(dep),
+        db: Session = Depends(get_db, scope="function"),
     ) -> tuple[TenantAccess, School]:
         return access, service.require_school(db, access, permission, school_id)
 
@@ -84,13 +86,15 @@ def _audit(
 
 
 @router.get(S + "/academic-years", response_model=list[AcademicYearOut])
-def list_years(ctx: Ctx = ReadCtx, db: Session = Depends(get_db)) -> list[AcademicYearOut]:
+def list_years(
+    ctx: Ctx = ReadCtx, db: Session = Depends(get_db, scope="function")
+) -> list[AcademicYearOut]:
     return [AcademicYearOut.model_validate(y) for y in service.list_years(db, ctx[1])]
 
 
 @router.post(S + "/academic-years", response_model=AcademicYearOut, status_code=201)
 def create_year(
-    body: AcademicYearCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db)
+    body: AcademicYearCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db, scope="function")
 ) -> AcademicYearOut:
     year = service.create_year(db, ctx[1], body)
     _audit(db, ctx, "academic_year.created", "academic_year", year.id)
@@ -99,7 +103,7 @@ def create_year(
 
 @router.post(S + "/academic-years/{year_id}/activate", response_model=AcademicYearOut)
 def activate_year(
-    year_id: uuid.UUID, ctx: Ctx = ManageCtx, db: Session = Depends(get_db)
+    year_id: uuid.UUID, ctx: Ctx = ManageCtx, db: Session = Depends(get_db, scope="function")
 ) -> AcademicYearOut:
     year = service.activate_year(db, ctx[1], year_id)
     _audit(db, ctx, "academic_year.activated", "academic_year", year.id)
@@ -108,14 +112,17 @@ def activate_year(
 
 @router.get(S + "/academic-years/{year_id}/terms", response_model=list[TermOut])
 def list_terms(
-    year_id: uuid.UUID, ctx: Ctx = ReadCtx, db: Session = Depends(get_db)
+    year_id: uuid.UUID, ctx: Ctx = ReadCtx, db: Session = Depends(get_db, scope="function")
 ) -> list[TermOut]:
     return [TermOut.model_validate(t) for t in service.list_terms(db, ctx[1], year_id)]
 
 
 @router.post(S + "/academic-years/{year_id}/terms", response_model=TermOut, status_code=201)
 def create_term(
-    year_id: uuid.UUID, body: TermCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db)
+    year_id: uuid.UUID,
+    body: TermCreate,
+    ctx: Ctx = ManageCtx,
+    db: Session = Depends(get_db, scope="function"),
 ) -> TermOut:
     term = service.create_term(db, ctx[1], year_id, body)
     _audit(db, ctx, "term.created", "term", term.id)
@@ -126,13 +133,15 @@ def create_term(
 
 
 @router.get(S + "/grade-levels", response_model=list[GradeLevelOut])
-def list_grade_levels(ctx: Ctx = ReadCtx, db: Session = Depends(get_db)) -> list[GradeLevelOut]:
+def list_grade_levels(
+    ctx: Ctx = ReadCtx, db: Session = Depends(get_db, scope="function")
+) -> list[GradeLevelOut]:
     return [GradeLevelOut.model_validate(g) for g in service.list_grade_levels(db, ctx[1])]
 
 
 @router.post(S + "/grade-levels", response_model=GradeLevelOut, status_code=201)
 def create_grade_level(
-    body: GradeLevelCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db)
+    body: GradeLevelCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db, scope="function")
 ) -> GradeLevelOut:
     row = service.create_grade_level(db, ctx[1], body)
     _audit(db, ctx, "grade_level.created", "grade_level", row.id)
@@ -140,13 +149,15 @@ def create_grade_level(
 
 
 @router.get(S + "/fields", response_model=list[FieldOut])
-def list_fields(ctx: Ctx = ReadCtx, db: Session = Depends(get_db)) -> list[FieldOut]:
+def list_fields(
+    ctx: Ctx = ReadCtx, db: Session = Depends(get_db, scope="function")
+) -> list[FieldOut]:
     return [FieldOut.model_validate(f) for f in service.list_fields(db, ctx[1])]
 
 
 @router.post(S + "/fields", response_model=FieldOut, status_code=201)
 def create_field(
-    body: FieldCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db)
+    body: FieldCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db, scope="function")
 ) -> FieldOut:
     row = service.create_field(db, ctx[1], body)
     _audit(db, ctx, "field.created", "field", row.id)
@@ -154,13 +165,15 @@ def create_field(
 
 
 @router.get(S + "/subjects", response_model=list[SubjectOut])
-def list_subjects(ctx: Ctx = ReadCtx, db: Session = Depends(get_db)) -> list[SubjectOut]:
+def list_subjects(
+    ctx: Ctx = ReadCtx, db: Session = Depends(get_db, scope="function")
+) -> list[SubjectOut]:
     return [SubjectOut.model_validate(s) for s in service.list_subjects(db, ctx[1])]
 
 
 @router.post(S + "/subjects", response_model=SubjectOut, status_code=201)
 def create_subject(
-    body: SubjectCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db)
+    body: SubjectCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db, scope="function")
 ) -> SubjectOut:
     row = service.create_subject(db, ctx[1], body)
     _audit(db, ctx, "subject.created", "subject", row.id)
@@ -174,14 +187,14 @@ def create_subject(
 def list_classrooms(
     academic_year_id: uuid.UUID | None = Query(default=None),
     ctx: Ctx = ReadCtx,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> list[ClassroomOut]:
     return service.list_classrooms(db, ctx[1], academic_year_id)
 
 
 @router.post(S + "/classrooms", response_model=ClassroomOut, status_code=201)
 def create_classroom(
-    body: ClassroomCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db)
+    body: ClassroomCreate, ctx: Ctx = ManageCtx, db: Session = Depends(get_db, scope="function")
 ) -> ClassroomOut:
     row = service.create_classroom(db, ctx[1], body)
     _audit(db, ctx, "classroom.created", "classroom", row.id)
@@ -190,7 +203,7 @@ def create_classroom(
 
 @router.get(S + "/classrooms/{classroom_id}/enrollments", response_model=list[EnrollmentOut])
 def roster(
-    classroom_id: uuid.UUID, ctx: Ctx = ReadCtx, db: Session = Depends(get_db)
+    classroom_id: uuid.UUID, ctx: Ctx = ReadCtx, db: Session = Depends(get_db, scope="function")
 ) -> list[EnrollmentOut]:
     return service.roster(db, ctx[0], ctx[1], classroom_id)
 
@@ -202,7 +215,7 @@ def enroll(
     classroom_id: uuid.UUID,
     body: EnrollmentCreate,
     ctx: Ctx = EnrollCtx,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> EnrollmentOut:
     row = service.enroll(db, ctx[1], classroom_id, body.student_user_id)
     _audit(db, ctx, "enrollment.created", "enrollment", row.id, classroom_id=row.classroom_id)
@@ -214,7 +227,7 @@ def transfer(
     enrollment_id: uuid.UUID,
     body: EnrollmentTransfer,
     ctx: Ctx = EnrollCtx,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> EnrollmentOut:
     row = service.transfer(db, ctx[1], enrollment_id, body.classroom_id)
     _audit(
@@ -231,7 +244,7 @@ def transfer(
 
 @router.post(S + "/enrollments/{enrollment_id}/withdraw", response_model=EnrollmentOut)
 def withdraw(
-    enrollment_id: uuid.UUID, ctx: Ctx = EnrollCtx, db: Session = Depends(get_db)
+    enrollment_id: uuid.UUID, ctx: Ctx = EnrollCtx, db: Session = Depends(get_db, scope="function")
 ) -> EnrollmentOut:
     row = service.withdraw(db, ctx[1], enrollment_id)
     _audit(db, ctx, "enrollment.withdrawn", "enrollment", row.id)
@@ -243,14 +256,16 @@ def withdraw(
 
 @router.get(S + "/teacher-assignments", response_model=list[TeacherAssignmentOut])
 def list_assignments(
-    ctx: Ctx = ReadCtx, db: Session = Depends(get_db)
+    ctx: Ctx = ReadCtx, db: Session = Depends(get_db, scope="function")
 ) -> list[TeacherAssignmentOut]:
     return service.list_assignments(db, ctx[1])
 
 
 @router.post(S + "/teacher-assignments", response_model=TeacherAssignmentOut, status_code=201)
 def create_assignment(
-    body: TeacherAssignmentCreate, ctx: Ctx = AssignCtx, db: Session = Depends(get_db)
+    body: TeacherAssignmentCreate,
+    ctx: Ctx = AssignCtx,
+    db: Session = Depends(get_db, scope="function"),
 ) -> TeacherAssignmentOut:
     row = service.create_assignment(db, ctx[1], body)
     _audit(
@@ -266,7 +281,7 @@ def create_assignment(
 
 @router.delete(S + "/teacher-assignments/{assignment_id}", status_code=204)
 def delete_assignment(
-    assignment_id: uuid.UUID, ctx: Ctx = AssignCtx, db: Session = Depends(get_db)
+    assignment_id: uuid.UUID, ctx: Ctx = AssignCtx, db: Session = Depends(get_db, scope="function")
 ) -> Response:
     row = service.delete_assignment(db, ctx[1], assignment_id)
     _audit(
@@ -285,6 +300,6 @@ def delete_assignment(
 
 @router.get("/my-classes", response_model=list[MyClassOut])
 def my_classes(
-    access: TenantAccess = Depends(TENANT_READ), db: Session = Depends(get_db)
+    access: TenantAccess = Depends(TENANT_READ), db: Session = Depends(get_db, scope="function")
 ) -> list[MyClassOut]:
     return service.my_classes(db, access)

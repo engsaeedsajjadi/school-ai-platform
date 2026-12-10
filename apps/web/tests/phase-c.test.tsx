@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LoginForm, normalizeCode, validateCode } from "@/components/LoginForm";
 import { groupSecret, MfaCard } from "@/components/MfaCard";
-import { validateMember, validateSchool, validateSupportGrant } from "@/components/tenant/forms";
-import { ApiError, api, login, setAccessToken, type User } from "@/lib/api";
+import { assignableSchools, validateMember, validateSchool, validateSupportGrant } from "@/components/tenant/forms";
+import { ApiError, api, login, setAccessToken, type School, type User } from "@/lib/api";
 
 const challenge = { mfa_required: true as const, mfa_token: "challenge-token", expires_in: 300 };
 
@@ -97,20 +97,24 @@ describe("api client MFA branch", () => {
 
 describe("MFA card", () => {
   it("enrols: shows the key, then enables with the code", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(json(200, { secret: "ABCDEFGHIJKLMNOP", otpauth_uri: "otpauth://totp/x?secret=ABCD" }))
-        .mockResolvedValueOnce(json(200, { ...user, mfa_enabled: true })),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, { secret: "ABCDEFGHIJKLMNOP", otpauth_uri: "otpauth://totp/x?secret=ABCD" }))
+      .mockResolvedValueOnce(json(200, { ...user, mfa_enabled: true }));
+    vi.stubGlobal("fetch", fetchMock);
     const onUserChange = vi.fn();
     render(<MfaCard user={user} onUserChange={onUserChange} />);
     await userEvent.click(screen.getByRole("button", { name: "فعال‌سازی" }));
     expect(await screen.findByText("ABCD EFGH IJKL MNOP")).toBeTruthy();
     await userEvent.type(screen.getByLabelText("کد تأیید"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "تأیید" }));
+    // The password is required before anything is sent.
+    expect(await screen.findByText("رمز عبور فعلی را وارد کنید.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await userEvent.type(screen.getByLabelText("رمز عبور فعلی"), "current-password");
+    await userEvent.click(screen.getByRole("button", { name: "تأیید" }));
     expect(await screen.findByText("ورود دومرحله‌ای فعال شد.")).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({ code: "123456", password: "current-password" });
     expect(onUserChange).toHaveBeenCalledWith(expect.objectContaining({ mfa_enabled: true }));
   });
 
@@ -122,6 +126,22 @@ describe("MFA card", () => {
 
   it("groups secrets", () => {
     expect(groupSecret("ABCDEFGHI")).toBe("ABCD EFGH I");
+  });
+});
+
+describe("assignable schools", () => {
+  const schools = [
+    { id: "s1", name: "الف" },
+    { id: "s2", name: "ب" },
+  ] as School[];
+
+  it("tenant-wide scope offers every school, even with a school membership", () => {
+    expect(assignableSchools({ member_school_ids: null }, schools).map((s) => s.id)).toEqual(["s1", "s2"]);
+  });
+
+  it("school scope offers only those schools; no scope offers none", () => {
+    expect(assignableSchools({ member_school_ids: ["s2"] }, schools).map((s) => s.id)).toEqual(["s2"]);
+    expect(assignableSchools({ member_school_ids: [] }, schools)).toEqual([]);
   });
 });
 

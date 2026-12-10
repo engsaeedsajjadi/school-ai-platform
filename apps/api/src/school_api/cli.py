@@ -33,6 +33,10 @@ def _read_password(env: str = PASSWORD_ENV) -> str:
     return pw
 
 
+# Fixed key for pg_advisory_xact_lock; any constant works as long as it is not reused.
+_BOOTSTRAP_LOCK_KEY = 0x5C4001_B007
+
+
 def bootstrap_admin(email: str, display_name: str) -> int:
     """Create the first platform super admin. Refuses if one already exists."""
     try:
@@ -43,6 +47,9 @@ def bootstrap_admin(email: str, display_name: str) -> int:
         print("Invalid email address.")
         return 1
     with get_sessionmaker()() as db:
+        # Serialise concurrent bootstraps: the check-then-insert below is only atomic while
+        # this transaction-scoped lock is held, so two runs cannot both see "no admin yet".
+        db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _BOOTSTRAP_LOCK_KEY})
         existing = db.scalar(select(User.id).where(User.platform_role == "platform_super_admin"))
         if existing is not None:
             print("A platform super admin already exists; refusing to create another.")

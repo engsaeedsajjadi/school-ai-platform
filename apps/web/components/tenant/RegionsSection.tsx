@@ -91,7 +91,7 @@ export function RegionsSection({
                 <td className={td}>
                   <select
                     aria-label={`منطقه ${s.name}`}
-                    className="min-h-11 rounded-[var(--radius-md)] border border-border bg-surface px-2 text-sm"
+                    className="min-h-11 max-w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface px-2 text-sm"
                     value={s.region_id ?? ""}
                     disabled={busy}
                     onChange={(e) => void move(s, e.target.value)}

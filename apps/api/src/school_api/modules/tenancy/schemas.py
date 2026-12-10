@@ -76,6 +76,9 @@ class TenantAccessOut(BaseModel):
     permissions: list[str]
     school_ids: list[uuid.UUID]
     region_ids: list[uuid.UUID]
+    # Schools where the caller may add or change members; null = every school in the tenant.
+    # Derived from the effective permission scope, not from which memberships carry a school.
+    member_school_ids: list[uuid.UUID] | None
     via_support_grant: bool
 
 

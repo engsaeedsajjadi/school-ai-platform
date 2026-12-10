@@ -107,6 +107,9 @@ test("school year, class, enrollment and teacher assignment end to end", async (
   await expect(academicsCard.getByRole("region", { name: "تخصیص معلم به کلاس و درس" }).getByRole("table")).toContainText(
     "معلم آزمایشی",
   );
+  // Long names in pickers must not widen the page: on a phone that zooms the page out.
+  const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
   await signOut(page);
 
   // Teacher: sees the class in "my classes" and its roster, but cannot change the structure.

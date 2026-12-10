@@ -29,7 +29,7 @@ import {
 } from "@/lib/messages";
 
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
-import { validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
+import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
 import { AcademicsSection } from "./AcademicsSection";
 import { PersonPicker } from "./PersonPicker";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
@@ -230,8 +230,9 @@ function MembersSection({
       : m.school_id
         ? (schoolList.find((s) => s.id === m.school_id)?.name ?? "—")
         : "همه مدارس";
-  // Tenant-wide admins may assign any school; school admins only their own.
-  const assignable = access.school_ids.length ? schoolList.filter((s) => access.school_ids.includes(s.id)) : schoolList;
+  // Tenant-wide admins may assign any school; school admins only their own. The API derives
+  // this from the effective permission scope, so an owner who also teaches somewhere keeps all.
+  const assignable = assignableSchools(access, schoolList);
   const empty: MemberInput = {
     email: "",
     display_name: "",

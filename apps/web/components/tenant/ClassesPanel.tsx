@@ -256,7 +256,7 @@ function RosterPanel({
                       <div className="flex flex-wrap items-end gap-2">
                         <select
                           aria-label={`کلاس مقصد برای ${r.student_name}`}
-                          className="min-h-11 rounded-[var(--radius-md)] border border-border bg-surface px-2 text-sm"
+                          className="min-h-11 max-w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface px-2 text-sm"
                           value={targets[r.id] ?? ""}
                           onChange={(e) => setTargets({ ...targets, [r.id]: e.target.value })}
                         >
