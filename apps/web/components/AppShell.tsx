@@ -11,13 +11,24 @@ import { Button } from "./ui";
 
 /** Signed-in page frame: sends anonymous visitors to /login and renders the shared header. */
 export function AppShell({ children }: { children: (user: User) => ReactNode }) {
-  const { status, user, signOut } = useAuth();
+  const { status, user, signOut, retry } = useAuth();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (status === "anonymous") router.replace("/login");
   }, [status, router]);
+
+  if (status === "unavailable") {
+    return (
+      <main className="grid min-h-dvh place-items-center px-4">
+        <div className="flex max-w-sm flex-col items-center gap-4 text-center" role="alert">
+          <p className="text-sm">ارتباط با سرور برقرار نشد. ممکن است نشست شما هنوز معتبر باشد؛ دوباره تلاش کنید.</p>
+          <Button onClick={retry}>تلاش دوباره</Button>
+        </div>
+      </main>
+    );
+  }
 
   if (status !== "authenticated") {
     return (
