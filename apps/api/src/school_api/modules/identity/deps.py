@@ -13,6 +13,7 @@ from school_api.core.config import Settings, get_settings
 from school_api.core.errors import forbidden, unauthorized
 from school_api.core.security import decode_access_token
 from school_api.db.session import get_db
+from school_api.modules.audit import service as audit
 from school_api.modules.identity.models import AuthSession, User
 
 _bearer = HTTPBearer(auto_error=False)
@@ -53,8 +54,19 @@ def get_principal(
 
 
 def require_platform_permission(permission: Permission):  # type: ignore[no-untyped-def]
-    def _dep(principal: Principal = Depends(get_principal)) -> Principal:
+    def _dep(
+        principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
+    ) -> Principal:
         if permission not in principal.platform_permissions:
+            # A refused privileged attempt belongs on the audit trail (threat model R1).
+            audit.record(
+                db,
+                "authz.denied",
+                "denied",
+                actor_user_id=principal.user.id,
+                details={"permission": permission.value},
+            )
+            db.commit()
             raise forbidden()
         return principal
 

@@ -37,6 +37,17 @@ def test_committed_openapi_contract_is_current() -> None:
     )
 
 
+def test_bootstrap_admin_stores_the_address_login_will_look_up(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An internationalised domain typed in Punycode: login normalises it to Unicode before
+    # the lookup, so the stored address must be the normalised one too.
+    monkeypatch.setenv(cli.PASSWORD_ENV, "bootstrap-password-long")
+    email = "Ops@XN--MGBH0FB.example.com"
+    assert cli.main(["bootstrap-admin", "--email", email, "--display-name", "Ops"]) == 0
+    login(client, email, "bootstrap-password-long")
+
+
 def test_bootstrap_admin_rejects_malformed_email(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(cli.PASSWORD_ENV, "bootstrap-password-long")
     assert cli.main(["bootstrap-admin", "--email", "admin", "--display-name", "A"]) == 1
