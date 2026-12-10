@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""License gate for production dependencies (docs/security/LICENSE_POLICY.md).
+
+Usage:
+  pip-licenses --from=mixed --format=json > py.json
+  pnpm --dir apps/web licenses list --prod --json > node.json
+  python3 scripts/check_licenses.py --python py.json --node node.json
+Exits non-zero if any production dependency has a license that is neither allowed nor an
+explicitly reviewed exception.
+"""
+
+import argparse
+import json
+import re
+import sys
+
+ALLOWED = {
+    "MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "PSF-2.0",
+    "Python-2.0", "Unlicense", "0BSD", "CC0-1.0", "BlueOak-1.0.0",
+    "OFL-1.1",     # fonts
+    "CC-BY-4.0",   # caniuse-lite data
+}
+# Reviewed copyleft exceptions: used unmodified, dynamically linked/imported, license text shipped.
+REVIEWED = {
+    "psycopg": "LGPL-3.0-only",
+    "psycopg-binary": "LGPL-3.0-only",
+    "@img/sharp-libvips-linux-x64": "LGPL-3.0-or-later",
+    "@img/sharp-libvips-linuxmusl-x64": "LGPL-3.0-or-later",
+    "@img/sharp-libvips-linux-arm64": "LGPL-3.0-or-later",
+    "@img/sharp-libvips-linuxmusl-arm64": "LGPL-3.0-or-later",
+    "@img/sharp-libvips-darwin-arm64": "LGPL-3.0-or-later",
+}
+IGNORED_PACKAGES = {"school-api", "pip-licenses", "prettytable", "wcwidth"}
+ALIASES = {
+    "MIT License": "MIT", "Apache Software License": "Apache-2.0", "BSD License": "BSD-3-Clause",
+    "The Unlicense (Unlicense)": "Unlicense", "ISC License (ISCL)": "ISC",
+}
+
+
+def _ids(expr: str) -> list[list[str]]:
+    """Split 'A OR B' alternatives and '; '-separated classifier lists into SPDX ids."""
+    alternatives = re.split(r"\s+OR\s+", expr.strip("() "))
+    return [[ALIASES.get(p.strip(), p.strip()) for p in alt.split(";") if p.strip()]
+            for alt in alternatives]
+
+
+def ok(name: str, expr: str) -> bool:
+    if name in REVIEWED:
+        return REVIEWED[name] in expr
+    return any(all(i in ALLOWED for i in alt) for alt in _ids(expr))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--python")
+    ap.add_argument("--node")
+    args = ap.parse_args()
+    problems: list[str] = []
+    if args.python:
+        with open(args.python) as f:
+            for pkg in json.load(f):
+                if pkg["Name"] not in IGNORED_PACKAGES and not ok(pkg["Name"], pkg["License"]):
+                    problems.append(f"python {pkg['Name']}=={pkg['Version']}: {pkg['License']}")
+    if args.node:
+        with open(args.node) as f:
+            for lic, pkgs in json.load(f).items():
+                for pkg in pkgs:
+                    if not ok(pkg["name"], lic):
+                        problems.append(f"node {pkg['name']}: {lic}")
+    for p in problems:
+        print(f"NOT ALLOWED  {p}")
+    print(f"license check: {'FAILED' if problems else 'ok'} ({len(problems)} problem(s))")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
