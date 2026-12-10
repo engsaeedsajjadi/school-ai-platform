@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, api, login, refreshSession, request, setAccessToken } from "@/lib/api";
+import { ApiError, api, login, onSessionExpired, refreshSession, request, setAccessToken } from "@/lib/api";
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -65,5 +65,15 @@ describe("api client", () => {
       json(503, { status: "not_ready", version: "0.1.0", checks: { database: "ok", redis: "fail" } }),
     ));
     await expect(api.readiness()).resolves.toMatchObject({ status: "not_ready" });
+  });
+
+  it("reports a lost session when refresh cannot restore it", async () => {
+    setAccessToken("expired");
+    const lost = vi.fn();
+    const unsubscribe = onSessionExpired(lost);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: { code: "unauthorized" } })));
+    await expect(request("/auth/me")).rejects.toMatchObject({ status: 401 });
+    expect(lost).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 });

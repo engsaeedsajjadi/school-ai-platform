@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { login as apiLogin, logout as apiLogout, refreshSession, type User } from "@/lib/api";
+import { login as apiLogin, logout as apiLogout, onSessionExpired, refreshSession, type User } from "@/lib/api";
 
 type AuthState =
   | { status: "loading"; user: null }
@@ -32,6 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  // A session revoked or expired while the app is open sends the user back to login.
+  useEffect(() => onSessionExpired(() => setState({ status: "anonymous", user: null })), []);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const data = await apiLogin(email, password);

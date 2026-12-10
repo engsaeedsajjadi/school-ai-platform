@@ -35,3 +35,13 @@ def test_committed_openapi_contract_is_current() -> None:
     assert committed.read_text(encoding="utf-8") == cli.openapi_document(), (
         "API changed: run `uv run school-api openapi > ../../docs/api/openapi.json`"
     )
+
+
+def test_bootstrap_admin_rejects_malformed_email(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(cli.PASSWORD_ENV, "bootstrap-password-long")
+    assert cli.main(["bootstrap-admin", "--email", "admin", "--display-name", "A"]) == 1
+    # The refusal leaves the bootstrap path open for a valid address.
+    assert (
+        cli.main(["bootstrap-admin", "--email", "admin@ops.example.com", "--display-name", "A"])
+        == 0
+    )

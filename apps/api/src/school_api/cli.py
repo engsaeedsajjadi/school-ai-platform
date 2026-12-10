@@ -6,6 +6,7 @@ import json
 import os
 import sys
 
+from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select
 
 from school_api.core.security import MIN_PASSWORD_LENGTH, hash_password
@@ -14,6 +15,7 @@ from school_api.modules.audit import service as audit
 from school_api.modules.identity.models import User
 from school_api.modules.identity.service import normalize_email
 
+_EMAIL: TypeAdapter[EmailStr] = TypeAdapter(EmailStr)
 PASSWORD_ENV = "SCHOOL_BOOTSTRAP_ADMIN_PASSWORD"  # noqa: S105  # env var name, not a value
 
 
@@ -32,6 +34,12 @@ def _read_password() -> str:
 
 def bootstrap_admin(email: str, display_name: str) -> int:
     """Create the first platform super admin. Refuses if one already exists."""
+    try:
+        # Same rule as the login endpoint, so the stored address can actually sign in.
+        _EMAIL.validate_python(email)
+    except ValidationError:
+        print("Invalid email address.")
+        return 1
     with get_sessionmaker()() as db:
         existing = db.scalar(select(User.id).where(User.platform_role == "platform_super_admin"))
         if existing is not None:
