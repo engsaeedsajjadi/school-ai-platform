@@ -35,7 +35,7 @@ class Principal:
         return platform_permissions(self.user.platform_role)
 
 
-def get_principal(
+def get_principal_allowing_password_change(
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
@@ -58,6 +58,16 @@ def get_principal(
         raise unauthorized("Session is no longer valid")
     set_user(db, user.id)  # RLS: rows about this user are visible in this transaction
     return Principal(user=user, session_id=session.id, amr=session.amr)
+
+
+def get_principal(
+    principal: Principal = Depends(get_principal_allowing_password_change),
+) -> Principal:
+    """Every endpoint except /auth/me, /auth/logout and /auth/password: a temporary
+    password (bulk import) has to be replaced before the account can do anything else."""
+    if principal.user.must_change_password:
+        raise AppError(403, "password_change_required", "Change your temporary password first")
+    return principal
 
 
 def require_platform_permission(permission: Permission):  # type: ignore[no-untyped-def]

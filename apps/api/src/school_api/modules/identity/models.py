@@ -41,6 +41,11 @@ class User(UUIDPk, CreatedAt, Base):
         Boolean, nullable=False, default=True, server_default="true"
     )
     platform_role: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Set for accounts created with a temporary password (bulk import): every endpoint except
+    # /auth/me, /auth/logout and /auth/password refuses the session until it is changed.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     # TOTP secret, AES-GCM encrypted with SCHOOL_DATA_ENCRYPTION_KEY. Set during enrolment;
     # MFA is enforced only once mfa_enabled_at is set.
     mfa_totp_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -3,6 +3,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from school_api.core.security import MIN_PASSWORD_LENGTH
+
 Email = Annotated[EmailStr, Field(max_length=320)]
 
 
@@ -28,6 +30,13 @@ class UserOut(BaseModel):
     permissions: list[str]
     memberships: list[MembershipOut]
     mfa_enabled: bool
+    must_change_password: bool
+
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
+    new_password: Annotated[str, StringConstraints(min_length=MIN_PASSWORD_LENGTH, max_length=1024)]
 
 
 class TokenResponse(BaseModel):

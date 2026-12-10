@@ -125,6 +125,19 @@ def revoke_session(session: AuthSession, reason: str) -> None:
         session.revoked_reason = reason
 
 
+def revoke_other_sessions(db: Session, user_id: uuid.UUID, keep: uuid.UUID) -> int:
+    sessions = db.scalars(
+        select(AuthSession).where(
+            AuthSession.user_id == user_id,
+            AuthSession.revoked_at.is_(None),
+            AuthSession.id != keep,
+        )
+    ).all()
+    for session in sessions:
+        revoke_session(session, "password_changed")
+    return len(sessions)
+
+
 def active_memberships(db: Session, user_id: uuid.UUID) -> list[tuple[Membership, Tenant]]:
     rows = db.execute(
         select(Membership, Tenant)
@@ -156,4 +169,5 @@ def user_out(db: Session, user: User) -> UserOut:
             for m, t in active_memberships(db, user.id)
         ],
         mfa_enabled=user.mfa_enabled_at is not None,
+        must_change_password=user.must_change_password,
     )

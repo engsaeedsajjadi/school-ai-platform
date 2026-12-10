@@ -29,7 +29,7 @@ def test_downgrade_and_upgrade_roundtrip() -> None:
     command.upgrade(cfg, "head")
     _ensure_app_role()  # tables were re-created: grant the app role again
     with get_engine().connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0005"
 
 
 def test_upgrade_backfills_school_for_v1_school_roles() -> None:
@@ -141,3 +141,30 @@ def test_user_with_audit_history_cannot_be_hard_deleted(db: Session) -> None:
     with pytest.raises(IntegrityError, match="fk_audit_events_actor_user_id_users"):
         db.execute(text("DELETE FROM users WHERE id = :u"), {"u": user.id})
     db.rollback()
+
+
+def test_downgrade_disables_accounts_still_on_a_temporary_password(db: Session) -> None:
+    """Before 0005 nothing forces a temporary password to be changed."""
+    temp = make_user(db, "temp@a.example.com")
+    temp.must_change_password = True
+    make_user(db, "normal@a.example.com")
+    db.commit()
+    cfg = alembic_config()
+    from tests.conftest import admin_engine
+
+    try:
+        command.downgrade(cfg, "0004")
+        with admin_engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT email, is_active FROM users WHERE email LIKE '%@a.example.com' "
+                    "ORDER BY email"
+                )
+            ).all()
+    finally:
+        command.upgrade(cfg, "head")
+        _ensure_app_role()
+    assert [tuple(r) for r in rows] == [
+        ("normal@a.example.com", True),
+        ("temp@a.example.com", False),
+    ]
