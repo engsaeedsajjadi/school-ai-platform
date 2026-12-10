@@ -1,0 +1,16 @@
+# Architecture Decision Records
+
+قالب هر ADR: Context، Options، Decision، Consequences، Security impact، Migration plan، Date.
+وضعیت‌ها: Proposed، Accepted، Superseded.
+
+| # | عنوان | وضعیت |
+|---|---|---|
+| [0001](0001-monorepo-layout-and-tooling.md) | ساختار monorepo و ابزارها | Accepted |
+| [0002](0002-core-api-modular-monolith.md) | Core API: FastAPI modular monolith با SQLAlchemy همگام | Accepted |
+| [0003](0003-tenant-isolation-strategy.md) | جداسازی tenant و tenant context | Accepted |
+| [0004](0004-authentication-and-sessions.md) | احراز هویت و session | Accepted |
+| [0005](0005-same-origin-web-to-api.md) | ارتباط هم‌مبدأ وب و API، CSRF | Accepted |
+| [0006](0006-valkey-instead-of-redis-server.md) | Valkey به‌جای Redis server | Accepted |
+| [0007](0007-frontend-toolchain-versions.md) | نسخه TypeScript و ESLint | Accepted |
+| [0008](0008-errors-logging-correlation.md) | error envelope، لاگ و correlation id | Accepted |
+| [0009](0009-platform-operators-no-implicit-tenant-access.md) | اپراتور پلتفرم بدون دسترسی ضمنی به داده tenant | Accepted |

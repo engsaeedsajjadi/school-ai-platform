@@ -1,0 +1,12 @@
+# سیاست مجوز dependencyها
+
+اجرا: `scripts/check_licenses.py` در job `supply-chain` روی dependencyهای **production** Python و Node.
+
+- مجاز: MIT، MIT-0، Apache-2.0، BSD-2/3-Clause، ISC، PSF-2.0، Python-2.0، Unlicense، 0BSD، CC0-1.0، BlueOak-1.0.0؛ OFL-1.1 برای فونت؛ CC-BY-4.0 فقط برای داده (caniuse-lite).
+- ممنوع در production: GPL، AGPL، SSPL، هر مجوز نامعلوم.
+- استثناهای بررسی‌شده (LGPL، استفاده بدون تغییر و پیوند پویا، متن مجوز همراه توزیع):
+  - `psycopg`، `psycopg-binary` (LGPL-3.0-only): درایور PostgreSQL. جایگزین در صورت نیاز: asyncpg.
+  - `@img/sharp-libvips-*` (LGPL-3.0-or-later): کتابخانه تصویر Next.js.
+- ابزارهای development (مثلاً axe-core با MPL-2.0) در محصول توزیع نمی‌شوند و در gate نیستند، ولی در VERSION_MATRIX ثبت می‌شوند.
+- کد خارجی (lms-front، Mentingo و ...) فقط پس از ثبت upstream، commit SHA و مجوز در `THIRD_PARTY_NOTICES.md` وارد می‌شود. **در این مرحله هیچ کد خارجی وارد نشده است.**
+- تولید SBOM (CycloneDX) در release pipeline: هنوز انجام نشده (فاز I).
