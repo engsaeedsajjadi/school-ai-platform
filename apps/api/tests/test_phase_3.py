@@ -1,12 +1,14 @@
 """Regions, regional scope, academic structure, enrollment and teaching assignments (phase 3)."""
 
+import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
@@ -635,3 +637,68 @@ def test_rls_hides_academic_rows_of_other_tenants(world: World, academic: Academ
         )
         with pytest.raises(ProgrammingError, match="row-level security"):
             s.flush()
+
+
+def _run_while_locked(db: Session, call: Callable[[], int]) -> int:
+    """Run an API call in a thread while `db` holds row locks; check it waits, then commit."""
+    statuses: list[int] = []
+    racing = threading.Thread(target=lambda: statuses.append(call()))
+    racing.start()
+    racing.join(timeout=1.0)
+    assert racing.is_alive(), "the request did not wait for the row lock"
+    db.commit()
+    racing.join(timeout=10)
+    assert len(statuses) == 1
+    return statuses[0]
+
+
+def test_concurrent_overlapping_terms_are_serialised(
+    client: TestClient, world: World, academic: Academic, db: Session
+) -> None:
+    h = auth(login(client, "owner@a.example.com"))
+    tid, sid = world.tenant_a.id, academic.school.id
+    terms = s_url(tid, sid, f"/academic-years/{academic.year}/terms")
+    # Another request holds the year and is inserting an overlapping term.
+    db.execute(text("SELECT id FROM academic_years WHERE id = :y FOR UPDATE"), {"y": academic.year})
+    db.execute(
+        text(
+            "INSERT INTO terms (id, tenant_id, school_id, academic_year_id, name, starts_on,"
+            " ends_on, created_at) VALUES (gen_random_uuid(), :t, :s, :y, 'first',"
+            " '2026-09-23', '2027-01-20', now())"
+        ),
+        {"t": tid, "s": sid, "y": academic.year},
+    )
+    body = {"name": "second", "starts_on": "2027-01-01", "ends_on": "2027-03-01"}
+    status = _run_while_locked(db, lambda: client.post(terms, json=body, headers=h).status_code)
+    assert status == 409
+    assert [t["name"] for t in client.get(terms, headers=h).json()] == ["first"]
+
+
+def test_concurrent_transfer_and_withdraw_end_one_enrollment(
+    client: TestClient, world: World, academic: Academic, db: Session
+) -> None:
+    h = auth(login(client, "owner@a.example.com"))
+    tid, sid = world.tenant_a.id, academic.school.id
+    enroll_a = s_url(tid, sid, f"/classrooms/{academic.class_a}/enrollments")
+    eid = client.post(enroll_a, json={"student_user_id": str(world.student_a.id)}, headers=h)
+    eid = eid.json()["id"]
+    # Another request holds the enrollment and is withdrawing it.
+    db.execute(
+        text("UPDATE enrollments SET status = 'withdrawn', ended_at = now() WHERE id = :e"),
+        {"e": eid},
+    )
+    status = _run_while_locked(
+        db,
+        lambda: (
+            client.post(
+                s_url(tid, sid, f"/enrollments/{eid}/transfer"),
+                json={"classroom_id": academic.class_b},
+                headers=h,
+            ).status_code
+        ),
+    )
+    assert status == 409
+    roster_b = client.get(
+        s_url(tid, sid, f"/classrooms/{academic.class_b}/enrollments"), headers=h
+    ).json()
+    assert roster_b == []  # the withdrawn student was not moved into class B

@@ -69,6 +69,7 @@ describe("academic structure UI", () => {
       }
       if (url.endsWith("/academic-years")) return json(200, years);
       if (url.includes("/teacher-assignments")) return json(200, []);
+      if (url.includes("/members")) return json(200, { items: [], total: 0 });
       return json(200, []);
     });
     const { container } = render(
@@ -90,7 +91,9 @@ describe("academic structure UI", () => {
   });
 
   it("is read-only for a role without manage permissions", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, []));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      String(input).includes("/members") ? json(200, { items: [], total: 0 }) : json(200, []),
+    );
     render(<AcademicsSection tenantId="t1" schools={[school]} perms={{ manage: false, enroll: false, assign: false }} />);
     expect(await screen.findByText("سال‌های تحصیلی")).toBeTruthy();
     expect(screen.queryByRole("form")).toBeNull();

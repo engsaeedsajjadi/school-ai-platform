@@ -63,13 +63,22 @@ def require_school(
 
 
 def _get[T: SchoolOwned](
-    db: Session, model: type[T], school: School, row_id: uuid.UUID, name: str
+    db: Session,
+    model: type[T],
+    school: School,
+    row_id: uuid.UUID,
+    name: str,
+    *,
+    lock: bool = False,
 ) -> T:
-    row = db.scalar(
-        select(model).where(
-            model.tenant_id == school.tenant_id, model.school_id == school.id, model.id == row_id
-        )
+    """Load a row of this school, or 404. lock=True takes a row lock (FOR UPDATE) and
+    re-reads it, so a check made on it holds until this transaction ends."""
+    query = select(model).where(
+        model.tenant_id == school.tenant_id, model.school_id == school.id, model.id == row_id
     )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    row = db.scalar(query)
     if row is None:
         raise not_found(name)
     return row
@@ -159,7 +168,9 @@ def list_terms(db: Session, school: School, year_id: uuid.UUID) -> list[Term]:
 
 
 def create_term(db: Session, school: School, year_id: uuid.UUID, body: TermCreate) -> Term:
-    year = _get(db, AcademicYear, school, year_id, "academic_year")
+    # Locking the year serialises term creation in it, so two overlapping terms created at
+    # the same time cannot both pass the overlap check below.
+    year = _get(db, AcademicYear, school, year_id, "academic_year", lock=True)
     if body.starts_on < year.starts_on or body.ends_on > year.ends_on:
         raise _invalid("A term must fall inside its academic year")
     overlapping = db.scalar(
@@ -375,7 +386,9 @@ def enroll(
 
 
 def _active_enrollment(db: Session, school: School, enrollment_id: uuid.UUID) -> Enrollment:
-    row = _get(db, Enrollment, school, enrollment_id, "enrollment")
+    # Locked: a concurrent transfer and withdrawal of the same enrollment run one after the
+    # other, and the second sees that it has already ended.
+    row = _get(db, Enrollment, school, enrollment_id, "enrollment", lock=True)
     if row.status != "active":
         raise _conflict("status", "This enrollment has already ended")
     return row

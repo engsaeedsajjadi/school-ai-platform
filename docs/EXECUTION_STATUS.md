@@ -20,10 +20,10 @@ Branch فاز جاری: `feat/phase-3-school-management` (روی `feat/phase-c-i
 | فرمان | نتیجه |
 |---|---|
 | `ruff check` / `ruff format --check` / `mypy` strict (src + tests) | پاس |
-| `pytest` روی PostgreSQL 16 + Redis 7، API با نقش غیر superuser | **122 passed** (شاخه فاز C: 98). ۲۲ تست جدید فاز 3 + ماتریس نقش‌ها روی endpointهای آموزشی + تست قرارداد `get_db` |
+| `pytest` روی PostgreSQL 16 + Redis 7، API با نقش غیر superuser | **126 passed** (شاخه فاز C: 100). ۲۲ تست جدید فاز 3 + ماتریس نقش‌ها روی endpointهای آموزشی + تست قرارداد `get_db` |
 | `alembic upgrade head` / `check` / `downgrade 0002` / `upgrade head` روی دیتابیس جدا | پاس؛ round-trip `base ↔ head` داخل تست‌ها |
 | `pnpm lint` / `typecheck` | پاس |
-| `pnpm test` (Vitest + axe-core) | **44 passed** (فاز C: 34)؛ شامل round-trip تبدیل تاریخ برای ۳۶۶ روز |
+| `pnpm test` (Vitest + axe-core) | **45 passed** (فاز C: 35)؛ شامل round-trip تبدیل تاریخ برای ۳۶۶ روز |
 | `pnpm build` | موفق |
 | Playwright روی stack واقعی (API با نقش `school_app`، RLS فعال، دیتابیس تازه)، دسکتاپ و موبایل | **8 passed**. E2E سه باگ واقعی پیدا کرد که رفع شد: (۱) فهرست دانش‌آموز/معلم پس از افزودن عضو کهنه می‌ماند (حالا PersonPicker با جست‌وجوی سمت سرور)؛ (۲) commit تراکنش بعد از ارسال پاسخ انجام می‌شد و بارگذاری بلافاصله عضو جدید را نمی‌دید (حالا `get_db` با `scope="function"`)؛ (۳) روی موبایل نام طولانی در فهرست انتخاب صفحه را ۶۰۶px عریض می‌کرد و دکمه «افزودن عضو» لمس‌پذیر نبود (کنترل‌ها `w-full min-w-0`؛ E2E حالا عرض صفحه را بررسی می‌کند). |
 | `pip-audit` / `pnpm audit` / gitleaks (۳۲ commit) | بدون آسیب‌پذیری / بدون آسیب‌پذیری / بدون نشت |
