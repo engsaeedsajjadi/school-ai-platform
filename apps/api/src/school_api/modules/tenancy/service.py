@@ -140,7 +140,13 @@ def _scoped(
 
 
 def list_members(
-    db: Session, access: TenantAccess, limit: int, offset: int
+    db: Session,
+    access: TenantAccess,
+    limit: int,
+    offset: int,
+    role: str | None = None,
+    school_id: uuid.UUID | None = None,
+    q: str | None = None,
 ) -> tuple[list[MemberOut], int]:
     scope = access.scope_for(Permission.TENANT_MEMBERS_READ)
     base = (
@@ -149,6 +155,16 @@ def list_members(
         .where(Membership.tenant_id == access.tenant.id)
     )
     base = _scoped(base, scope)
+    if role is not None:
+        base = base.where(Membership.role == role)
+    if school_id is not None:
+        base = base.where(Membership.school_id == school_id)
+    if q:
+        # Literal substring match on name or email; LIKE wildcards in the input are escaped.
+        pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        base = base.where(
+            User.display_name.ilike(pattern, escape="\\") | User.email.ilike(pattern, escape="\\")
+        )
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
     rows = db.execute(base.order_by(User.email, Membership.role).limit(limit).offset(offset)).all()
     return [_member_out(m, u) for m, u in rows], total

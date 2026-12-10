@@ -596,3 +596,46 @@ def test_school_scoped_member_lists_only_own_schools(
     owner = login(client, "owner@a.example.com")
     all_codes = client.get(tenant_url(world.tenant_a.id, "/schools"), headers=auth(owner)).json()
     assert sorted(s["code"] for s in all_codes) == sorted(["main", other.code])
+
+
+# --- Member search and paging (for pickers in large schools) ---------------------------------
+
+
+def test_member_list_filters_and_pages(client: TestClient, world: World, db: Session) -> None:
+    other = make_school(db, world.tenant_a, "second")
+    for i in range(3):
+        grant(db, make_user(db, f"kid{i}@a.example.com"), world.tenant_a, "student")
+    grant(db, make_user(db, "far_away@a.example.com"), world.tenant_a, "student", other)
+    db.commit()
+    token = login(client, "owner@a.example.com")
+    url = tenant_url(world.tenant_a.id, "/members")
+
+    def emails(**params: str) -> list[str]:
+        r = client.get(url, params=params, headers=auth(token))
+        assert r.status_code == 200, r.text
+        return [m["email"] for m in r.json()["items"]]
+
+    assert len(emails(role="student")) == 5  # student@a + kid0..2 + far_away
+    assert emails(role="student", school_id=str(other.id)) == ["far_away@a.example.com"]
+    assert emails(q="KID1") == ["kid1@a.example.com"]
+    # LIKE wildcards are literal: "_" matches only an underscore, "%" matches nothing here.
+    assert emails(q="r_a") == ["far_away@a.example.com"]
+    assert emails(q="%") == []
+    page = client.get(url, params={"role": "student", "limit": 2, "offset": 2}, headers=auth(token))
+    assert page.json()["total"] == 5 and len(page.json()["items"]) == 2
+    assert client.get(url, params={"role": "nope"}, headers=auth(token)).status_code == 422
+
+
+def test_member_search_stays_inside_scope(client: TestClient, world: World, db: Session) -> None:
+    other = make_school(db, world.tenant_a, "second")
+    grant(db, make_user(db, "hidden@a.example.com"), world.tenant_a, "student", other)
+    admin = make_user(db, "sa@a.example.com")
+    grant(db, admin, world.tenant_a, "school_admin")  # main school only
+    db.commit()
+    token = login(client, admin.email)
+    r = client.get(
+        tenant_url(world.tenant_a.id, "/members"),
+        params={"q": "hidden", "school_id": str(other.id)},
+        headers=auth(token),
+    )
+    assert r.status_code == 200 and r.json()["items"] == []

@@ -29,6 +29,7 @@ from school_api.modules.tenancy.schemas import (
     TenantBootstrapResponse,
     TenantOut,
     TenantPage,
+    TenantRole,
 )
 
 platform_router = APIRouter(
@@ -144,10 +145,13 @@ def create_school(
 def list_members(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    role: TenantRole | None = Query(default=None),
+    school_id: uuid.UUID | None = Query(default=None),
+    q: str | None = Query(default=None, min_length=1, max_length=100),
     access: TenantAccess = Depends(MEMBERS_READ),
     db: Session = Depends(get_db),
 ) -> MemberPage:
-    items, total = service.list_members(db, access, limit, offset)
+    items, total = service.list_members(db, access, limit, offset, role, school_id, q)
     return MemberPage(items=items, total=total, limit=limit, offset=offset)
 
 

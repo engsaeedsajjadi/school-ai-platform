@@ -152,3 +152,48 @@ describe("tenant forms validation", () => {
     expect(validateSupportGrant({ ...ok, reason: "کوتاه" }).reason).toBeDefined();
   });
 });
+
+describe("people picker", () => {
+  it("asks the API for one role, searches server-side and refetches when members change", async () => {
+    const { PersonPicker } = await import("@/components/tenant/PersonPicker");
+    const member = (id: string, name: string, status = "active") => ({
+      membership_id: `m-${id}`,
+      user_id: id,
+      email: `${id}@x.example.com`,
+      display_name: name,
+      role: "student",
+      school_id: "s1",
+      status,
+    });
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(String(input), "http://localhost");
+      const items = url.searchParams.get("q")
+        ? [member("u9", "دانش‌آموز نهم")]
+        : [member("u1", "دانش‌آموز یک"), member("u2", "معلق", "suspended")];
+      return json(200, { items, total: url.searchParams.get("q") ? 1 : 120, limit: 50, offset: 0 });
+    });
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <PersonPicker id="p" label="دانش‌آموز" tenantId="t1" role="student" value="" onChange={onChange} />,
+    );
+    const select = await screen.findByRole("combobox", { name: "دانش‌آموز" });
+    await screen.findByRole("option", { name: /دانش‌آموز یک/ });
+    expect(screen.queryByRole("option", { name: /معلق/ })).toBeNull(); // suspended people are not offered
+    expect(screen.getByText(/برای یافتن بقیه/)).toBeTruthy(); // 120 > 50: tell the user to search
+    const first = new URL(String(spy.mock.calls[0]![0]), "http://localhost");
+    expect(first.pathname).toBe("/api/v1/tenants/t1/members");
+    expect(first.searchParams.get("role")).toBe("student");
+
+    await userEvent.type(screen.getByLabelText("جست‌وجوی دانش‌آموز"), "نهم");
+    await screen.findByRole("option", { name: /دانش‌آموز نهم/ });
+    const last = new URL(String(spy.mock.calls.at(-1)![0]), "http://localhost");
+    expect(last.searchParams.get("q")).toBe("نهم");
+    await userEvent.selectOptions(select, "u9");
+    expect(onChange).toHaveBeenCalledWith("u9");
+
+    const calls = spy.mock.calls.length;
+    rerender(<PersonPicker id="p" label="دانش‌آموز" tenantId="t1" role="student" value="" onChange={onChange} version={1} />);
+    await vi.waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(calls));
+    spy.mockRestore();
+  });
+});

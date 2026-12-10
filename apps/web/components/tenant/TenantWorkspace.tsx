@@ -22,6 +22,7 @@ import { messageFor, relationshipLabels, roleLabels, schoolScopedRoles, tenantRo
 
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
+import { PersonPicker } from "./PersonPicker";
 
 type Load<T> = { kind: "loading" } | { kind: "error"; msg: string } | { kind: "ok"; data: T };
 type Notice = { tone: "danger" | "success"; text: string } | null;
@@ -72,6 +73,8 @@ function Table({ caption, head, children }: { caption: string; head: string[]; c
   );
 }
 
+const PAGE_SIZE = 50;
+
 const td = "border-t border-border px-2 py-2 align-middle";
 
 export function TenantWorkspace({ tenantId }: { tenantId: string }) {
@@ -80,6 +83,8 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   // Shared by the schools list and the member form, so a new school is offered at once.
   const fetchSchools = useCallback(() => api.listSchools(tenantId), [tenantId]);
   const [schools, reloadSchools] = useLoad<School[]>(fetchSchools);
+  // Bumped when members change, so people pickers elsewhere refetch.
+  const [membersVersion, setMembersVersion] = useState(0);
 
   if (access.kind !== "ok") {
     return (
@@ -117,9 +122,10 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
           access={a}
           schools={schools.kind === "ok" ? schools.data : []}
           canManage={can("tenant.members.manage")}
+          onChanged={() => setMembersVersion((v) => v + 1)}
         />
       ) : null}
-      {can("tenant.guardians.manage") ? <GuardiansSection tenantId={tenantId} /> : null}
+      {can("tenant.guardians.manage") ? <GuardiansSection tenantId={tenantId} membersVersion={membersVersion} /> : null}
       {can("tenant.support.grant") ? <SupportSection tenantId={tenantId} /> : null}
     </main>
   );
@@ -207,14 +213,21 @@ function MembersSection({
   access,
   schools: schoolList,
   canManage,
+  onChanged,
 }: {
   tenantId: string;
   access: TenantAccess;
   schools: School[];
   canManage: boolean;
+  onChanged: () => void;
 }) {
-  const fetchMembers = useCallback(() => api.listMembers(tenantId, 200, 0), [tenantId]);
-  const [members, reload] = useLoad<MemberPage>(fetchMembers);
+  const [offset, setOffset] = useState(0);
+  const fetchMembers = useCallback(() => api.listMembers(tenantId, PAGE_SIZE, offset), [tenantId, offset]);
+  const [members, reloadPage] = useLoad<MemberPage>(fetchMembers);
+  const reload = async () => {
+    await reloadPage();
+    onChanged();
+  };
   const schoolName = (id: string | null) => (id ? (schoolList.find((s) => s.id === id)?.name ?? "—") : "همه مدارس");
   // Tenant-wide admins may assign any school; school admins only their own.
   const assignable = access.school_ids.length ? schoolList.filter((s) => access.school_ids.includes(s.id)) : schoolList;
@@ -297,9 +310,27 @@ function MembersSection({
                 </tr>
               ))}
             </Table>
-            <p className="mt-2 text-xs text-text-muted">
-              {toPersianDigits(page.items.length)} از {toPersianDigits(page.total)} عضو
-            </p>
+            <nav aria-label="صفحه‌بندی اعضا" className="mt-2 flex flex-wrap items-center gap-3 text-xs text-text-muted">
+              <span>
+                {page.total === 0
+                  ? "—"
+                  : `${toPersianDigits(page.offset + 1)} تا ${toPersianDigits(page.offset + page.items.length)} از ${toPersianDigits(page.total)} عضو`}
+              </span>
+              {page.total > PAGE_SIZE ? (
+                <>
+                  <Button variant="ghost" disabled={page.offset === 0} onClick={() => setOffset(Math.max(0, page.offset - PAGE_SIZE))}>
+                    صفحه قبل
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={page.offset + page.items.length >= page.total}
+                    onClick={() => setOffset(page.offset + PAGE_SIZE)}
+                  >
+                    صفحه بعد
+                  </Button>
+                </>
+              ) : null}
+            </nav>
           </>
         )}
       </Loading>
@@ -351,16 +382,9 @@ function MembersSection({
 
 // --- Guardians ------------------------------------------------------------------------------
 
-function GuardiansSection({ tenantId }: { tenantId: string }) {
+function GuardiansSection({ tenantId, membersVersion }: { tenantId: string; membersVersion: number }) {
   const fetchRelations = useCallback(() => api.listGuardianRelations(tenantId), [tenantId]);
-  const fetchMembers = useCallback(() => api.listMembers(tenantId, 200, 0), [tenantId]);
   const [relations, reload] = useLoad<GuardianRelation[]>(fetchRelations);
-  const [members] = useLoad<MemberPage>(fetchMembers);
-  const people = members.kind === "ok" ? members.data.items : [];
-  const unique = (role: string) =>
-    [...new Map(people.filter((m) => m.role === role && m.status === "active").map((m) => [m.user_id, m])).values()];
-  const guardians = unique("parent_guardian");
-  const students = unique("student");
   const [form, setForm] = useState<{ guardian: string; student: string; relationship: GuardianRelationship }>({
     guardian: "",
     student: "",
@@ -436,22 +460,24 @@ function GuardiansSection({ tenantId }: { tenantId: string }) {
             <Alert tone={notice.tone}>{notice.text}</Alert>
           </div>
         ) : null}
-        <Select id="rel-guardian" label="ولی" value={form.guardian} onChange={(e) => setForm({ ...form, guardian: e.target.value })}>
-          <option value="">انتخاب کنید</option>
-          {guardians.map((m) => (
-            <option key={m.user_id} value={m.user_id}>
-              {m.display_name}
-            </option>
-          ))}
-        </Select>
-        <Select id="rel-student" label="دانش‌آموز" value={form.student} onChange={(e) => setForm({ ...form, student: e.target.value })}>
-          <option value="">انتخاب کنید</option>
-          {students.map((m) => (
-            <option key={m.user_id} value={m.user_id}>
-              {m.display_name}
-            </option>
-          ))}
-        </Select>
+        <PersonPicker
+          id="rel-guardian"
+          label="ولی"
+          tenantId={tenantId}
+          role="parent_guardian"
+          value={form.guardian}
+          onChange={(guardian) => setForm({ ...form, guardian })}
+          version={membersVersion}
+        />
+        <PersonPicker
+          id="rel-student"
+          label="دانش‌آموز"
+          tenantId={tenantId}
+          role="student"
+          value={form.student}
+          onChange={(student) => setForm({ ...form, student })}
+          version={membersVersion}
+        />
         <Select
           id="rel-kind"
           label="نسبت"
