@@ -44,11 +44,13 @@ export type TenantAccess = {
   roles: string[];
   permissions: string[];
   school_ids: string[];
+  region_ids: string[];
   via_support_grant: boolean;
 };
 
 export type School = {
   id: string;
+  region_id: string | null;
   name: string;
   code: string;
   timezone: string;
@@ -56,7 +58,7 @@ export type School = {
   created_at: string;
 };
 
-export type SchoolInput = { name: string; code: string; timezone: string };
+export type SchoolInput = { name: string; code: string; timezone: string; region_id?: string | null };
 
 export type Member = {
   membership_id: string;
@@ -65,6 +67,7 @@ export type Member = {
   display_name: string;
   role: string;
   school_id: string | null;
+  region_id: string | null;
   status: "active" | "suspended";
 };
 
@@ -75,6 +78,7 @@ export type MemberInput = {
   display_name: string;
   role: string;
   school_id: string | null;
+  region_id?: string | null;
   initial_password: string | null;
 };
 
@@ -262,6 +266,83 @@ export async function logout(): Promise<void> {
   }
 }
 
+// --- Phase 3: regions and academic structure ------------------------------------------------
+
+export type RegionKind = "province" | "region" | "district";
+export type Region = {
+  id: string;
+  parent_id: string | null;
+  kind: RegionKind;
+  name: string;
+  code: string;
+  created_at: string;
+};
+export type RegionInput = { kind: RegionKind; name: string; code: string; parent_id: string | null };
+
+/** Dates are calendar dates "YYYY-MM-DD" (Gregorian on the wire, Jalali in the UI). */
+export type AcademicYear = {
+  id: string;
+  school_id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  status: "planned" | "active" | "archived";
+};
+export type DatedInput = { name: string; starts_on: string; ends_on: string };
+export type Term = { id: string; academic_year_id: string; name: string; starts_on: string; ends_on: string };
+export type GradeLevel = { id: string; name: string; level: number };
+export type StudyField = { id: string; name: string; code: string };
+export type Subject = { id: string; name: string; code: string; grade_level_id: string | null };
+export type Classroom = {
+  id: string;
+  school_id: string;
+  academic_year_id: string;
+  grade_level_id: string;
+  field_id: string | null;
+  name: string;
+  capacity: number;
+  status: "active" | "archived";
+  enrolled: number;
+};
+export type ClassroomInput = {
+  academic_year_id: string;
+  grade_level_id: string;
+  field_id: string | null;
+  name: string;
+  capacity: number;
+};
+export type Enrollment = {
+  id: string;
+  classroom_id: string;
+  student_user_id: string;
+  student_name: string;
+  status: "active" | "transferred" | "withdrawn";
+  created_at: string;
+  ended_at: string | null;
+};
+export type TeacherAssignment = {
+  id: string;
+  classroom_id: string;
+  classroom_name: string;
+  subject_id: string;
+  subject_name: string;
+  teacher_user_id: string;
+  teacher_name: string;
+};
+export type MyClass = {
+  role: "teacher" | "student";
+  school_id: string;
+  classroom_id: string;
+  classroom_name: string;
+  academic_year_name: string;
+  subject_id: string | null;
+  subject_name: string | null;
+};
+
+function post<T>(path: string, body?: unknown): Promise<T> {
+  return request<T>(path, { method: "POST", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+}
+
 export const api = {
   readiness: async (): Promise<Readiness> => {
     // 503 still carries a Readiness body; show it rather than a generic error.
@@ -314,6 +395,64 @@ export const api = {
   revokeSupportGrant: (tenantId: string, id: string) =>
     request<SupportGrant>(`${t(tenantId)}/support-grants/${encodeURIComponent(id)}/revoke`, { method: "POST" }),
 };
+
+export const academics = {
+  listYears: (tid: string, sid: string) => request<AcademicYear[]>(`${s(tid, sid)}/academic-years`),
+  createYear: (tid: string, sid: string, input: DatedInput) => post<AcademicYear>(`${s(tid, sid)}/academic-years`, input),
+  activateYear: (tid: string, sid: string, yearId: string) =>
+    post<AcademicYear>(`${s(tid, sid)}/academic-years/${encodeURIComponent(yearId)}/activate`),
+  listTerms: (tid: string, sid: string, yearId: string) =>
+    request<Term[]>(`${s(tid, sid)}/academic-years/${encodeURIComponent(yearId)}/terms`),
+  createTerm: (tid: string, sid: string, yearId: string, input: DatedInput) =>
+    post<Term>(`${s(tid, sid)}/academic-years/${encodeURIComponent(yearId)}/terms`, input),
+  listGradeLevels: (tid: string, sid: string) => request<GradeLevel[]>(`${s(tid, sid)}/grade-levels`),
+  createGradeLevel: (tid: string, sid: string, input: { name: string; level: number }) =>
+    post<GradeLevel>(`${s(tid, sid)}/grade-levels`, input),
+  listFields: (tid: string, sid: string) => request<StudyField[]>(`${s(tid, sid)}/fields`),
+  createField: (tid: string, sid: string, input: { name: string; code: string }) =>
+    post<StudyField>(`${s(tid, sid)}/fields`, input),
+  listSubjects: (tid: string, sid: string) => request<Subject[]>(`${s(tid, sid)}/subjects`),
+  createSubject: (tid: string, sid: string, input: { name: string; code: string; grade_level_id: string | null }) =>
+    post<Subject>(`${s(tid, sid)}/subjects`, input),
+  listClassrooms: (tid: string, sid: string, yearId?: string) =>
+    request<Classroom[]>(
+      `${s(tid, sid)}/classrooms${yearId ? `?academic_year_id=${encodeURIComponent(yearId)}` : ""}`,
+    ),
+  createClassroom: (tid: string, sid: string, input: ClassroomInput) =>
+    post<Classroom>(`${s(tid, sid)}/classrooms`, input),
+  roster: (tid: string, sid: string, classroomId: string) =>
+    request<Enrollment[]>(`${s(tid, sid)}/classrooms/${encodeURIComponent(classroomId)}/enrollments`),
+  enroll: (tid: string, sid: string, classroomId: string, studentUserId: string) =>
+    post<Enrollment>(`${s(tid, sid)}/classrooms/${encodeURIComponent(classroomId)}/enrollments`, {
+      student_user_id: studentUserId,
+    }),
+  transfer: (tid: string, sid: string, enrollmentId: string, classroomId: string) =>
+    post<Enrollment>(`${s(tid, sid)}/enrollments/${encodeURIComponent(enrollmentId)}/transfer`, {
+      classroom_id: classroomId,
+    }),
+  withdraw: (tid: string, sid: string, enrollmentId: string) =>
+    post<Enrollment>(`${s(tid, sid)}/enrollments/${encodeURIComponent(enrollmentId)}/withdraw`),
+  listAssignments: (tid: string, sid: string) => request<TeacherAssignment[]>(`${s(tid, sid)}/teacher-assignments`),
+  createAssignment: (
+    tid: string,
+    sid: string,
+    input: { classroom_id: string; subject_id: string; teacher_user_id: string },
+  ) => post<TeacherAssignment>(`${s(tid, sid)}/teacher-assignments`, input),
+  deleteAssignment: (tid: string, sid: string, id: string) =>
+    request<void>(`${s(tid, sid)}/teacher-assignments/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  myClasses: (tid: string) => request<MyClass[]>(`${t(tid)}/my-classes`),
+  listRegions: (tid: string) => request<Region[]>(`${t(tid)}/regions`),
+  createRegion: (tid: string, input: RegionInput) => post<Region>(`${t(tid)}/regions`, input),
+  setSchoolRegion: (tid: string, schoolId: string, regionId: string | null) =>
+    request<School>(`${t(tid)}/schools/${encodeURIComponent(schoolId)}/region`, {
+      method: "PATCH",
+      body: JSON.stringify({ region_id: regionId }),
+    }),
+};
+
+function s(tenantId: string, schoolId: string): string {
+  return `${t(tenantId)}/schools/${encodeURIComponent(schoolId)}`;
+}
 
 function t(tenantId: string): string {
   return `/tenants/${encodeURIComponent(tenantId)}`;

@@ -51,3 +51,47 @@ export function jalaliParts(
 export function toPersianDigits(value: number | string): string {
   return String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)] ?? d);
 }
+
+/** Accept Persian/Arabic-Indic digits wherever the user can type numbers. */
+export function toLatinDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Jalali calendar date -> ISO "YYYY-MM-DD" (Gregorian), or null if no such Jalali date exists
+ * (e.g. 30 Esfand in a common year). Uses the browser's own Persian calendar as the source of
+ * truth: estimate, then search a few days around it.
+ */
+export function jalaliToIsoDate(year: number, month: number, day: number): string | null {
+  if (![year, month, day].every(Number.isInteger) || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dayOfYear = month <= 6 ? (month - 1) * 31 + day : 186 + (month - 7) * 30 + day;
+  const estimate = Date.UTC(year + 621, 2, 20) + (dayOfYear - 1) * DAY_MS;
+  for (const offset of [0, 1, -1, 2, -2]) {
+    const candidate = new Date(estimate + offset * DAY_MS);
+    const p = jalaliParts(candidate, "UTC");
+    if (p.year === year && p.month === month && p.day === day) return candidate.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+/** "1405/07/01" or "۱۴۰۵-۷-۱" -> "2026-09-23"; null if malformed or not a real date. */
+export function parseJalaliDate(text: string): string | null {
+  const m = /^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$/.exec(toLatinDigits(text.trim()));
+  if (!m) return null;
+  return jalaliToIsoDate(Number(m[1]), Number(m[2]), Number(m[3]));
+}
+
+/** A calendar date from the API ("YYYY-MM-DD", no time zone) as Jalali text. */
+export function formatJalaliDay(isoDate: string): string {
+  return formatJalaliDate(new Date(`${isoDate}T00:00:00Z`), "UTC");
+}
+
+/** A calendar date from the API as "1405/07/01" (for prefilled inputs). */
+export function jalaliInputValue(isoDate: string): string {
+  const p = jalaliParts(new Date(`${isoDate}T00:00:00Z`), "UTC");
+  return `${p.year}/${String(p.month).padStart(2, "0")}/${String(p.day).padStart(2, "0")}`;
+}
