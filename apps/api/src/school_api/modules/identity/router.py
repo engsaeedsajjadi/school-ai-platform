@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, error_responses, unauthorized
-from school_api.core.rate_limit import LoginRateLimiter
+from school_api.core.rate_limit import LoginLockedError, LoginRateLimiter
 from school_api.core.redis import get_redis
 from school_api.core.security import (
     decode_mfa_token,
@@ -91,7 +91,20 @@ def login(
 ) -> TokenResponse | MfaChallenge:
     email = service.normalize_email(body.email)
     ip = _client_ip(request)
-    limiter.reserve(email, ip)
+    try:
+        limiter.reserve(email, ip)
+    except LoginLockedError as locked:
+        if locked.first:  # one audit row per lockout window, not one per blocked guess
+            known = service.find_user_by_email(db, email)
+            audit.record(
+                db,
+                "auth.login",
+                "denied",
+                actor_user_id=known.id if known else None,
+                details={"reason": "rate_limited", "scope": locked.scope},
+            )
+            db.commit()
+        raise
     user = service.authenticate(db, email, body.password)
     if user is None:
         known = service.find_user_by_email(db, email)

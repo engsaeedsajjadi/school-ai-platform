@@ -213,10 +213,13 @@ async function send(path: string, init: RequestInit, withAuth: boolean): Promise
 
 async function refreshNow(): Promise<TokenResponse | null> {
   const res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
-  if (!res.ok) {
+  if (res.status === 401) {
+    // Only a refused refresh cookie ends the session.
     setAccessToken(null);
     return null;
   }
+  // A transient failure (5xx, 429, network) keeps the session; the caller sees the error.
+  if (!res.ok) throw await toApiError(res);
   const data = (await res.json()) as TokenResponse;
   setAccessToken(data.access_token);
   return data;

@@ -21,6 +21,21 @@ def _unavailable() -> AppError:
     return AppError(503, "service_unavailable", "Login is temporarily unavailable")
 
 
+class LoginLockedError(AppError):
+    """429 from the login limiter. `first` is True only for the attempt that crossed a limit,
+    so the caller can audit one event per lockout instead of one per blocked guess."""
+
+    def __init__(self, retry_after: int, first: bool, scope: str) -> None:
+        super().__init__(
+            429,
+            "too_many_attempts",
+            "Too many failed login attempts. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+        self.first = first
+        self.scope = scope
+
+
 class LoginRateLimiter:
     def __init__(self, redis: Redis, settings: Settings) -> None:
         self.redis = redis
@@ -46,15 +61,13 @@ class LoginRateLimiter:
         except RedisError:
             logger.error("rate_limiter_unavailable")
             raise _unavailable() from None
-        if (
-            int(acct_n) > self.settings.login_max_failures_per_account
-            or int(ip_n) > self.settings.login_max_failures_per_ip
-        ):
-            raise AppError(
-                429,
-                "too_many_attempts",
-                "Too many failed login attempts. Try again later.",
-                headers={"Retry-After": str(max(int(acct_ttl), int(ip_ttl), 1))},
+        acct_max = self.settings.login_max_failures_per_account
+        ip_max = self.settings.login_max_failures_per_ip
+        if int(acct_n) > acct_max or int(ip_n) > ip_max:
+            raise LoginLockedError(
+                retry_after=max(int(acct_ttl), int(ip_ttl), 1),
+                first=int(acct_n) == acct_max + 1 or int(ip_n) == ip_max + 1,
+                scope="account" if int(acct_n) > acct_max else "ip",
             )
 
     def succeeded(self, email: str, ip: str) -> None:
