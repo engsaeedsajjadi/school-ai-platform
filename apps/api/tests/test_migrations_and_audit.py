@@ -29,6 +29,52 @@ def test_downgrade_and_upgrade_roundtrip() -> None:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
 
 
+def test_upgrade_backfills_school_for_v1_school_roles() -> None:
+    """A v1 database could hold school-level roles with no school; 0002 must not abort."""
+    from tests.conftest import admin_engine
+
+    cfg = alembic_config()
+    command.downgrade(cfg, "0001")
+    try:
+        with admin_engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO organizations (id, name) VALUES (gen_random_uuid(), 'Org');"
+                    "INSERT INTO tenants (id, organization_id, name, slug) "
+                    "SELECT gen_random_uuid(), id, 'Legacy School', 'legacy' FROM organizations;"
+                    "INSERT INTO users (id, email, display_name, password_hash) VALUES "
+                    "(gen_random_uuid(), 't@legacy.example.com', 'T', 'x'),"
+                    "(gen_random_uuid(), 'o@legacy.example.com', 'O', 'x');"
+                    "INSERT INTO memberships (id, tenant_id, user_id, role) "
+                    "SELECT gen_random_uuid(), t.id, u.id, "
+                    "CASE WHEN u.email LIKE 't@%' THEN 'teacher' ELSE 'organization_owner' END "
+                    "FROM tenants t, users u"
+                )
+            )
+        command.upgrade(cfg, "head")
+    except Exception:
+        # Leave a usable database for the other tests, then report the real failure.
+        with admin_engine.begin() as conn:
+            for table in ("memberships", "tenants", "organizations", "users"):
+                conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608  # fixed names
+        command.upgrade(cfg, "head")
+        raise
+    finally:
+        _ensure_app_role()
+    with admin_engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT m.role, s.code, s.name FROM memberships m "
+                "LEFT JOIN schools s ON s.id = m.school_id ORDER BY m.role"
+            )
+        ).all()
+    # The school-level role moved into a default school; the tenant-wide role stayed wide.
+    assert [tuple(r) for r in rows] == [
+        ("organization_owner", None, None),
+        ("teacher", "main", "Legacy School"),
+    ]
+
+
 def test_audit_events_are_append_only(db: Session) -> None:
     audit.record(db, "test.event", "success")
     db.commit()

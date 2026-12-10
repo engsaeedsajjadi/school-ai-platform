@@ -6,7 +6,6 @@ import {
   academics,
   type AcademicYear,
   type GradeLevel,
-  type Member,
   type School,
   type StudyField,
   type Subject,
@@ -31,12 +30,12 @@ export function AcademicsSection({
   tenantId,
   schools,
   perms,
-  members = [],
+  membersVersion = 0,
 }: {
   tenantId: string;
   schools: School[];
   perms: AcademicPermissions;
-  members?: Member[];
+  membersVersion?: number;
 }) {
   const [schoolId, setSchoolId] = useState<string>("");
   const selected = schools.find((s) => s.id === schoolId) ?? schools[0];
@@ -61,7 +60,7 @@ export function AcademicsSection({
               ))}
             </Select>
           </div>
-          {selected ? <SchoolAcademics key={selected.id} tenantId={tenantId} school={selected} perms={perms} members={members} /> : null}
+          {selected ? <SchoolAcademics key={selected.id} tenantId={tenantId} school={selected} perms={perms} membersVersion={membersVersion} /> : null}
         </div>
       )}
     </Card>
@@ -72,12 +71,12 @@ function SchoolAcademics({
   tenantId,
   school,
   perms,
-  members,
+  membersVersion,
 }: {
   tenantId: string;
   school: School;
   perms: AcademicPermissions;
-  members: Member[];
+  membersVersion: number;
 }) {
   const sid = school.id;
   const [years, reloadYears] = useLoad<AcademicYear[]>(
@@ -117,7 +116,7 @@ function SchoolAcademics({
         fields={ok<StudyField[]>(fields) ?? []}
         subjects={ok<Subject[]>(subjects) ?? []}
         perms={perms}
-        members={members}
+        membersVersion={membersVersion}
       />
     </>
   );

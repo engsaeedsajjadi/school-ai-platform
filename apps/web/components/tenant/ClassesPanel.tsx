@@ -8,7 +8,6 @@ import {
   type Classroom,
   type Enrollment,
   type GradeLevel,
-  type Member,
   type StudyField,
   type Subject,
   type TeacherAssignment,
@@ -19,16 +18,8 @@ import { enrollmentStatusLabels } from "@/lib/messages";
 import { Alert, Badge, Button, Field, Select } from "../ui";
 import { Section, useSubmit, type AcademicPermissions } from "./AcademicsSection";
 import { parseWholeNumber } from "./forms";
+import { PersonPicker } from "./PersonPicker";
 import { Loading, Table, td, useLoad, type Load } from "./shared";
-
-type Person = { id: string; name: string };
-
-/** Active members of one role in one school, for pickers. */
-function peopleOf(members: Member[], schoolId: string, role: string): Person[] {
-  return members
-    .filter((m) => m.role === role && m.school_id === schoolId && m.status === "active")
-    .map((m) => ({ id: m.user_id, name: m.display_name }));
-}
 
 export function ClassesPanel({
   tenantId,
@@ -38,7 +29,7 @@ export function ClassesPanel({
   fields,
   subjects,
   perms,
-  members,
+  membersVersion,
 }: {
   tenantId: string;
   schoolId: string;
@@ -47,7 +38,7 @@ export function ClassesPanel({
   fields: StudyField[];
   subjects: Subject[];
   perms: AcademicPermissions;
-  members: Member[];
+  membersVersion: number;
 }) {
   const current = years.find((y) => y.status === "active") ?? years[0];
   const [yearId, setYearId] = useState<string>("");
@@ -59,7 +50,6 @@ export function ClassesPanel({
     ),
   );
   const [openClass, setOpenClass] = useState<string | null>(null);
-  const people = (role: string) => peopleOf(members, schoolId, role);
   const gradeName = (id: string) => grades.find((g) => g.id === id)?.name ?? "—";
   const fieldName = (id: string | null) => (id ? (fields.find((f) => f.id === id)?.name ?? "—") : "—");
   const classList = classes.kind === "ok" ? classes.data : [];
@@ -113,7 +103,7 @@ export function ClassesPanel({
                 schoolId={schoolId}
                 classroom={classList.find((c) => c.id === openClass)}
                 classes={classList}
-                students={people("student")}
+                membersVersion={membersVersion}
                 canEnroll={perms.enroll}
                 onChange={reload}
               />
@@ -129,7 +119,7 @@ export function ClassesPanel({
         schoolId={schoolId}
         classes={classList}
         subjects={subjects}
-        teachers={people("teacher")}
+        membersVersion={membersVersion}
         canAssign={perms.assign}
       />
     </>
@@ -213,7 +203,7 @@ function RosterPanel({
   schoolId,
   classroom,
   classes,
-  students,
+  membersVersion,
   canEnroll,
   onChange,
 }: {
@@ -221,7 +211,7 @@ function RosterPanel({
   schoolId: string;
   classroom: Classroom | undefined;
   classes: Classroom[];
-  students: Person[];
+  membersVersion: number;
   canEnroll: boolean;
   onChange: () => Promise<void>;
 }) {
@@ -315,14 +305,16 @@ function RosterPanel({
       </Loading>
       {canEnroll ? (
         <form onSubmit={enroll} noValidate aria-label="ثبت‌نام دانش‌آموز" className="mt-3 flex flex-wrap items-end gap-3">
-          <Select id="enroll-student" label="دانش‌آموز" value={studentId} onChange={(e) => setStudentId(e.target.value)}>
-            <option value="">انتخاب کنید</option>
-            {students.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
+          <PersonPicker
+            id="enroll-student"
+            label="دانش‌آموز"
+            tenantId={tenantId}
+            role="student"
+            schoolId={schoolId}
+            value={studentId}
+            onChange={setStudentId}
+            version={membersVersion}
+          />
           <Button type="submit" busy={busy} disabled={!studentId}>
             ثبت‌نام در کلاس
           </Button>
@@ -337,14 +329,14 @@ function AssignmentsPanel({
   schoolId,
   classes,
   subjects,
-  teachers,
+  membersVersion,
   canAssign,
 }: {
   tenantId: string;
   schoolId: string;
   classes: Classroom[];
   subjects: Subject[];
-  teachers: Person[];
+  membersVersion: number;
   canAssign: boolean;
 }) {
   const [list, reload] = useLoad<TeacherAssignment[]>(
@@ -396,14 +388,16 @@ function AssignmentsPanel({
               </option>
             ))}
           </Select>
-          <Select id="assign-teacher" label="معلم" value={form.teacher_user_id} onChange={(e) => setForm({ ...form, teacher_user_id: e.target.value })}>
-            <option value="">انتخاب کنید</option>
-            {teachers.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
+          <PersonPicker
+            id="assign-teacher"
+            label="معلم"
+            tenantId={tenantId}
+            role="teacher"
+            schoolId={schoolId}
+            value={form.teacher_user_id}
+            onChange={(teacher_user_id) => setForm({ ...form, teacher_user_id })}
+            version={membersVersion}
+          />
           <div className="flex items-end">
             <Button type="submit" busy={busy} disabled={!complete}>
               تخصیص

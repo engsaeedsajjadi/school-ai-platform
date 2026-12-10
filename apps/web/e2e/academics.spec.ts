@@ -93,7 +93,7 @@ test("school year, class, enrollment and teacher assignment end to end", async (
   // Enroll the student.
   await classes.getByRole("button", { name: "فهرست دانش‌آموزان دهم ۱" }).click();
   const roster = classes.getByRole("region", { name: "دانش‌آموزان دهم ۱" });
-  await roster.getByLabel("دانش‌آموز", { exact: true }).selectOption({ label: "دانش‌آموز آزمایشی" });
+  await roster.getByLabel("دانش‌آموز", { exact: true }).selectOption({ label: `دانش‌آموز آزمایشی (${student})` });
   await roster.getByRole("button", { name: "ثبت‌نام در کلاس" }).click();
   await expect(roster.getByRole("table")).toContainText("حاضر در کلاس");
   await expect(classes.getByRole("table").first()).toContainText("۱ از ۲");
@@ -102,7 +102,7 @@ test("school year, class, enrollment and teacher assignment end to end", async (
   const assign = academicsCard.getByRole("form", { name: "تخصیص معلم" });
   await assign.getByLabel("کلاس", { exact: true }).selectOption({ label: "دهم ۱" });
   await assign.getByLabel("درس", { exact: true }).selectOption({ label: "ریاضی ۱" });
-  await assign.getByLabel("معلم", { exact: true }).selectOption({ label: "معلم آزمایشی" });
+  await assign.getByLabel("معلم", { exact: true }).selectOption({ label: `معلم آزمایشی (${teacher})` });
   await assign.getByRole("button", { name: "تخصیص" }).click();
   await expect(academicsCard.getByRole("region", { name: "تخصیص معلم به کلاس و درس" }).getByRole("table")).toContainText(
     "معلم آزمایشی",

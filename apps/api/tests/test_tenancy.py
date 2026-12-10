@@ -66,11 +66,20 @@ def test_bootstrap_rejects_duplicate_slug_and_bad_input(client: TestClient, worl
         assert r.status_code == 422, bad
 
 
-def test_tenant_owner_cannot_escalate_to_platform(client: TestClient, world: World) -> None:
+def test_tenant_owner_cannot_escalate_to_platform(
+    client: TestClient, world: World, db: Session
+) -> None:
     token = login(client, "owner@a.example.com")
     r = client.post("/api/v1/platform/tenants", json=BOOTSTRAP, headers=auth(token))
     assert r.status_code == 403
     assert client.get("/api/v1/platform/tenants", headers=auth(token)).status_code == 403
+    # Both refused privileged attempts are on the audit trail, like tenant-level denials.
+    denied = db.scalars(select(AuditEvent).where(AuditEvent.action == "authz.denied")).all()
+    assert sorted(e.details["permission"] for e in denied) == [
+        "platform.tenants.create",
+        "platform.tenants.read",
+    ]
+    assert {e.actor_user_id for e in denied} == {world.owner_a.id}
 
 
 def test_anonymous_cannot_bootstrap(client: TestClient, world: World) -> None:

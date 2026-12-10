@@ -71,6 +71,9 @@ export type Member = {
   status: "active" | "suspended";
 };
 
+/** Server-side filters for the member list (search is a literal substring of name or email). */
+export type MemberFilter = { role?: string; schoolId?: string; q?: string };
+
 export type MemberPage = { items: Member[]; total: number; limit: number; offset: number };
 
 export type MemberInput = {
@@ -366,8 +369,13 @@ export const api = {
   listSchools: (tenantId: string) => request<School[]>(`${t(tenantId)}/schools`),
   createSchool: (tenantId: string, input: SchoolInput) =>
     request<School>(`${t(tenantId)}/schools`, { method: "POST", body: JSON.stringify(input) }),
-  listMembers: (tenantId: string, limit = 50, offset = 0) =>
-    request<MemberPage>(`${t(tenantId)}/members?limit=${limit}&offset=${offset}`),
+  listMembers: (tenantId: string, limit = 50, offset = 0, filter: MemberFilter = {}) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (filter.role) params.set("role", filter.role);
+    if (filter.schoolId) params.set("school_id", filter.schoolId);
+    if (filter.q?.trim()) params.set("q", filter.q.trim());
+    return request<MemberPage>(`${t(tenantId)}/members?${params.toString()}`);
+  },
   addMember: (tenantId: string, input: MemberInput) =>
     request<MemberCreated>(`${t(tenantId)}/members`, { method: "POST", body: JSON.stringify(input) }),
   setMemberStatus: (tenantId: string, membershipId: string, status: Member["status"]) =>

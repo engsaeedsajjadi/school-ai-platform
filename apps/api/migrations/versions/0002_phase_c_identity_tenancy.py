@@ -207,6 +207,26 @@ def upgrade() -> None:
         "users",
         "platform_role IS NULL OR platform_role IN ('platform_super_admin', 'support_agent')",
     )
+    # v1 allowed school-level roles without a school. Give each such tenant a default school
+    # ("main", named after the tenant) and move those memberships into it, so existing
+    # installations upgrade instead of failing on the check below. RLS is not on yet here.
+    op.execute(
+        f"""
+        INSERT INTO schools (id, tenant_id, name, code)
+        SELECT gen_random_uuid(), t.id, t.name, 'main' FROM tenants t
+        WHERE EXISTS (
+            SELECT 1 FROM memberships m
+            WHERE m.tenant_id = t.id AND m.role IN {SCHOOL_ROLES} AND m.school_id IS NULL
+        )
+        """  # noqa: S608  # SCHOOL_ROLES is a module constant
+    )
+    op.execute(
+        f"""
+        UPDATE memberships m SET school_id = s.id FROM schools s
+        WHERE s.tenant_id = m.tenant_id AND s.code = 'main'
+          AND m.role IN {SCHOOL_ROLES} AND m.school_id IS NULL
+        """  # noqa: S608  # SCHOOL_ROLES is a module constant
+    )
     op.create_check_constraint(
         op.f("ck_memberships_school_role_has_school"),
         "memberships",

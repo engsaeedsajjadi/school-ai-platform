@@ -36,8 +36,9 @@ def _read_password(env: str = PASSWORD_ENV) -> str:
 def bootstrap_admin(email: str, display_name: str) -> int:
     """Create the first platform super admin. Refuses if one already exists."""
     try:
-        # Same rule as the login endpoint, so the stored address can actually sign in.
-        _EMAIL.validate_python(email)
+        # Same rule (and normalisation) as the login endpoint, so the stored address is the
+        # one a sign-in will look up.
+        email = str(_EMAIL.validate_python(email))
     except ValidationError:
         print("Invalid email address.")
         return 1
