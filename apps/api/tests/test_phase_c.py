@@ -583,3 +583,16 @@ def test_totp_matches_rfc6238_vectors() -> None:
     step = totp.verify(secret, "287082", last_step=None, now=59)
     assert step == 1
     assert totp.verify(secret, "287082", last_step=1, now=59) is None  # replay
+
+
+def test_school_scoped_member_lists_only_own_schools(
+    client: TestClient, world: World, db: Session
+) -> None:
+    other = make_school(db, world.tenant_a, "other")
+    db.commit()
+    teacher = login(client, "teacher@a.example.com")
+    seen = client.get(tenant_url(world.tenant_a.id, "/schools"), headers=auth(teacher)).json()
+    assert [s["code"] for s in seen] == ["main"]
+    owner = login(client, "owner@a.example.com")
+    all_codes = client.get(tenant_url(world.tenant_a.id, "/schools"), headers=auth(owner)).json()
+    assert sorted(s["code"] for s in all_codes) == sorted(["main", other.code])

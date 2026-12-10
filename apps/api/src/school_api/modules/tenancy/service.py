@@ -92,6 +92,9 @@ def list_tenants(db: Session, limit: int, offset: int) -> tuple[list[Tenant], in
 
 def list_schools(db: Session, access: TenantAccess) -> list[School]:
     stmt = select(School).where(School.tenant_id == access.tenant.id).order_by(School.name)
+    scope = access.scope_for(Permission.TENANT_READ)  # school-scoped roles see their schools
+    if scope is not None:
+        stmt = stmt.where(School.id.in_(scope))
     return list(db.scalars(stmt).all())
 
 
