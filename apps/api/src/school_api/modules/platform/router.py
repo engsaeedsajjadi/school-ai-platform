@@ -34,7 +34,9 @@ def live(settings: Settings = Depends(get_settings)) -> Liveness:
 
 @router.get("/ready", response_model=Readiness, responses={503: {"model": Readiness}})
 def ready(
-    response: Response, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)
+    response: Response,
+    db: Session = Depends(get_db, scope="function"),
+    settings: Settings = Depends(get_settings),
 ) -> Readiness:
     checks: dict[str, CheckStatus] = {}
     try:

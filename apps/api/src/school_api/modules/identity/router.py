@@ -78,7 +78,7 @@ def login(
     body: LoginRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
     limiter: LoginRateLimiter = Depends(get_rate_limiter),
 ) -> TokenResponse | MfaChallenge:
@@ -122,7 +122,7 @@ def refresh(
     request: Request,
     response: Response,
     x_requested_with: str | None = Header(default=None, alias=CSRF_HEADER),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
     _require_csrf_header(x_requested_with)
@@ -160,7 +160,7 @@ def refresh(
 def logout(
     response: Response,
     principal: Principal = Depends(get_principal),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> Response:
     session = db.get(AuthSession, principal.session_id)
@@ -180,7 +180,9 @@ def logout(
 
 
 @router.get("/me", response_model=UserOut)
-def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> UserOut:
+def me(
+    principal: Principal = Depends(get_principal), db: Session = Depends(get_db, scope="function")
+) -> UserOut:
     return service.user_out(db, principal.user)
 
 
@@ -193,7 +195,7 @@ def mfa_verify(
     body: MfaVerifyRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
     limiter: mfa.MfaAttemptLimiter = Depends(get_mfa_limiter),
 ) -> TokenResponse:
@@ -228,7 +230,7 @@ def mfa_verify(
 @router.post("/mfa/totp/setup", response_model=TotpSetup)
 def totp_setup(
     principal: Principal = Depends(get_principal),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> TotpSetup:
     user = db.get(User, principal.user.id, with_for_update=True)
@@ -242,7 +244,7 @@ def totp_setup(
 def totp_enable(
     body: TotpCode,
     principal: Principal = Depends(get_principal),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> UserOut:
     user = db.get(User, principal.user.id, with_for_update=True)
@@ -260,7 +262,7 @@ def totp_enable(
 def totp_disable(
     body: TotpCode,
     principal: Principal = Depends(get_principal),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> UserOut:
     user = db.get(User, principal.user.id, with_for_update=True)

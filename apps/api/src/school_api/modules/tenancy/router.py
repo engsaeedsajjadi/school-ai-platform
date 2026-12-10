@@ -55,7 +55,7 @@ CHILDREN_READ = require_tenant_permission(Permission.GUARDIAN_CHILDREN_READ)
 def bootstrap_tenant(
     body: TenantBootstrapRequest,
     principal: Principal = Depends(require_platform_permission(Permission.PLATFORM_TENANTS_CREATE)),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> TenantBootstrapResponse:
     tenant, owner, created = service.bootstrap_tenant(db, body)
     audit.record(
@@ -88,7 +88,7 @@ def list_tenants(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require_platform_permission(Permission.PLATFORM_TENANTS_READ)),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> TenantPage:
     items, total = service.list_tenants(db, limit, offset)
     return TenantPage(
@@ -117,7 +117,7 @@ def my_access(access: TenantAccess = Depends(READ)) -> TenantAccessOut:
 
 @tenant_router.get("/schools", response_model=list[SchoolOut])
 def list_schools(
-    access: TenantAccess = Depends(READ), db: Session = Depends(get_db)
+    access: TenantAccess = Depends(READ), db: Session = Depends(get_db, scope="function")
 ) -> list[SchoolOut]:
     return [SchoolOut.model_validate(s) for s in service.list_schools(db, access)]
 
@@ -126,7 +126,7 @@ def list_schools(
 def create_school(
     body: SchoolCreate,
     access: TenantAccess = Depends(SCHOOLS_MANAGE),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> SchoolOut:
     school = service.create_school(db, access, body)
     audit.record(
@@ -149,7 +149,7 @@ def list_members(
     school_id: uuid.UUID | None = Query(default=None),
     q: str | None = Query(default=None, min_length=1, max_length=100),
     access: TenantAccess = Depends(MEMBERS_READ),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> MemberPage:
     items, total = service.list_members(db, access, limit, offset, role, school_id, q)
     return MemberPage(items=items, total=total, limit=limit, offset=offset)
@@ -159,7 +159,7 @@ def list_members(
 def add_member(
     body: MemberCreate,
     access: TenantAccess = Depends(MEMBERS_MANAGE),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> MemberCreated:
     member, created = service.add_member(db, access, body)
     audit.record(
@@ -184,7 +184,7 @@ def update_member_status(
     membership_id: uuid.UUID,
     body: MemberStatusUpdate,
     access: TenantAccess = Depends(MEMBERS_MANAGE),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> MemberOut:
     member = service.set_member_status(db, access, membership_id, body.status)
     audit.record(
@@ -202,7 +202,8 @@ def update_member_status(
 
 @tenant_router.get("/guardian-relations", response_model=list[GuardianRelationOut])
 def list_guardian_relations(
-    access: TenantAccess = Depends(GUARDIANS_MANAGE), db: Session = Depends(get_db)
+    access: TenantAccess = Depends(GUARDIANS_MANAGE),
+    db: Session = Depends(get_db, scope="function"),
 ) -> list[GuardianRelationOut]:
     return service.list_guardian_relations(db, access)
 
@@ -211,7 +212,7 @@ def list_guardian_relations(
 def create_guardian_relation(
     body: GuardianRelationCreate,
     access: TenantAccess = Depends(GUARDIANS_MANAGE),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> GuardianRelationOut:
     relation = service.create_guardian_relation(db, access, body)
     audit.record(
@@ -230,7 +231,7 @@ def create_guardian_relation(
 def revoke_guardian_relation(
     relation_id: uuid.UUID,
     access: TenantAccess = Depends(GUARDIANS_MANAGE),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> GuardianRelationOut:
     service.revoke_guardian_relation(db, access, relation_id)
     audit.record(
@@ -247,14 +248,14 @@ def revoke_guardian_relation(
 
 @tenant_router.get("/my-children", response_model=list[ChildOut])
 def my_children(
-    access: TenantAccess = Depends(CHILDREN_READ), db: Session = Depends(get_db)
+    access: TenantAccess = Depends(CHILDREN_READ), db: Session = Depends(get_db, scope="function")
 ) -> list[ChildOut]:
     return service.my_children(db, access)
 
 
 @tenant_router.get("/support-grants", response_model=list[SupportGrantOut])
 def list_support_grants(
-    access: TenantAccess = Depends(SUPPORT_GRANT), db: Session = Depends(get_db)
+    access: TenantAccess = Depends(SUPPORT_GRANT), db: Session = Depends(get_db, scope="function")
 ) -> list[SupportGrantOut]:
     return service.list_support_grants(db, access)
 
@@ -263,7 +264,7 @@ def list_support_grants(
 def create_support_grant(
     body: SupportGrantCreate,
     access: TenantAccess = Depends(SUPPORT_GRANT),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> SupportGrantOut:
     grant = service.create_support_grant(db, settings, access, body)
@@ -284,7 +285,7 @@ def create_support_grant(
 def revoke_support_grant(
     grant_id: uuid.UUID,
     access: TenantAccess = Depends(SUPPORT_GRANT),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> SupportGrantOut:
     grant = service.revoke_support_grant(db, access, grant_id)
     audit.record(

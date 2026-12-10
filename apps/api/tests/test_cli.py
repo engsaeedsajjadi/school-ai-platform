@@ -129,3 +129,42 @@ def test_bootstrap_admin_rejects_malformed_email(monkeypatch: pytest.MonkeyPatch
         cli.main(["bootstrap-admin", "--email", "admin@ops.example.com", "--display-name", "A"])
         == 0
     )
+
+
+def test_concurrent_bootstraps_create_one_admin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The admin check and insert run under a transaction-scoped advisory lock: a bootstrap
+    that starts while another holds it waits, then sees the first admin and refuses."""
+    import threading
+
+    from sqlalchemy import func, select, text
+
+    from school_api.db.session import get_sessionmaker
+    from school_api.modules.identity.models import User
+
+    monkeypatch.setenv(cli.PASSWORD_ENV, "bootstrap-password-long")
+    results: list[int] = []
+    with get_sessionmaker()() as holder:
+        holder.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": cli._BOOTSTRAP_LOCK_KEY})
+        waiting = threading.Thread(
+            target=lambda: results.append(
+                cli.main(["bootstrap-admin", "--email", "b@ops.example.com", "--display-name", "B"])
+            )
+        )
+        waiting.start()
+        waiting.join(timeout=1.0)
+        assert waiting.is_alive(), "second bootstrap did not wait for the lock"
+        # The lock holder creates the admin, as a racing first bootstrap would.
+        holder.add(
+            User(
+                email="a@ops.example.com",
+                display_name="A",
+                password_hash="x",
+                platform_role="platform_super_admin",
+            )
+        )
+        holder.commit()
+    waiting.join(timeout=10)
+    assert results == [1]
+    with get_sessionmaker()() as db:
+        count = db.scalar(select(func.count()).where(User.platform_role == "platform_super_admin"))
+    assert count == 1

@@ -37,7 +37,7 @@ class Principal:
 
 def get_principal(
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> Principal:
     if creds is None or creds.scheme.lower() != "bearer":
@@ -63,7 +63,7 @@ def get_principal(
 def require_platform_permission(permission: Permission):  # type: ignore[no-untyped-def]
     def _dep(
         principal: Principal = Depends(get_principal),
-        db: Session = Depends(get_db),
+        db: Session = Depends(get_db, scope="function"),
         settings: Settings = Depends(get_settings),
     ) -> Principal:
         if permission not in principal.platform_permissions:

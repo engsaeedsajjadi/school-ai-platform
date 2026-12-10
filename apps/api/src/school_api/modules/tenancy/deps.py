@@ -102,7 +102,7 @@ def require_tenant_permission(permission: Permission):  # type: ignore[no-untype
     def _dep(
         tenant_id: uuid.UUID = Path(),
         principal: Principal = Depends(get_principal),
-        db: Session = Depends(get_db),
+        db: Session = Depends(get_db, scope="function"),
         settings: Settings = Depends(get_settings),
     ) -> TenantAccess:
         # RLS: from here on this transaction can only see rows of this tenant.

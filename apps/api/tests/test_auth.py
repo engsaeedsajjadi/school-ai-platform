@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -193,3 +194,20 @@ def test_successful_login_clears_account_failures(client: TestClient, world: Wor
     for _ in range(limit - 1):
         client.post("/api/v1/auth/login", json={"email": "owner@a.example.com", "password": "x"})
     login(client, "owner@a.example.com")  # would be 429 if earlier failures still counted
+
+
+def test_commit_failure_is_not_reported_as_success(
+    client: TestClient, world: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The request transaction commits before the response is sent, so a failed commit
+    becomes an error response instead of a token for a session that was rolled back."""
+    from sqlalchemy.orm import Session as OrmSession
+
+    def failing_commit(self: OrmSession) -> None:
+        raise RuntimeError("simulated commit failure")
+
+    monkeypatch.setattr(OrmSession, "commit", failing_commit)
+    raw = TestClient(client.app, raise_server_exceptions=False)
+    r = raw.post("/api/v1/auth/login", json={"email": "owner@a.example.com", "password": PASSWORD})
+    assert r.status_code == 500
+    assert "access_token" not in r.text
