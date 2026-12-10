@@ -87,12 +87,14 @@ def upgrade() -> None:
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_guardian_student_relations")),
-        sa.UniqueConstraint(
-            "tenant_id",
-            "guardian_user_id",
-            "student_user_id",
-            name=op.f("uq_guardian_student_relations_tenant_id_guardian_user_id_student_user_id"),
-        ),
+    )
+    # One active relation per pair; revoked ones stay as history and do not block a new link.
+    op.create_index(
+        "uq_guardian_student_relations_active_pair",
+        "guardian_student_relations",
+        ["tenant_id", "guardian_user_id", "student_user_id"],
+        unique=True,
+        postgresql_where=sa.text("status = 'active'"),
     )
     op.create_index(
         "ix_guardian_student_relations_guardian",
@@ -282,4 +284,7 @@ def downgrade() -> None:
     op.drop_table("support_access_grants")
     op.drop_table("schools")
     op.drop_index("ix_guardian_student_relations_guardian", table_name="guardian_student_relations")
+    op.drop_index(
+        "uq_guardian_student_relations_active_pair", table_name="guardian_student_relations"
+    )
     op.drop_table("guardian_student_relations")
