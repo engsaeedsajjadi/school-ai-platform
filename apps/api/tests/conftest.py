@@ -7,10 +7,27 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine import make_url
 
+# The admin URL owns the schema and runs migrations and fixtures (like a DBA). The app runs as
+# a separate, non-superuser role, so PostgreSQL row-level security applies to every app query.
+ADMIN_URL = os.environ.get(
+    "SCHOOL_TEST_ADMIN_DATABASE_URL",
+    os.environ.get(
+        "SCHOOL_DATABASE_URL",
+        "postgresql+psycopg://school:school_dev_only@localhost:5432/school_test",
+    ),
+)
+APP_ROLE, APP_PASSWORD = "school_app_test", "school_app_test_only"
+os.environ["SCHOOL_DATABASE_URL"] = (
+    make_url(ADMIN_URL)
+    .set(username=APP_ROLE, password=APP_PASSWORD)
+    .render_as_string(hide_password=False)
+)
+# base64 of "0123456789abcdef0123456789abcdef": a public test value, never a real key.
 os.environ.setdefault(
-    "SCHOOL_DATABASE_URL",
-    "postgresql+psycopg://school:school_dev_only@localhost:5432/school_test",
+    "SCHOOL_DATA_ENCRYPTION_KEY",
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",  # gitleaks:allow
 )
 os.environ.setdefault("SCHOOL_REDIS_URL", "redis://localhost:6379/15")
 os.environ.setdefault("SCHOOL_JWT_SECRET", "test-only-secret-not-for-production-000000")
@@ -20,25 +37,57 @@ os.environ.setdefault("SCHOOL_COOKIE_SECURE", "false")
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy import Engine, create_engine, select, text
+from sqlalchemy.orm import Session, sessionmaker
 
 from school_api.core.redis import get_redis
 from school_api.core.security import hash_password
-from school_api.db.session import get_engine, get_sessionmaker
+from school_api.db.session import get_engine
 from school_api.main import create_app
 from school_api.modules.identity.models import User
-from school_api.modules.tenancy.models import Membership, Organization, Tenant
+from school_api.modules.tenancy.models import (
+    SCHOOL_SCOPED_ROLES,
+    Membership,
+    Organization,
+    School,
+    Tenant,
+)
 
 API_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-battery-staple"
-TABLES = "memberships, auth_sessions, audit_events, tenants, organizations, users"
+TABLES = (
+    "support_access_grants, guardian_student_relations, memberships, schools, auth_sessions, "
+    "audit_events, tenants, organizations, users"
+)
+admin_engine: Engine = create_engine(ADMIN_URL)
+AdminSession = sessionmaker(bind=admin_engine, expire_on_commit=False)
 
 
 def alembic_config() -> Config:
     cfg = Config(str(API_DIR / "alembic.ini"))
-    cfg.attributes["database_url"] = os.environ["SCHOOL_DATABASE_URL"]
+    cfg.attributes["database_url"] = ADMIN_URL
     return cfg
+
+
+def _ensure_app_role() -> None:
+    with admin_engine.begin() as conn:
+        exists = conn.execute(
+            text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": APP_ROLE}
+        ).scalar()
+        if not exists:
+            # Constant, test-only credentials: DDL cannot take bind parameters.
+            conn.execute(
+                text(
+                    f"CREATE ROLE {APP_ROLE} LOGIN NOSUPERUSER NOBYPASSRLS "
+                    f"PASSWORD '{APP_PASSWORD}'"
+                )
+            )
+        conn.execute(text(f"GRANT USAGE ON SCHEMA public TO {APP_ROLE}"))
+        conn.execute(
+            text(
+                f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {APP_ROLE}"
+            )
+        )
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -46,14 +95,16 @@ def _migrated_db() -> Iterator[None]:
     cfg = alembic_config()
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
+    _ensure_app_role()
     yield
     get_engine().dispose()
+    admin_engine.dispose()
 
 
 @pytest.fixture(autouse=True)
 def _clean_state() -> Iterator[None]:
     yield
-    with get_engine().begin() as conn:
+    with admin_engine.begin() as conn:
         # The append-only trigger is lifted only for test cleanup, by the table owner.
         conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_no_truncate"))
         conn.execute(text(f"TRUNCATE {TABLES} CASCADE"))
@@ -69,7 +120,8 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture
 def db() -> Iterator[Session]:
-    with get_sessionmaker()() as s:
+    """Fixture/assertion session as the schema owner (superuser): bypasses RLS on purpose."""
+    with AdminSession() as s:
         yield s
 
 
@@ -109,12 +161,35 @@ def make_tenant(db: Session, slug: str) -> Tenant:
     t = Tenant(organization_id=org.id, name=f"Tenant {slug}", slug=slug)
     db.add(t)
     db.flush()
+    db.add(School(tenant_id=t.id, name=f"School {slug}", code="main"))
+    db.flush()
     return t
 
 
-def grant(db: Session, user: User, tenant: Tenant, role: str) -> None:
-    db.add(Membership(tenant_id=tenant.id, user_id=user.id, role=role))
+def main_school(db: Session, tenant: Tenant) -> School:
+    return db.scalars(
+        select(School).where(School.tenant_id == tenant.id, School.code == "main")
+    ).one()
+
+
+def make_school(db: Session, tenant: Tenant, code: str) -> School:
+    s = School(tenant_id=tenant.id, name=f"School {code}", code=code)
+    db.add(s)
     db.flush()
+    return s
+
+
+def grant(
+    db: Session, user: User, tenant: Tenant, role: str, school: School | None = None
+) -> Membership:
+    if school is None and role in SCHOOL_SCOPED_ROLES:
+        school = main_school(db, tenant)
+    m = Membership(
+        tenant_id=tenant.id, user_id=user.id, role=role, school_id=school.id if school else None
+    )
+    db.add(m)
+    db.flush()
+    return m
 
 
 @pytest.fixture

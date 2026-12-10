@@ -1,7 +1,12 @@
-"""Central authorization policy: permission = role grant AND scope (tenant membership).
+"""Central authorization policy: permission = role grant AND scope AND (where needed) relation.
 
-The frontend never decides access; every check below runs server-side. The matrix is
-mirrored in docs/security/AUTHORIZATION_MATRIX.md and exercised by tests/test_authz_matrix.py.
+The frontend never decides access; every check runs server-side. The matrix is mirrored in
+docs/security/AUTHORIZATION_MATRIX.md and exercised by tests/test_authz_matrix.py.
+
+Scope rules:
+- A membership with school_id = NULL covers the whole tenant; otherwise only that school.
+- Parent access to a child needs an active guardian_student_relation (relationship check).
+- Grantable roles are bounded: nobody can hand out more than they hold.
 """
 
 from enum import StrEnum
@@ -12,31 +17,80 @@ class Permission(StrEnum):
     PLATFORM_TENANTS_CREATE = "platform.tenants.create"
     TENANT_READ = "tenant.read"
     TENANT_MEMBERS_READ = "tenant.members.read"
+    TENANT_MEMBERS_MANAGE = "tenant.members.manage"
+    TENANT_SCHOOLS_MANAGE = "tenant.schools.manage"
+    TENANT_GUARDIANS_MANAGE = "tenant.guardians.manage"
+    TENANT_SUPPORT_GRANT = "tenant.support.grant"
+    GUARDIAN_CHILDREN_READ = "guardian.children.read"
 
+
+# Permissions that change who can see or do what: gated by MFA when the policy is on.
+ADMIN_PERMISSIONS = frozenset(
+    {
+        Permission.PLATFORM_TENANTS_CREATE,
+        Permission.TENANT_MEMBERS_MANAGE,
+        Permission.TENANT_SCHOOLS_MANAGE,
+        Permission.TENANT_GUARDIANS_MANAGE,
+        Permission.TENANT_SUPPORT_GRANT,
+    }
+)
 
 PLATFORM_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
-    # Platform operators manage tenant lifecycle. They get no implicit access to tenant data:
-    # support access to a tenant must be granted explicitly, time-bound and audited (phase C).
+    # Platform operators manage tenant lifecycle. They get no implicit access to tenant data.
     "platform_super_admin": frozenset(
         {Permission.PLATFORM_TENANTS_READ, Permission.PLATFORM_TENANTS_CREATE}
     ),
+    # Support agents get nothing platform-wide; a tenant must grant them time-bound access.
+    "support_agent": frozenset(),
 }
 
-_ALL_TENANT_ROLES_READ = frozenset({Permission.TENANT_READ})
-_TENANT_ADMIN = frozenset({Permission.TENANT_READ, Permission.TENANT_MEMBERS_READ})
+# What an active support grant allows inside the granting tenant: read-only.
+SUPPORT_GRANT_PERMISSIONS = frozenset({Permission.TENANT_READ, Permission.TENANT_MEMBERS_READ})
+
+_READ = frozenset({Permission.TENANT_READ})
+_ORG_ADMIN = frozenset(
+    {
+        Permission.TENANT_READ,
+        Permission.TENANT_MEMBERS_READ,
+        Permission.TENANT_MEMBERS_MANAGE,
+        Permission.TENANT_SCHOOLS_MANAGE,
+        Permission.TENANT_GUARDIANS_MANAGE,
+        Permission.TENANT_SUPPORT_GRANT,
+    }
+)
+_SCHOOL_ADMIN = frozenset(
+    {
+        Permission.TENANT_READ,
+        Permission.TENANT_MEMBERS_READ,
+        Permission.TENANT_MEMBERS_MANAGE,
+        Permission.TENANT_GUARDIANS_MANAGE,
+    }
+)
 
 TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
-    "organization_owner": _TENANT_ADMIN,
-    "organization_admin": _TENANT_ADMIN,
-    "school_admin": _TENANT_ADMIN,
-    "principal": _TENANT_ADMIN,
-    "auditor": _TENANT_ADMIN,
-    "vice_principal": _ALL_TENANT_ROLES_READ,
-    "teacher": _ALL_TENANT_ROLES_READ,
-    "student": _ALL_TENANT_ROLES_READ,
-    "parent_guardian": _ALL_TENANT_ROLES_READ,
-    "counselor": _ALL_TENANT_ROLES_READ,
-    "content_manager": _ALL_TENANT_ROLES_READ,
+    "organization_owner": _ORG_ADMIN,
+    "organization_admin": _ORG_ADMIN,
+    "school_admin": _SCHOOL_ADMIN,
+    "principal": _SCHOOL_ADMIN,
+    "auditor": frozenset({Permission.TENANT_READ, Permission.TENANT_MEMBERS_READ}),
+    "vice_principal": _READ,
+    "teacher": _READ,
+    "student": _READ,
+    "parent_guardian": frozenset({Permission.TENANT_READ, Permission.GUARDIAN_CHILDREN_READ}),
+    "counselor": _READ,
+    "content_manager": _READ,
+}
+
+_SCHOOL_LEVEL_GRANTABLE = frozenset(
+    {"vice_principal", "teacher", "student", "parent_guardian", "counselor", "content_manager"}
+)
+# Which roles each role may grant, suspend or reactivate.
+GRANTABLE_ROLES: dict[str, frozenset[str]] = {
+    "organization_owner": frozenset(TENANT_ROLE_PERMISSIONS),
+    "organization_admin": frozenset(TENANT_ROLE_PERMISSIONS)
+    - {"organization_owner", "organization_admin"},
+    "school_admin": _SCHOOL_LEVEL_GRANTABLE,
+    "principal": _SCHOOL_LEVEL_GRANTABLE,
 }
 
 

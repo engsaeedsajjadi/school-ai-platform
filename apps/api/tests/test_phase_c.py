@@ -1,0 +1,585 @@
+"""Schools, member management, guardians, support access and MFA (phase C)."""
+
+import time
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from school_api.core import totp
+from school_api.core.config import get_settings
+from school_api.modules.audit.models import AuditEvent
+from school_api.modules.tenancy.models import Membership
+from tests.conftest import (
+    PASSWORD,
+    World,
+    auth,
+    grant,
+    login,
+    main_school,
+    make_school,
+    make_user,
+    random_uuid,
+)
+
+
+def tenant_url(world_tenant_id: object, path: str = "") -> str:
+    return f"/api/v1/tenants/{world_tenant_id}{path}"
+
+
+# --- Schools ---------------------------------------------------------------------------------
+
+
+def test_owner_creates_and_lists_schools(client: TestClient, world: World) -> None:
+    token = login(client, "owner@a.example.com")
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/schools"),
+        json={"name": "دبستان شماره ۲", "code": "branch-2"},
+        headers=auth(token),
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["timezone"] == "Asia/Tehran"
+    codes = [
+        s["code"]
+        for s in client.get(tenant_url(world.tenant_a.id, "/schools"), headers=auth(token)).json()
+    ]
+    assert sorted(codes) == ["branch-2", "main"]
+    dup = client.post(
+        tenant_url(world.tenant_a.id, "/schools"),
+        json={"name": "x school", "code": "branch-2"},
+        headers=auth(token),
+    )
+    assert dup.status_code == 409
+
+
+def test_school_validation_and_permissions(client: TestClient, world: World) -> None:
+    owner = login(client, "owner@a.example.com")
+    bad = client.post(
+        tenant_url(world.tenant_a.id, "/schools"),
+        json={"name": "x school", "code": "ok-code", "timezone": "Mars/Base"},
+        headers=auth(owner),
+    )
+    assert bad.status_code == 422
+    teacher = login(client, "teacher@a.example.com")
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/schools"),
+        json={"name": "x school", "code": "nope"},
+        headers=auth(teacher),
+    )
+    assert r.status_code == 403
+    # Schools of tenant B are invisible to A's owner.
+    assert (
+        client.get(tenant_url(world.tenant_b.id, "/schools"), headers=auth(owner)).status_code
+        == 404
+    )
+
+
+# --- Members ---------------------------------------------------------------------------------
+
+
+def test_owner_adds_new_teacher_who_can_log_in(
+    client: TestClient, world: World, db: Session
+) -> None:
+    owner = login(client, "owner@a.example.com")
+    school = main_school(db, world.tenant_a)
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/members"),
+        json={
+            "email": "New.Teacher@a.example.com",
+            "display_name": "معلم جدید",
+            "role": "teacher",
+            "school_id": str(school.id),
+            "initial_password": "teacher-initial-pass",
+        },
+        headers=auth(owner),
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["user_created"] is True
+    token = login(client, "new.teacher@a.example.com", "teacher-initial-pass")
+    me = client.get("/api/v1/auth/me", headers=auth(token)).json()
+    assert me["memberships"][0]["school_id"] == str(school.id)
+    granted = db.scalars(
+        select(AuditEvent).where(AuditEvent.action == "membership.role_granted")
+    ).all()
+    assert any(e.details.get("role") == "teacher" for e in granted)
+
+
+def test_role_scope_rules(client: TestClient, world: World, db: Session) -> None:
+    owner = login(client, "owner@a.example.com")
+    school = main_school(db, world.tenant_a)
+    base = {
+        "email": "x@a.example.com",
+        "display_name": "x person",
+        "initial_password": "long-enough-password",
+    }
+    url = tenant_url(world.tenant_a.id, "/members")
+    # school role without a school, tenant role with a school
+    assert (
+        client.post(url, json={**base, "role": "teacher"}, headers=auth(owner)).status_code == 422
+    )
+    assert (
+        client.post(
+            url,
+            json={**base, "role": "organization_admin", "school_id": str(school.id)},
+            headers=auth(owner),
+        ).status_code
+        == 422
+    )
+    # a school of another tenant is "not found" here
+    other = main_school(db, world.tenant_b)
+    r = client.post(
+        url, json={**base, "role": "teacher", "school_id": str(other.id)}, headers=auth(owner)
+    )
+    assert r.status_code == 404
+
+
+def test_org_admin_cannot_create_owner_or_admin(
+    client: TestClient, world: World, db: Session
+) -> None:
+    admin = make_user(db, "orgadmin@a.example.com")
+    grant(db, admin, world.tenant_a, "organization_admin")
+    db.commit()
+    token = login(client, "orgadmin@a.example.com")
+    url = tenant_url(world.tenant_a.id, "/members")
+    for role in ("organization_owner", "organization_admin"):
+        r = client.post(
+            url,
+            json={
+                "email": f"{role}@a.example.com",
+                "display_name": "esc",
+                "role": role,
+                "initial_password": "long-enough-password",
+            },
+            headers=auth(token),
+        )
+        assert r.status_code == 403, role
+
+
+def test_school_admin_is_limited_to_own_school(
+    client: TestClient, world: World, db: Session
+) -> None:
+    main = main_school(db, world.tenant_a)
+    other = make_school(db, world.tenant_a, "other")
+    sa = make_user(db, "schooladmin@a.example.com")
+    grant(db, sa, world.tenant_a, "school_admin", main)
+    other_teacher = make_user(db, "other-teacher@a.example.com")
+    grant(db, other_teacher, world.tenant_a, "teacher", other)
+    db.commit()
+    token = login(client, "schooladmin@a.example.com")
+    url = tenant_url(world.tenant_a.id, "/members")
+    base = {"display_name": "someone", "initial_password": "long-enough-password"}
+    ok = client.post(
+        url,
+        json={**base, "email": "t1@a.example.com", "role": "teacher", "school_id": str(main.id)},
+        headers=auth(token),
+    )
+    assert ok.status_code == 201
+    assert (
+        client.post(
+            url,
+            json={
+                **base,
+                "email": "t2@a.example.com",
+                "role": "teacher",
+                "school_id": str(other.id),
+            },
+            headers=auth(token),
+        ).status_code
+        == 403
+    )
+    # cannot create another school_admin (escalation) even in own school
+    assert (
+        client.post(
+            url,
+            json={
+                **base,
+                "email": "t3@a.example.com",
+                "role": "school_admin",
+                "school_id": str(main.id),
+            },
+            headers=auth(token),
+        ).status_code
+        == 403
+    )
+    listed = {m["email"] for m in client.get(url, headers=auth(token)).json()["items"]}
+    assert "other-teacher@a.example.com" not in listed
+    assert "owner@a.example.com" not in listed  # tenant-wide members are outside its scope
+    assert {"teacher@a.example.com", "t1@a.example.com"} <= listed
+
+
+def test_suspend_member_and_self_protection(client: TestClient, world: World, db: Session) -> None:
+    owner = login(client, "owner@a.example.com")
+    teacher_token = login(client, "teacher@a.example.com")
+    m_teacher = db.scalars(select(Membership).where(Membership.user_id == world.teacher_a.id)).one()
+    m_owner = db.scalars(select(Membership).where(Membership.user_id == world.owner_a.id)).one()
+    r = client.patch(
+        tenant_url(world.tenant_a.id, f"/members/{m_teacher.id}"),
+        json={"status": "suspended"},
+        headers=auth(owner),
+    )
+    assert r.status_code == 200 and r.json()["status"] == "suspended"
+    assert client.get(tenant_url(world.tenant_a.id), headers=auth(teacher_token)).status_code == 404
+    assert (
+        client.patch(
+            tenant_url(world.tenant_a.id, f"/members/{m_owner.id}"),
+            json={"status": "suspended"},
+            headers=auth(owner),
+        ).status_code
+        == 403
+    )
+    # a membership id of tenant B cannot be reached through tenant A
+    m_b = db.scalars(select(Membership).where(Membership.user_id == world.owner_b.id)).one()
+    assert (
+        client.patch(
+            tenant_url(world.tenant_a.id, f"/members/{m_b.id}"),
+            json={"status": "suspended"},
+            headers=auth(owner),
+        ).status_code
+        == 404
+    )
+
+
+def test_teacher_cannot_manage_members(client: TestClient, world: World) -> None:
+    token = login(client, "teacher@a.example.com")
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/members"),
+        json={
+            "email": "z@a.example.com",
+            "display_name": "zz",
+            "role": "student",
+            "initial_password": "long-enough-password",
+        },
+        headers=auth(token),
+    )
+    assert r.status_code == 403
+
+
+# --- Guardians -------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def family(world: World, db: Session) -> dict[str, object]:
+    parent = make_user(db, "parent@a.example.com")
+    grant(db, parent, world.tenant_a, "parent_guardian")
+    other_student = make_user(db, "other-student@a.example.com")
+    grant(db, other_student, world.tenant_a, "student")
+    b_student = make_user(db, "student@b.example.com")
+    grant(db, b_student, world.tenant_b, "student")
+    db.commit()
+    return {"parent": parent, "other_student": other_student, "b_student": b_student}
+
+
+def test_guardian_sees_only_linked_children(
+    client: TestClient, world: World, db: Session, family: dict[str, object]
+) -> None:
+    owner = login(client, "owner@a.example.com")
+    parent = family["parent"]
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/guardian-relations"),
+        json={
+            "guardian_user_id": str(parent.id),  # type: ignore[attr-defined]
+            "student_user_id": str(world.student_a.id),
+            "relationship": "mother",
+        },
+        headers=auth(owner),
+    )
+    assert r.status_code == 201, r.text
+    relation_id = r.json()["id"]
+    token = login(client, "parent@a.example.com")
+    kids = client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json()
+    assert [k["student_user_id"] for k in kids] == [str(world.student_a.id)]
+    # the parent cannot manage relations or list members
+    assert (
+        client.get(
+            tenant_url(world.tenant_a.id, "/guardian-relations"), headers=auth(token)
+        ).status_code
+        == 403
+    )
+    assert (
+        client.get(tenant_url(world.tenant_a.id, "/members"), headers=auth(token)).status_code
+        == 403
+    )
+    # revoking the relation removes the child at once
+    assert (
+        client.post(
+            tenant_url(world.tenant_a.id, f"/guardian-relations/{relation_id}/revoke"),
+            headers=auth(owner),
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json() == []
+    )
+
+
+def test_guardian_relation_validation(
+    client: TestClient, world: World, family: dict[str, object]
+) -> None:
+    owner = login(client, "owner@a.example.com")
+    url = tenant_url(world.tenant_a.id, "/guardian-relations")
+    parent = family["parent"]
+    # student of tenant B cannot be linked from tenant A
+    r = client.post(
+        url,
+        json={
+            "guardian_user_id": str(parent.id),  # type: ignore[attr-defined]
+            "student_user_id": str(family["b_student"].id),  # type: ignore[attr-defined]
+            "relationship": "father",
+        },
+        headers=auth(owner),
+    )
+    assert r.status_code == 422
+    # a teacher is not a guardian
+    r = client.post(
+        url,
+        json={
+            "guardian_user_id": str(world.teacher_a.id),
+            "student_user_id": str(world.student_a.id),
+            "relationship": "other",
+        },
+        headers=auth(owner),
+    )
+    assert r.status_code == 422
+
+
+def test_non_guardian_roles_cannot_read_children(client: TestClient, world: World) -> None:
+    for email in ("teacher@a.example.com", "student@a.example.com", "owner@a.example.com"):
+        token = login(client, email)
+        assert (
+            client.get(
+                tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)
+            ).status_code
+            == 403
+        ), email
+
+
+# --- Support access --------------------------------------------------------------------------
+
+
+def test_support_access_is_granted_time_bound_and_audited(
+    client: TestClient, world: World, db: Session
+) -> None:
+    make_user(db, "agent@ops.example.com", platform_role="support_agent")
+    db.commit()
+    agent = login(client, "agent@ops.example.com")
+    members_url = tenant_url(world.tenant_a.id, "/members")
+    assert client.get(members_url, headers=auth(agent)).status_code == 404  # no grant yet
+
+    owner = login(client, "owner@a.example.com")
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/support-grants"),
+        json={
+            "support_user_email": "agent@ops.example.com",
+            "reason": "Investigating login issue #123",
+            "duration_hours": 2,
+        },
+        headers=auth(owner),
+    )
+    assert r.status_code == 201, r.text
+    grant_id = r.json()["id"]
+    assert client.get(members_url, headers=auth(agent)).status_code == 200
+    # read-only: no management
+    assert (
+        client.post(
+            tenant_url(world.tenant_a.id, "/schools"),
+            json={"name": "evil school", "code": "evil"},
+            headers=auth(agent),
+        ).status_code
+        == 403
+    )
+    # not valid for another tenant
+    assert (
+        client.get(tenant_url(world.tenant_b.id, "/members"), headers=auth(agent)).status_code
+        == 404
+    )
+    accesses = db.scalars(select(AuditEvent).where(AuditEvent.action == "support.access")).all()
+    assert accesses and all(e.tenant_id == world.tenant_a.id for e in accesses)
+
+    # expiry
+    db.execute(
+        text("UPDATE support_access_grants SET expires_at = :t, created_at = :c"),
+        {
+            "t": datetime.now(UTC) - timedelta(seconds=1),
+            "c": datetime.now(UTC) - timedelta(hours=1),
+        },
+    )
+    db.commit()
+    assert client.get(members_url, headers=auth(agent)).status_code == 404
+    # revoke is idempotent and recorded
+    assert (
+        client.post(
+            tenant_url(world.tenant_a.id, f"/support-grants/{grant_id}/revoke"), headers=auth(owner)
+        ).json()["active"]
+        is False
+    )
+
+
+def test_support_grant_requires_support_agent_and_limits(client: TestClient, world: World) -> None:
+    owner = login(client, "owner@a.example.com")
+    url = tenant_url(world.tenant_a.id, "/support-grants")
+    body = {
+        "support_user_email": "teacher@a.example.com",
+        "reason": "this is a long enough reason",
+        "duration_hours": 1,
+    }
+    assert client.post(url, json=body, headers=auth(owner)).status_code == 422
+    too_long = {**body, "duration_hours": get_settings().support_grant_max_hours + 1}
+    assert client.post(url, json=too_long, headers=auth(owner)).status_code == 422
+    teacher = login(client, "teacher@a.example.com")
+    assert client.get(url, headers=auth(teacher)).status_code == 403
+
+
+# --- Access summary --------------------------------------------------------------------------
+
+
+def test_access_endpoint_reports_roles_and_scope(
+    client: TestClient, world: World, db: Session
+) -> None:
+    token = login(client, "teacher@a.example.com")
+    r = client.get(tenant_url(world.tenant_a.id, "/access"), headers=auth(token)).json()
+    assert r["roles"] == ["teacher"]
+    assert r["permissions"] == ["tenant.read"]
+    assert r["school_ids"] == [str(main_school(db, world.tenant_a).id)]
+    assert client.get(tenant_url(random_uuid(), "/access"), headers=auth(token)).status_code == 404
+
+
+# --- MFA -------------------------------------------------------------------------------------
+
+
+def _enrol(client: TestClient, token: str) -> str:
+    setup = client.post("/api/v1/auth/mfa/totp/setup", headers=auth(token))
+    assert setup.status_code == 200, setup.text
+    secret: str = setup.json()["secret"]
+    assert setup.json()["otpauth_uri"].startswith("otpauth://totp/")
+    wrong = client.post(
+        "/api/v1/auth/mfa/totp/enable", json={"code": "000000"}, headers=auth(token)
+    )
+    assert wrong.status_code == 422
+    ok = client.post(
+        "/api/v1/auth/mfa/totp/enable",
+        json={"code": totp.code_at(secret, time.time())},
+        headers=auth(token),
+    )
+    assert ok.status_code == 200 and ok.json()["mfa_enabled"] is True
+    return secret
+
+
+def test_mfa_enrolment_and_two_step_login(client: TestClient, world: World, db: Session) -> None:
+    token = login(client, "owner@a.example.com")
+    secret = _enrol(client, token)
+    stored = db.scalar(
+        text("SELECT mfa_totp_secret_enc FROM users WHERE id = :i"), {"i": world.owner_a.id}
+    )
+    assert stored and secret not in stored  # encrypted at rest
+
+    r = client.post(
+        "/api/v1/auth/login", json={"email": "owner@a.example.com", "password": PASSWORD}
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["mfa_required"] is True and "access_token" not in body
+    assert "set-cookie" not in r.headers  # no session before the second factor
+
+    bad = client.post(
+        "/api/v1/auth/mfa/verify", json={"mfa_token": body["mfa_token"], "code": "123456"}
+    )
+    assert bad.status_code == 401
+    # the code from enrolment was already used in this time step: a fresh step is needed
+    next_step_code = totp.code_at(secret, time.time() + 30)
+    good = client.post(
+        "/api/v1/auth/mfa/verify", json={"mfa_token": body["mfa_token"], "code": next_step_code}
+    )
+    assert good.status_code == 200, good.text
+    assert "access_token" in good.json()
+    # replaying the same code fails
+    again = client.post(
+        "/api/v1/auth/mfa/verify", json={"mfa_token": body["mfa_token"], "code": next_step_code}
+    )
+    assert again.status_code == 401
+
+
+def test_mfa_token_cannot_be_used_as_access_token(client: TestClient, world: World) -> None:
+    token = login(client, "owner@a.example.com")
+    _enrol(client, token)
+    r = client.post(
+        "/api/v1/auth/login", json={"email": "owner@a.example.com", "password": PASSWORD}
+    )
+    assert client.get("/api/v1/auth/me", headers=auth(r.json()["mfa_token"])).status_code == 401
+
+
+def test_mfa_verify_is_rate_limited(client: TestClient, world: World) -> None:
+    token = login(client, "owner@a.example.com")
+    _enrol(client, token)
+    challenge = client.post(
+        "/api/v1/auth/login", json={"email": "owner@a.example.com", "password": PASSWORD}
+    )
+    mfa_token = challenge.json()["mfa_token"]
+    codes = [
+        client.post(
+            "/api/v1/auth/mfa/verify", json={"mfa_token": mfa_token, "code": "000000"}
+        ).status_code
+        for _ in range(get_settings().mfa_max_failures + 1)
+    ]
+    assert codes[-1] == 429
+
+
+def test_mfa_policy_blocks_admin_actions_without_second_factor(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "mfa_required_for_admins", True)
+    token = login(client, "owner@a.example.com")
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/schools"),
+        json={"name": "need mfa", "code": "need-mfa"},
+        headers=auth(token),
+    )
+    assert r.status_code == 403 and r.json()["error"]["code"] == "mfa_required"
+    # reading is still allowed
+    assert (
+        client.get(tenant_url(world.tenant_a.id, "/members"), headers=auth(token)).status_code
+        == 200
+    )
+    _enrol(client, token)  # enabling MFA upgrades the current session
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/schools"),
+        json={"name": "need mfa", "code": "need-mfa"},
+        headers=auth(token),
+    )
+    assert r.status_code == 201
+    admin = login(client, "admin@platform.example.com")
+    assert client.get("/api/v1/platform/tenants", headers=auth(admin)).status_code == 200
+    assert client.post("/api/v1/platform/tenants", json={}, headers=auth(admin)).status_code in (
+        403,
+        422,
+    )
+
+
+def test_disable_mfa_requires_code(client: TestClient, world: World) -> None:
+    token = login(client, "owner@a.example.com")
+    secret = _enrol(client, token)
+    assert (
+        client.post(
+            "/api/v1/auth/mfa/totp/disable", json={"code": "000000"}, headers=auth(token)
+        ).status_code
+        == 422
+    )
+    r = client.post(
+        "/api/v1/auth/mfa/totp/disable",
+        json={"code": totp.code_at(secret, time.time() + 30)},
+        headers=auth(token),
+    )
+    assert r.status_code == 200 and r.json()["mfa_enabled"] is False
+
+
+def test_totp_matches_rfc6238_vectors() -> None:
+    import base64
+
+    secret = base64.b32encode(b"12345678901234567890").decode()
+    # RFC 6238 Appendix B (SHA-1), truncated to 6 digits
+    for ts, expected in ((59, "287082"), (1111111109, "081804"), (2000000000, "279037")):
+        assert totp.code_at(secret, ts) == expected
+    step = totp.verify(secret, "287082", last_step=None, now=59)
+    assert step == 1
+    assert totp.verify(secret, "287082", last_step=1, now=59) is None  # replay

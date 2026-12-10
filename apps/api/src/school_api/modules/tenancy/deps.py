@@ -2,25 +2,100 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from fastapi import Depends, Path
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from school_api.core.authz import Permission, tenant_permissions
-from school_api.core.errors import forbidden, not_found
+from school_api.core.authz import (
+    ADMIN_PERMISSIONS,
+    GRANTABLE_ROLES,
+    SUPPORT_GRANT_PERMISSIONS,
+    TENANT_ROLE_PERMISSIONS,
+    Permission,
+    tenant_permissions,
+)
+from school_api.core.config import Settings, get_settings
+from school_api.core.errors import AppError, forbidden, not_found
+from school_api.db.context import set_tenant
 from school_api.db.session import get_db
 from school_api.modules.audit import service as audit
 from school_api.modules.identity.deps import Principal, get_principal
-from school_api.modules.tenancy.models import Tenant
-from school_api.modules.tenancy.service import roles_in_tenant
+from school_api.modules.tenancy.models import Membership, SupportAccessGrant, Tenant
+
+
+@dataclass(frozen=True)
+class RoleAssignment:
+    role: str
+    school_id: uuid.UUID | None
 
 
 @dataclass(frozen=True)
 class TenantAccess:
     principal: Principal
     tenant: Tenant
-    roles: tuple[str, ...]
+    assignments: tuple[RoleAssignment, ...]
     permissions: frozenset[Permission]
+    via_support_grant: bool = False
+
+    @property
+    def roles(self) -> tuple[str, ...]:
+        return tuple(sorted({a.role for a in self.assignments}))
+
+    def scope_for(self, permission: Permission) -> frozenset[uuid.UUID] | None:
+        """None = the whole tenant; otherwise the schools in which `permission` applies."""
+        if self.via_support_grant:
+            return None
+        schools: set[uuid.UUID] = set()
+        for a in self.assignments:
+            if permission in TENANT_ROLE_PERMISSIONS.get(a.role, frozenset()):
+                if a.school_id is None:
+                    return None
+                schools.add(a.school_id)
+        return frozenset(schools)
+
+    def can_grant(self, role: str, school_id: uuid.UUID | None) -> bool:
+        """True if one of the actor's assignments may hand out `role` at `school_id`."""
+        for a in self.assignments:
+            if role not in GRANTABLE_ROLES.get(a.role, frozenset()):
+                continue
+            if a.school_id is None or a.school_id == school_id:
+                return True
+        return False
+
+
+def load_assignments(
+    db: Session, user_id: uuid.UUID, tenant_id: uuid.UUID
+) -> tuple[RoleAssignment, ...]:
+    rows = db.execute(
+        select(Membership.role, Membership.school_id)
+        .join(Tenant, Tenant.id == Membership.tenant_id)
+        .where(
+            Membership.tenant_id == tenant_id,
+            Membership.user_id == user_id,
+            Membership.status == "active",
+            Tenant.status == "active",
+        )
+    ).all()
+    return tuple(RoleAssignment(role, school_id) for role, school_id in rows)
+
+
+def _active_support_grant(db: Session, principal: Principal, tenant_id: uuid.UUID) -> bool:
+    if principal.user.platform_role != "support_agent":
+        return False
+    grant = db.scalar(
+        select(SupportAccessGrant.id)
+        .join(Tenant, Tenant.id == SupportAccessGrant.tenant_id)
+        .where(
+            SupportAccessGrant.tenant_id == tenant_id,
+            SupportAccessGrant.support_user_id == principal.user.id,
+            SupportAccessGrant.revoked_at.is_(None),
+            SupportAccessGrant.expires_at > datetime.now(UTC),
+            Tenant.status == "active",
+        )
+    )
+    return grant is not None
 
 
 def require_tenant_permission(permission: Permission):  # type: ignore[no-untyped-def]
@@ -28,12 +103,19 @@ def require_tenant_permission(permission: Permission):  # type: ignore[no-untype
         tenant_id: uuid.UUID = Path(),
         principal: Principal = Depends(get_principal),
         db: Session = Depends(get_db),
+        settings: Settings = Depends(get_settings),
     ) -> TenantAccess:
-        roles = roles_in_tenant(db, principal.user.id, tenant_id)
-        if not roles:
+        # RLS: from here on this transaction can only see rows of this tenant.
+        set_tenant(db, tenant_id)
+        assignments = load_assignments(db, principal.user.id, tenant_id)
+        via_support = False
+        if assignments:
+            perms = tenant_permissions([a.role for a in assignments])
+        elif _active_support_grant(db, principal, tenant_id):
+            perms, via_support = SUPPORT_GRANT_PERMISSIONS, True
+        else:
             # Same answer whether the tenant exists or not: no existence oracle across tenants.
             raise not_found("tenant")
-        perms = tenant_permissions(roles)
         if permission not in perms:
             audit.record(
                 db,
@@ -45,9 +127,25 @@ def require_tenant_permission(permission: Permission):  # type: ignore[no-untype
             )
             db.commit()
             raise forbidden()
+        if (
+            settings.mfa_required_for_admins
+            and permission in ADMIN_PERMISSIONS
+            and not principal.mfa_verified
+        ):
+            raise AppError(403, "mfa_required", "Multi-factor authentication is required")
         tenant = db.get(Tenant, tenant_id)
-        if tenant is None:  # pragma: no cover - roles_in_tenant already joined on it
+        if tenant is None:  # pragma: no cover - load_assignments already joined on it
             raise not_found("tenant")
-        return TenantAccess(principal, tenant, tuple(roles), perms)
+        if via_support:
+            # Every use of support access is on the tenant's audit trail.
+            audit.record(
+                db,
+                "support.access",
+                "success",
+                actor_user_id=principal.user.id,
+                tenant_id=tenant_id,
+                details={"permission": permission.value},
+            )
+        return TenantAccess(principal, tenant, assignments, perms, via_support)
 
     return _dep

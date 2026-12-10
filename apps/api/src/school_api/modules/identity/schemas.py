@@ -17,6 +17,7 @@ class MembershipOut(BaseModel):
     tenant_name: str
     tenant_slug: str
     role: str
+    school_id: uuid.UUID | None
 
 
 class UserOut(BaseModel):
@@ -26,6 +27,7 @@ class UserOut(BaseModel):
     platform_role: str | None
     permissions: list[str]
     memberships: list[MembershipOut]
+    mfa_enabled: bool
 
 
 class TokenResponse(BaseModel):
@@ -33,3 +35,27 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"  # noqa: S105  # OAuth token type, not a secret
     expires_in: int
     user: UserOut
+
+
+class MfaChallenge(BaseModel):
+    """Password was right; a TOTP code is still needed. No session exists yet."""
+
+    mfa_required: bool = True
+    mfa_token: str
+    expires_in: int
+
+
+class MfaVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mfa_token: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+    code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
+
+
+class TotpCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
+
+
+class TotpSetup(BaseModel):
+    secret: str
+    otpauth_uri: str

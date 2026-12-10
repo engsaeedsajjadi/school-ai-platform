@@ -31,12 +31,25 @@ class Settings(BaseSettings):
     login_max_failures_per_ip: int = Field(default=30, ge=1)
     login_failure_window_seconds: int = Field(default=900, ge=60)
 
+    # base64 of 32 random bytes (openssl rand -base64 32). Encrypts MFA secrets at rest.
+    data_encryption_key: SecretStr | None = None
+    # When true, platform and tenant administration needs a session that passed TOTP.
+    mfa_required_for_admins: bool = False
+    mfa_challenge_ttl_seconds: int = Field(default=300, ge=60, le=900)
+    mfa_max_failures: int = Field(default=5, ge=1)
+    support_grant_max_hours: int = Field(default=72, ge=1, le=720)
+
     log_level: str = "INFO"
 
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
         if self.environment in ("staging", "production") and not self.cookie_secure:
             raise ValueError("SCHOOL_COOKIE_SECURE must be true outside development/test")
+        if self.environment == "production":
+            if not self.mfa_required_for_admins:
+                raise ValueError("SCHOOL_MFA_REQUIRED_FOR_ADMINS must be true in production")
+            if self.data_encryption_key is None:
+                raise ValueError("SCHOOL_DATA_ENCRYPTION_KEY is required in production")
         return self
 
 

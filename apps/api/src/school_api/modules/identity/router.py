@@ -5,13 +5,21 @@ from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, error_responses, unauthorized
 from school_api.core.rate_limit import LoginRateLimiter
 from school_api.core.redis import get_redis
-from school_api.core.security import issue_access_token
+from school_api.core.security import decode_mfa_token, issue_access_token, issue_mfa_token
 from school_api.db.session import get_db
 from school_api.modules.audit import service as audit
-from school_api.modules.identity import service
+from school_api.modules.identity import mfa, service
 from school_api.modules.identity.deps import Principal, get_principal
 from school_api.modules.identity.models import AuthSession, User
-from school_api.modules.identity.schemas import LoginRequest, TokenResponse, UserOut
+from school_api.modules.identity.schemas import (
+    LoginRequest,
+    MfaChallenge,
+    MfaVerifyRequest,
+    TokenResponse,
+    TotpCode,
+    TotpSetup,
+    UserOut,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"], responses=error_responses(401, 403, 429, 503))
 COOKIE_PATH = "/api/v1/auth"
@@ -65,7 +73,7 @@ def _require_csrf_header(value: str | None) -> None:
         raise AppError(403, "csrf_check_failed", f"Missing {CSRF_HEADER}: fetch header")
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse | MfaChallenge)
 def login(
     body: LoginRequest,
     request: Request,
@@ -73,7 +81,7 @@ def login(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     limiter: LoginRateLimiter = Depends(get_rate_limiter),
-) -> TokenResponse:
+) -> TokenResponse | MfaChallenge:
     email = service.normalize_email(body.email)
     ip = _client_ip(request)
     limiter.reserve(email, ip)
@@ -90,6 +98,12 @@ def login(
         db.commit()  # keep the audit row even though the request fails
         raise unauthorized("Invalid email or password")
     limiter.succeeded(email, ip)
+    if user.mfa_enabled_at is not None:
+        audit.record(db, "auth.login.password_ok", "success", actor_user_id=user.id)
+        return MfaChallenge(
+            mfa_token=issue_mfa_token(settings, user.id),
+            expires_in=settings.mfa_challenge_ttl_seconds,
+        )
     issued = service.create_session(db, settings, user, request.headers.get("user-agent"))
     audit.record(
         db,
@@ -168,3 +182,89 @@ def logout(
 @router.get("/me", response_model=UserOut)
 def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> UserOut:
     return service.user_out(db, principal.user)
+
+
+def get_mfa_limiter(settings: Settings = Depends(get_settings)) -> mfa.MfaAttemptLimiter:
+    return mfa.MfaAttemptLimiter(get_redis(), settings)
+
+
+@router.post("/mfa/verify", response_model=TokenResponse)
+def mfa_verify(
+    body: MfaVerifyRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    limiter: mfa.MfaAttemptLimiter = Depends(get_mfa_limiter),
+) -> TokenResponse:
+    user_id = decode_mfa_token(settings, body.mfa_token)
+    if user_id is None:
+        raise unauthorized("The login step has expired. Sign in again.")
+    limiter.reserve(user_id)
+    user = db.get(User, user_id, with_for_update=True)
+    if user is None or not user.is_active or user.mfa_enabled_at is None:
+        raise unauthorized("The login step has expired. Sign in again.")
+    if not mfa.check_code(settings, user, body.code):
+        audit.record(db, "auth.mfa", "failure", actor_user_id=user.id)
+        db.commit()
+        raise AppError(401, "invalid_code", "The code is not valid")
+    limiter.succeeded(user_id)
+    issued = service.create_session(
+        db, settings, user, request.headers.get("user-agent"), amr="pwd+totp"
+    )
+    audit.record(
+        db,
+        "auth.login",
+        "success",
+        actor_user_id=user.id,
+        target_type="auth_session",
+        target_id=issued.session.id,
+        details={"amr": "pwd+totp"},
+    )
+    _set_refresh_cookie(response, settings, issued.refresh_token)
+    return _token_response(db, settings, user, issued.session)
+
+
+@router.post("/mfa/totp/setup", response_model=TotpSetup)
+def totp_setup(
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TotpSetup:
+    user = db.get(User, principal.user.id, with_for_update=True)
+    assert user is not None  # noqa: S101  # get_principal loaded it
+    secret, uri = mfa.start_enrolment(settings, user)
+    audit.record(db, "auth.mfa.enrolment_started", "success", actor_user_id=user.id)
+    return TotpSetup(secret=secret, otpauth_uri=uri)
+
+
+@router.post("/mfa/totp/enable", response_model=UserOut)
+def totp_enable(
+    body: TotpCode,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> UserOut:
+    user = db.get(User, principal.user.id, with_for_update=True)
+    assert user is not None  # noqa: S101
+    mfa.finish_enrolment(settings, user, body.code)
+    audit.record(db, "auth.mfa.enabled", "success", actor_user_id=user.id)
+    # The current session proved the factor just now; later sessions prove it at login.
+    session = db.get(AuthSession, principal.session_id)
+    if session is not None:
+        session.amr = "pwd+totp"
+    return service.user_out(db, user)
+
+
+@router.post("/mfa/totp/disable", response_model=UserOut)
+def totp_disable(
+    body: TotpCode,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> UserOut:
+    user = db.get(User, principal.user.id, with_for_update=True)
+    assert user is not None  # noqa: S101
+    mfa.disable(settings, user, body.code)
+    audit.record(db, "auth.mfa.disabled", "success", actor_user_id=user.id)
+    return service.user_out(db, user)

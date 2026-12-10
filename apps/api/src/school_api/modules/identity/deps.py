@@ -8,10 +8,11 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from school_api.core.authz import Permission, platform_permissions
+from school_api.core.authz import ADMIN_PERMISSIONS, Permission, platform_permissions
 from school_api.core.config import Settings, get_settings
-from school_api.core.errors import forbidden, unauthorized
+from school_api.core.errors import AppError, forbidden, unauthorized
 from school_api.core.security import decode_access_token
+from school_api.db.context import set_user
 from school_api.db.session import get_db
 from school_api.modules.identity.models import AuthSession, User
 
@@ -22,6 +23,11 @@ _bearer = HTTPBearer(auto_error=False)
 class Principal:
     user: User
     session_id: uuid.UUID
+    amr: str = "pwd"
+
+    @property
+    def mfa_verified(self) -> bool:
+        return "totp" in self.amr.split("+")
 
     @property
     def platform_permissions(self) -> frozenset[Permission]:
@@ -49,13 +55,23 @@ def get_principal(
     user = db.get(User, claims.user_id)
     if user is None or not user.is_active:
         raise unauthorized("Session is no longer valid")
-    return Principal(user=user, session_id=session.id)
+    set_user(db, user.id)  # RLS: rows about this user are visible in this transaction
+    return Principal(user=user, session_id=session.id, amr=session.amr)
 
 
 def require_platform_permission(permission: Permission):  # type: ignore[no-untyped-def]
-    def _dep(principal: Principal = Depends(get_principal)) -> Principal:
+    def _dep(
+        principal: Principal = Depends(get_principal),
+        settings: Settings = Depends(get_settings),
+    ) -> Principal:
         if permission not in principal.platform_permissions:
             raise forbidden()
+        if (
+            settings.mfa_required_for_admins
+            and permission in ADMIN_PERMISSIONS
+            and not principal.mfa_verified
+        ):
+            raise AppError(403, "mfa_required", "Multi-factor authentication is required")
         return principal
 
     return _dep
