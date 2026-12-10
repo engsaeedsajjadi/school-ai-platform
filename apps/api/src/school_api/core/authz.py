@@ -41,6 +41,10 @@ ADMIN_PERMISSIONS = frozenset(
         Permission.TENANT_GUARDIANS_MANAGE,
         Permission.TENANT_SUPPORT_GRANT,
         Permission.TENANT_REGIONS_MANAGE,
+        # Academic writes: structure, enrollments, and teacher assignments (which open rosters).
+        Permission.ACADEMICS_MANAGE,
+        Permission.ENROLLMENTS_MANAGE,
+        Permission.TEACHING_ASSIGNMENTS_MANAGE,
     }
 )
 
