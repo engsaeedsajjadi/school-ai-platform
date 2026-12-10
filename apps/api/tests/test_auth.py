@@ -129,7 +129,13 @@ def test_refresh_rotates_and_reuse_revokes_session(
     new_access = r.json()["access_token"]
     assert client.get("/api/v1/auth/me", headers=auth(new_access)).status_code == 200
 
-    # An attacker replays the stolen first token: the whole session is revoked.
+    # An attacker replays the stolen first token after the race window: the whole session
+    # is revoked.
+    db.execute(
+        text("UPDATE auth_sessions SET rotated_at = :t"),
+        {"t": datetime.now(UTC) - timedelta(seconds=get_settings().refresh_race_grace_seconds + 1)},
+    )
+    db.commit()
     use_cookie(client, first)
     assert client.post("/api/v1/auth/refresh", headers=CSRF).status_code == 401
     use_cookie(client, second)
@@ -137,6 +143,27 @@ def test_refresh_rotates_and_reuse_revokes_session(
     assert client.get("/api/v1/auth/me", headers=auth(new_access)).status_code == 401
     session = db.scalars(select(AuthSession)).one()
     assert session.revoked_reason == "refresh_reuse_detected"
+
+
+def test_refresh_racing_a_rotation_is_told_to_retry(
+    client: TestClient, world: World, db: Session
+) -> None:
+    """Two tabs share one cookie: the one that loses the race sends the just-superseded
+    token. It gets 409 and no token, and the session (with the new cookie) keeps working."""
+    login(client, "owner@a.example.com")
+    first = client.cookies.get(COOKIE)
+    assert client.post("/api/v1/auth/refresh", headers=CSRF).status_code == 200
+    second = client.cookies.get(COOKIE)
+
+    use_cookie(client, first)
+    r = client.post("/api/v1/auth/refresh", headers=CSRF)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "refresh_superseded"
+    assert "access_token" not in r.text
+    assert "set-cookie" not in r.headers  # the browser keeps the rotated cookie
+
+    use_cookie(client, second)
+    assert client.post("/api/v1/auth/refresh", headers=CSRF).status_code == 200
+    assert db.scalars(select(AuthSession)).one().revoked_at is None
 
 
 def test_refresh_requires_csrf_header(client: TestClient, world: World) -> None:

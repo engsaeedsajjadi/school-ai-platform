@@ -50,6 +50,11 @@ class AuthSession(UUIDPk, CreatedAt, Base):
     )
     refresh_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     rotation_counter: Mapped[int] = mapped_column(nullable=False, default=0, server_default="0")
+    # The hash this session had before its last rotation, and when that rotation happened:
+    # a request that raced the rotation (another tab) is told to retry instead of being
+    # treated as token theft. See rotate_session.
+    previous_refresh_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_used_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow

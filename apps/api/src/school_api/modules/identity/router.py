@@ -129,8 +129,14 @@ def refresh(
     if not token:
         raise unauthorized("No refresh session")
     try:
-        issued = service.rotate_session(db, token)
+        issued = service.rotate_session(db, token, settings.refresh_race_grace_seconds)
     except service.RefreshError as exc:
+        if exc.reason == "superseded":
+            # Another tab rotated this session a moment ago; its new cookie is already set
+            # in this browser. Keep the session and the cookie; the client retries.
+            raise AppError(
+                409, "refresh_superseded", "The session was just refreshed; retry"
+            ) from None
         if exc.reason in ("reuse_detected", "user_inactive"):
             audit.record(
                 db,

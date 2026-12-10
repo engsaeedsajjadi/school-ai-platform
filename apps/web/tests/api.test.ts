@@ -71,6 +71,17 @@ describe("api client", () => {
     vi.unstubAllGlobals();
   });
 
+  it("retries once when another tab rotated the cookie first", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(409, { error: { code: "refresh_superseded" } }))
+      .mockResolvedValueOnce(json(200, tokenBody("after-race")));
+    vi.stubGlobal("fetch", fetchMock);
+    const data = await refreshSession();
+    expect(data?.access_token).toBe("after-race");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the session when a refresh fails for a transient reason", async () => {
     setAccessToken("expired");
     const lost = vi.fn();
