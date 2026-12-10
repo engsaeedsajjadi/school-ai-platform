@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -58,6 +59,20 @@ def test_bootstrap_rejects_a_deactivated_owner(
     assert r.status_code == 409
     assert r.json()["error"]["details"] == {"field": "owner_email"}
     assert db.scalar(select(Tenant.id).where(Tenant.slug == "nemooneh")) is None
+
+
+def test_bootstrap_racing_a_new_owner_account_reports_the_email(
+    client: TestClient, world: World, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another bootstrap created the owner's account between our lookup and our insert."""
+    from school_api.modules.tenancy import service
+
+    monkeypatch.setattr(service, "find_user_by_email", lambda _db, _email: None)
+    token = login(client, "admin@platform.example.com")
+    payload = {**BOOTSTRAP, "owner_email": "teacher@a.example.com"}
+    r = client.post("/api/v1/platform/tenants", json=payload, headers=auth(token))
+    assert r.status_code == 409
+    assert r.json()["error"]["details"] == {"field": "owner_email"}
 
 
 def test_bootstrap_new_user_requires_password(client: TestClient, world: World) -> None:
