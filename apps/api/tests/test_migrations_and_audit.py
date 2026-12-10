@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -9,7 +11,8 @@ from sqlalchemy.orm import Session
 from school_api.db.models import Base
 from school_api.db.session import get_engine
 from school_api.modules.audit import service as audit
-from tests.conftest import _ensure_app_role, alembic_config
+from school_api.modules.tenancy.models import GuardianStudentRelation
+from tests.conftest import World, _ensure_app_role, alembic_config, grant, make_user
 
 
 def test_models_match_migrations() -> None:
@@ -26,7 +29,7 @@ def test_downgrade_and_upgrade_roundtrip() -> None:
     command.upgrade(cfg, "head")
     _ensure_app_role()  # tables were re-created: grant the app role again
     with get_engine().connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"
 
 
 def test_upgrade_backfills_school_for_v1_school_roles() -> None:
@@ -72,6 +75,47 @@ def test_upgrade_backfills_school_for_v1_school_roles() -> None:
     assert [tuple(r) for r in rows] == [
         ("organization_owner", None, None),
         ("teacher", "main", "Legacy School"),
+    ]
+
+
+def test_downgrade_closes_unverified_guardian_relations(world: World, db: Session) -> None:
+    """Before 0004 there was no pending state: a pending link must not come back as active."""
+    parent = make_user(db, "parent@a.example.com")
+    grant(db, parent, world.tenant_a, "parent_guardian")
+    for status in ("pending", "active"):
+        student = make_user(db, f"{status}-kid@a.example.com")
+        grant(db, student, world.tenant_a, "student")
+        db.add(
+            GuardianStudentRelation(
+                tenant_id=world.tenant_a.id,
+                guardian_user_id=parent.id,
+                student_user_id=student.id,
+                relationship="father",
+                status=status,
+                verified_at=datetime.now(UTC) if status == "active" else None,
+                verification_method="school_records" if status == "active" else None,
+            )
+        )
+    db.commit()
+    cfg = alembic_config()
+    try:
+        command.downgrade(cfg, "0003")
+        from tests.conftest import admin_engine
+
+        with admin_engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT u.email, r.status, r.revoked_at IS NOT NULL "
+                    "FROM guardian_student_relations r JOIN users u ON u.id = r.student_user_id "
+                    "ORDER BY u.email"
+                )
+            ).all()
+    finally:
+        command.upgrade(cfg, "head")
+        _ensure_app_role()
+    assert [tuple(r) for r in rows] == [
+        ("active-kid@a.example.com", "active", False),
+        ("pending-kid@a.example.com", "revoked", True),
     ]
 
 

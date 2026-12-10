@@ -20,8 +20,10 @@
 | `POST /tenants/{id}/schools` | `tenant.schools.manage` | 401 | **404** | 403 + audit |
 | `GET /tenants/{id}/members` | `tenant.members.read` (محدود به scope) | 401 | **404** | 403 + audit |
 | `POST /members`، `PATCH /members/{mid}` | `tenant.members.manage` + نقش قابل اعطا + scope | 401 | **404** | 403 + audit |
-| `GET/POST /guardian-relations`، `POST …/{rid}/revoke` | `tenant.guardians.manage` + scope دانش‌آموز | 401 | **404** | 403 + audit |
-| `GET /tenants/{id}/my-children` | `guardian.children.read` (فقط رابطه‌های فعال خود ولی) | 401 | **404** | 403 |
+| `GET/POST /guardian-relations`، `POST …/{rid}/verify`، `POST …/{rid}/revoke` | `tenant.guardians.manage` + scope دانش‌آموز (رابطه خارج از scope: 404) | 401 | **404** | 403 + audit |
+| `GET /tenants/{id}/my-children` | `guardian.children.read` (فقط رابطه‌های **تأییدشده** و فعال خود ولی) | 401 | **404** | 403 |
+| `GET/POST /my-children/{sid}/consents` | `guardian.children.read` + رابطه فعال با همان فرزند (وگرنه 404) | 401 | **404** | 403 |
+| `GET /consents` | `tenant.consents.read` + scope دانش‌آموز (فقط‌خواندنی) | 401 | **404** | 403 |
 | `GET/POST /support-grants`، `POST …/{gid}/revoke` | `tenant.support.grant` | 401 | **404** | 403 + audit |
 | `GET /tenants/{id}/regions` | `tenant.read` | 401 | **404** | 403 |
 | `POST /regions`، `PATCH /schools/{sid}/region` | `tenant.regions.manage` | 401 | **404** | 403 + audit |
@@ -71,6 +73,9 @@
 - مدیر نمی‌تواند membership خودش را تعلیق کند (جلوگیری از قفل شدن tenant).
 - نقش مدرسه‌ای بدون `school_id` و نقش سازمانی با `school_id` رد می‌شوند (هم در API، هم با CHECK در دیتابیس).
 - رابطه ولی–دانش‌آموز فقط بین عضو فعال با نقش `parent_guardian` و عضو فعال با نقش `student` در همان tenant ساخته می‌شود؛ school admin فقط برای دانش‌آموزان مدرسه خود.
+- (فاز 3b، D-17/D-26) رابطه جدید `pending` است و تا تأیید کادر مدرسه (`verify` با روش: مدارک حضوری، سوابق مدرسه، نامه رسمی) هیچ دسترسی‌ای به ولی نمی‌دهد. فقط رابطه `pending` تأییدشدنی است (وگرنه 409).
+- رضایت‌ها (`consent_records`) فقط توسط ولیِ دارای رابطه فعال ثبت می‌شوند؛ کادر مدرسه و دانش‌آموز نمی‌توانند به‌جای ولی رضایت ثبت کنند. وضعیت جاری = آخرین تصمیم یکی از اولیای فعال؛ نسخه متن سیاست باید با نسخه جاری یکی باشد (وگرنه 409 `policy_outdated`). جدول در دیتابیس append-only است (trigger) و RLS دارد.
+- `tenant.consents.read`: organization_owner، organization_admin، school_admin، principal (مدرسه خود)، auditor.
 - `mfa_required_for_admins=true` (در production اجباری): permissionهای مدیریتی (`ADMIN_PERMISSIONS`) فقط با session‌ای که `amr=pwd+totp` دارد؛ در غیر این صورت 403 `mfa_required`.
 
 ## مواردی که با تست منفی پوشش داده شده‌اند

@@ -12,9 +12,13 @@ from school_api.modules.identity.deps import Principal, require_platform_permiss
 from school_api.modules.tenancy import service
 from school_api.modules.tenancy.deps import TenantAccess, require_tenant_permission
 from school_api.modules.tenancy.schemas import (
+    ChildConsentsOut,
     ChildOut,
+    ConsentDecisionIn,
+    ConsentRecordOut,
     GuardianRelationCreate,
     GuardianRelationOut,
+    GuardianRelationVerify,
     MemberCreate,
     MemberCreated,
     MemberOut,
@@ -50,6 +54,7 @@ GUARDIANS_MANAGE = require_tenant_permission(Permission.TENANT_GUARDIANS_MANAGE)
 REGIONS_MANAGE = require_tenant_permission(Permission.TENANT_REGIONS_MANAGE)
 SUPPORT_GRANT = require_tenant_permission(Permission.TENANT_SUPPORT_GRANT)
 CHILDREN_READ = require_tenant_permission(Permission.GUARDIAN_CHILDREN_READ)
+CONSENTS_READ = require_tenant_permission(Permission.TENANT_CONSENTS_READ)
 
 
 # --- Platform -------------------------------------------------------------------------------
@@ -290,6 +295,27 @@ def create_guardian_relation(
     return next(r for r in service.list_guardian_relations(db, access) if r.id == relation.id)
 
 
+@tenant_router.post("/guardian-relations/{relation_id}/verify", response_model=GuardianRelationOut)
+def verify_guardian_relation(
+    relation_id: uuid.UUID,
+    body: GuardianRelationVerify,
+    access: TenantAccess = Depends(GUARDIANS_MANAGE),
+    db: Session = Depends(get_db, scope="function"),
+) -> GuardianRelationOut:
+    service.verify_guardian_relation(db, access, relation_id, body)
+    audit.record(
+        db,
+        "guardian_relation.verified",
+        "success",
+        actor_user_id=access.principal.user.id,
+        tenant_id=access.tenant.id,
+        target_type="guardian_relation",
+        target_id=relation_id,
+        details={"method": body.method},
+    )
+    return next(r for r in service.list_guardian_relations(db, access) if r.id == relation_id)
+
+
 @tenant_router.post("/guardian-relations/{relation_id}/revoke", response_model=GuardianRelationOut)
 def revoke_guardian_relation(
     relation_id: uuid.UUID,
@@ -314,6 +340,45 @@ def my_children(
     access: TenantAccess = Depends(CHILDREN_READ), db: Session = Depends(get_db, scope="function")
 ) -> list[ChildOut]:
     return service.my_children(db, access)
+
+
+@tenant_router.get("/my-children/{student_user_id}/consents", response_model=ChildConsentsOut)
+def child_consents(
+    student_user_id: uuid.UUID,
+    access: TenantAccess = Depends(CHILDREN_READ),
+    db: Session = Depends(get_db, scope="function"),
+) -> ChildConsentsOut:
+    return service.child_consents(db, access, student_user_id)
+
+
+@tenant_router.post("/my-children/{student_user_id}/consents", response_model=ChildConsentsOut)
+def record_consent(
+    student_user_id: uuid.UUID,
+    body: ConsentDecisionIn,
+    access: TenantAccess = Depends(CHILDREN_READ),
+    db: Session = Depends(get_db, scope="function"),
+) -> ChildConsentsOut:
+    record = service.record_consent(db, access, student_user_id, body)
+    audit.record(
+        db,
+        f"consent.{body.decision}",
+        "success",
+        actor_user_id=access.principal.user.id,
+        tenant_id=access.tenant.id,
+        target_type="consent_record",
+        target_id=record.id,
+        details={"consent_type": body.consent_type, "policy_version": body.policy_version},
+    )
+    return service.child_consents(db, access, student_user_id)
+
+
+@tenant_router.get("/consents", response_model=list[ConsentRecordOut])
+def consent_history(
+    student_user_id: uuid.UUID | None = Query(default=None),
+    access: TenantAccess = Depends(CONSENTS_READ),
+    db: Session = Depends(get_db, scope="function"),
+) -> list[ConsentRecordOut]:
+    return service.consent_history(db, access, student_user_id)
 
 
 @tenant_router.get("/support-grants", response_model=list[SupportGrantOut])

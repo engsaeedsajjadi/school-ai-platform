@@ -24,6 +24,8 @@ class Permission(StrEnum):
     TENANT_GUARDIANS_MANAGE = "tenant.guardians.manage"
     TENANT_SUPPORT_GRANT = "tenant.support.grant"
     GUARDIAN_CHILDREN_READ = "guardian.children.read"
+    # Consent history of students in scope (the decisions themselves are the guardian's).
+    TENANT_CONSENTS_READ = "tenant.consents.read"
     TENANT_REGIONS_MANAGE = "tenant.regions.manage"
     ACADEMICS_READ = "academics.read"
     ACADEMICS_MANAGE = "academics.manage"
@@ -76,6 +78,7 @@ _ORG_ADMIN = (
             Permission.TENANT_SCHOOLS_MANAGE,
             Permission.TENANT_REGIONS_MANAGE,
             Permission.TENANT_GUARDIANS_MANAGE,
+            Permission.TENANT_CONSENTS_READ,
             Permission.TENANT_SUPPORT_GRANT,
         }
     )
@@ -88,6 +91,7 @@ _SCHOOL_ADMIN = (
             Permission.TENANT_MEMBERS_READ,
             Permission.TENANT_MEMBERS_MANAGE,
             Permission.TENANT_GUARDIANS_MANAGE,
+            Permission.TENANT_CONSENTS_READ,
         }
     )
     | _ACADEMIC_ADMIN
@@ -121,6 +125,7 @@ TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
         {
             Permission.TENANT_READ,
             Permission.TENANT_MEMBERS_READ,
+            Permission.TENANT_CONSENTS_READ,
             Permission.ACADEMICS_READ,
             Permission.ROSTER_READ,
         }
