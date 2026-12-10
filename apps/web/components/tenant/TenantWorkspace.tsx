@@ -5,9 +5,6 @@ import { useCallback, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   academics,
   api,
-  type Child,
-  type GuardianRelation,
-  type GuardianRelationship,
   type Member,
   type MemberInput,
   type MemberPage,
@@ -22,7 +19,6 @@ import { formatJalaliDate, formatJalaliDateTime, toPersianDigits } from "@/lib/d
 import {
   regionKindLabels,
   regionScopedRoles,
-  relationshipLabels,
   roleLabels,
   schoolScopedRoles,
   tenantRoles,
@@ -31,7 +27,7 @@ import {
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
 import { AcademicsSection } from "./AcademicsSection";
-import { PersonPicker } from "./PersonPicker";
+import { ChildrenSection, ConsentHistorySection, GuardiansSection } from "./GuardiansSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
@@ -116,6 +112,7 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
         />
       ) : null}
       {can("tenant.guardians.manage") ? <GuardiansSection tenantId={tenantId} membersVersion={membersVersion} /> : null}
+      {can("tenant.consents.read") ? <ConsentHistorySection tenantId={tenantId} /> : null}
       {can("tenant.support.grant") ? <SupportSection tenantId={tenantId} /> : null}
     </main>
   );
@@ -398,149 +395,6 @@ function MembersSection({
           </div>
         </form>
       ) : null}
-    </Card>
-  );
-}
-
-// --- Guardians ------------------------------------------------------------------------------
-
-function GuardiansSection({ tenantId, membersVersion }: { tenantId: string; membersVersion: number }) {
-  const fetchRelations = useCallback(() => api.listGuardianRelations(tenantId), [tenantId]);
-  const [relations, reload] = useLoad<GuardianRelation[]>(fetchRelations);
-  const [form, setForm] = useState<{ guardian: string; student: string; relationship: GuardianRelationship }>({
-    guardian: "",
-    student: "",
-    relationship: "mother",
-  });
-  const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
-  const [rowBusy, setRowBusy] = useState<string | null>(null);
-
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setNotice(null);
-    if (!form.guardian || !form.student) {
-      setNotice({ tone: "danger", text: "ولی و دانش‌آموز را انتخاب کنید." });
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.createGuardianRelation(tenantId, {
-        guardian_user_id: form.guardian,
-        student_user_id: form.student,
-        relationship: form.relationship,
-      });
-      setNotice({ tone: "success", text: "رابطه ولی و دانش‌آموز ثبت شد." });
-      await reload();
-    } catch (err) {
-      setNotice({ tone: "danger", text: errorText(err) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function revoke(r: GuardianRelation) {
-    setRowBusy(r.id);
-    try {
-      await api.revokeGuardianRelation(tenantId, r.id);
-      await reload();
-    } catch (err) {
-      setNotice({ tone: "danger", text: errorText(err) });
-    } finally {
-      setRowBusy(null);
-    }
-  }
-
-  return (
-    <Card title="اولیا و دانش‌آموزان">
-      <Loading state={relations} empty={(d) => d.length === 0}>
-        {(list) => (
-          <Table caption="رابطه‌های ولی و دانش‌آموز" head={["ولی", "دانش‌آموز", "نسبت", "وضعیت", "اقدام"]}>
-            {list.map((r) => (
-              <tr key={r.id}>
-                <td className={td}>{r.guardian_name}</td>
-                <td className={td}>{r.student_name}</td>
-                <td className={td}>{relationshipLabels[r.relationship] ?? r.relationship}</td>
-                <td className={td}>
-                  <Badge tone={r.status === "active" ? "success" : "danger"}>{r.status === "active" ? "فعال" : "لغوشده"}</Badge>
-                </td>
-                <td className={td}>
-                  {r.status === "active" ? (
-                    <Button variant="ghost" busy={rowBusy === r.id} onClick={() => void revoke(r)} aria-label={`لغو رابطه ${r.guardian_name} و ${r.student_name}`}>
-                      لغو
-                    </Button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </Loading>
-      <form onSubmit={submit} noValidate aria-label="ثبت رابطه ولی" className="mt-5 grid gap-4 sm:grid-cols-3">
-        {notice ? (
-          <div className="sm:col-span-3">
-            <Alert tone={notice.tone}>{notice.text}</Alert>
-          </div>
-        ) : null}
-        <PersonPicker
-          id="rel-guardian"
-          label="ولی"
-          tenantId={tenantId}
-          role="parent_guardian"
-          value={form.guardian}
-          onChange={(guardian) => setForm({ ...form, guardian })}
-          version={membersVersion}
-        />
-        <PersonPicker
-          id="rel-student"
-          label="دانش‌آموز"
-          tenantId={tenantId}
-          role="student"
-          value={form.student}
-          onChange={(student) => setForm({ ...form, student })}
-          version={membersVersion}
-        />
-        <Select
-          id="rel-kind"
-          label="نسبت"
-          value={form.relationship}
-          onChange={(e) => setForm({ ...form, relationship: e.target.value as GuardianRelationship })}
-        >
-          {Object.entries(relationshipLabels).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <div className="sm:col-span-3">
-          <Button type="submit" busy={busy}>
-            ثبت رابطه
-          </Button>
-        </div>
-      </form>
-    </Card>
-  );
-}
-
-// --- Parent view ----------------------------------------------------------------------------
-
-function ChildrenSection({ tenantId }: { tenantId: string }) {
-  const fetchChildren = useCallback(() => api.myChildren(tenantId), [tenantId]);
-  const [children] = useLoad<Child[]>(fetchChildren);
-  return (
-    <Card title="فرزندان من">
-      <Loading state={children} empty={(d) => d.length === 0}>
-        {(list) => (
-          <ul className="flex flex-col gap-2">
-            {list.map((c) => (
-              <li key={c.student_user_id} className="flex items-center justify-between rounded-[var(--radius-md)] bg-surface-muted px-3 py-2 text-sm">
-                <span className="font-medium">{c.display_name}</span>
-                <span className="text-text-muted">{relationshipLabels[c.relationship] ?? c.relationship}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Loading>
     </Card>
   );
 }

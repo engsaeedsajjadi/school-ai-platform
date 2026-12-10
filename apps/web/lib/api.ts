@@ -98,7 +98,31 @@ export type GuardianRelation = {
   student_user_id: string;
   student_name: string;
   relationship: GuardianRelationship;
-  status: "active" | "revoked";
+  status: "pending" | "active" | "revoked";
+  created_at: string;
+  verified_at: string | null;
+  verification_method: VerificationMethod | null;
+};
+
+export type VerificationMethod = "in_person_documents" | "school_records" | "official_letter";
+export type ConsentType = "data_processing" | "class_recording" | "ai_tutoring" | "media_publication";
+export type ConsentDecision = "granted" | "withdrawn";
+
+export type ChildConsents = {
+  student_user_id: string;
+  policy_version: string;
+  consents: { consent_type: ConsentType; state: ConsentDecision | "none"; decided_at: string | null; decided_by_me: boolean }[];
+};
+
+export type ConsentRecord = {
+  id: string;
+  student_user_id: string;
+  student_name: string;
+  guardian_user_id: string;
+  guardian_name: string;
+  consent_type: ConsentType;
+  decision: ConsentDecision;
+  policy_version: string;
   created_at: string;
 };
 
@@ -423,7 +447,24 @@ export const api = {
     request<GuardianRelation>(`${t(tenantId)}/guardian-relations/${encodeURIComponent(id)}/revoke`, {
       method: "POST",
     }),
+  verifyGuardianRelation: (tenantId: string, id: string, input: { method: VerificationMethod; note?: string }) =>
+    request<GuardianRelation>(`${t(tenantId)}/guardian-relations/${encodeURIComponent(id)}/verify`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   myChildren: (tenantId: string) => request<Child[]>(`${t(tenantId)}/my-children`),
+  childConsents: (tenantId: string, studentId: string) =>
+    request<ChildConsents>(`${t(tenantId)}/my-children/${encodeURIComponent(studentId)}/consents`),
+  recordConsent: (
+    tenantId: string,
+    studentId: string,
+    input: { consent_type: ConsentType; decision: ConsentDecision; policy_version: string },
+  ) =>
+    request<ChildConsents>(`${t(tenantId)}/my-children/${encodeURIComponent(studentId)}/consents`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  consentHistory: (tenantId: string) => request<ConsentRecord[]>(`${t(tenantId)}/consents`),
   listSupportGrants: (tenantId: string) => request<SupportGrant[]>(`${t(tenantId)}/support-grants`),
   createSupportGrant: (tenantId: string, input: SupportGrantInput) =>
     request<SupportGrant>(`${t(tenantId)}/support-grants`, { method: "POST", body: JSON.stringify(input) }),

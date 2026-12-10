@@ -12,6 +12,7 @@ const byCode: Record<string, string> = {
   invalid_password_or_code: "رمز عبور یا کد تأیید درست نیست، یا این کد قبلاً استفاده شده است.",
   mfa_required: "این کار به ورود دومرحله‌ای نیاز دارد. ابتدا تأیید دومرحله‌ای را فعال کنید و دوباره وارد شوید.",
   not_configured: "این قابلیت روی سرور پیکربندی نشده است. با مدیر سامانه تماس بگیرید.",
+  policy_outdated: "متن رضایت‌نامه به‌روز شده است. صفحه را دوباره بارگذاری کنید و متن جدید را بخوانید.",
   network_error: "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.",
   internal_error: "خطای غیرمنتظره‌ای رخ داد. کد پیگیری را به پشتیبانی بدهید.",
 };
@@ -95,4 +96,42 @@ export const relationshipLabels: Record<string, string> = {
   father: "پدر",
   legal_guardian: "سرپرست قانونی",
   other: "سایر",
+};
+
+export const relationStatusLabels: Record<string, string> = {
+  pending: "در انتظار تأیید",
+  active: "تأییدشده",
+  revoked: "لغوشده",
+};
+
+export const verificationMethodLabels: Record<string, string> = {
+  in_person_documents: "بررسی حضوری مدارک",
+  school_records: "سوابق پرونده مدرسه",
+  official_letter: "نامه رسمی",
+};
+
+/** What each consent covers, shown to the guardian before deciding (policy 2026-12-1). */
+export const consentTexts: Record<string, { title: string; body: string }> = {
+  data_processing: {
+    title: "پردازش اطلاعات آموزشی",
+    body: "ثبت و نگهداری اطلاعات آموزشی فرزند (کلاس، حضور، نمره و تکالیف) در سامانه مدرسه، فقط برای ارائه خدمات آموزشی.",
+  },
+  class_recording: {
+    title: "ضبط کلاس آنلاین",
+    body: "ضبط صدا و تصویر کلاس‌های آنلاینی که فرزند در آن حضور دارد، برای بازبینی دانش‌آموزان همان کلاس. ضبط بدون این رضایت برای فرزند شما انجام نمی‌شود.",
+  },
+  ai_tutoring: {
+    title: "دستیار آموزشی هوش مصنوعی",
+    body: "استفاده فرزند از دستیار آموزشی هوش مصنوعی. اطلاعات شناسایی فرزند به ارائه‌دهنده خارجی ارسال نمی‌شود.",
+  },
+  media_publication: {
+    title: "انتشار تصویر در فضای مدرسه",
+    body: "انتشار عکس یا ویدئوی فعالیت‌های مدرسه که فرزند در آن دیده می‌شود، فقط در فضای داخلی مدرسه.",
+  },
+};
+
+export const consentStateLabels: Record<string, string> = {
+  granted: "رضایت داده شده",
+  withdrawn: "رضایت داده نشده",
+  none: "هنوز تصمیمی ثبت نشده",
 };
