@@ -387,12 +387,16 @@ def my_children(db: Session, access: TenantAccess) -> list[ChildOut]:
         )
         .order_by(User.display_name)
     ).all()
+    # A guardian membership tied to one school only shows children in that school.
+    scope = access.scope_for(Permission.GUARDIAN_CHILDREN_READ)
     children = []
     for rel, student in rows:
         schools = [
             m.school_id
             for m in _active_roles(db, access.tenant.id, student.id)
-            if m.role == "student" and m.school_id is not None
+            if m.role == "student"
+            and m.school_id is not None
+            and (scope is None or m.school_id in scope)
         ]
         if schools:  # a child who is no longer an active student is not shown
             children.append(
