@@ -1,28 +1,67 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, api, login, onSessionExpired, refreshSession, request, setAccessToken } from "@/lib/api";
+import {
+  ApiError,
+  api,
+  login,
+  onSessionExpired,
+  refreshSession,
+  request,
+  setAccessToken,
+} from "@/lib/api";
 
-function json(status: number, body: unknown, headers: Record<string, string> = {}) {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+function json(
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
 }
 
 const tokenBody = (token: string) => ({
   access_token: token,
   token_type: "bearer",
   expires_in: 600,
-  user: { id: "u", email: "a@b.example.com", display_name: "A", platform_role: null, permissions: [], memberships: [], mfa_enabled: false },
+  user: {
+    id: "u",
+    email: "a@b.example.com",
+    display_name: "A",
+    platform_role: null,
+    permissions: [],
+    memberships: [],
+    mfa_enabled: false,
+  },
 });
 
 describe("api client", () => {
   beforeEach(() => setAccessToken(null));
 
   it("parses the error envelope", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      json(401, { error: { code: "unauthorized", message: "bad", details: null, correlation_id: "cid-1" } }),
-    ));
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          json(401, {
+            error: {
+              code: "unauthorized",
+              message: "bad",
+              details: null,
+              correlation_id: "cid-1",
+            },
+          }),
+        ),
+    );
     const err = await login("a@b.example.com", "x").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect(err).toMatchObject({ status: 401, code: "unauthorized", correlationId: "cid-1" });
+    expect(err).toMatchObject({
+      status: 401,
+      code: "unauthorized",
+      correlationId: "cid-1",
+    });
   });
 
   it("maps network failures to network_error", async () => {
@@ -31,7 +70,10 @@ describe("api client", () => {
   });
 
   it("sends the bearer token and the CSRF header on refresh", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(json(200, tokenBody("t1"))).mockResolvedValueOnce(json(200, {}));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, tokenBody("t1")))
+      .mockResolvedValueOnce(json(200, {}));
     vi.stubGlobal("fetch", fetchMock);
     await login("a@b.example.com", "pw");
     await request("/auth/me");
@@ -47,31 +89,54 @@ describe("api client", () => {
   it("refreshes once for concurrent 401s and retries", async () => {
     setAccessToken("expired");
     let refreshes = 0;
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-      if (url.endsWith("/auth/refresh")) {
-        refreshes += 1;
-        return json(200, tokenBody("fresh"));
-      }
-      const auth = (init.headers as Headers).get("Authorization");
-      return auth === "Bearer fresh" ? json(200, { ok: true }) : json(401, { error: { code: "unauthorized" } });
-    }));
-    const results = await Promise.all([request("/a"), request("/b"), request("/c")]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.endsWith("/auth/refresh")) {
+          refreshes += 1;
+          return json(200, tokenBody("fresh"));
+        }
+        const auth = (init.headers as Headers).get("Authorization");
+        return auth === "Bearer fresh"
+          ? json(200, { ok: true })
+          : json(401, { error: { code: "unauthorized" } });
+      }),
+    );
+    const results = await Promise.all([
+      request("/a"),
+      request("/b"),
+      request("/c"),
+    ]);
     expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
     expect(refreshes).toBe(1);
   });
 
   it("returns the readiness body on 503", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      json(503, { status: "not_ready", version: "0.1.0", checks: { database: "ok", redis: "fail" } }),
-    ));
-    await expect(api.readiness()).resolves.toMatchObject({ status: "not_ready" });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          json(503, {
+            status: "not_ready",
+            version: "0.1.0",
+            checks: { database: "ok", redis: "fail" },
+          }),
+        ),
+    );
+    await expect(api.readiness()).resolves.toMatchObject({
+      status: "not_ready",
+    });
   });
 
   it("reports a lost session when refresh cannot restore it", async () => {
     setAccessToken("expired");
     const lost = vi.fn();
     const unsubscribe = onSessionExpired(lost);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: { code: "unauthorized" } })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json(401, { error: { code: "unauthorized" } })),
+    );
     await expect(request("/auth/me")).rejects.toMatchObject({ status: 401 });
     expect(lost).toHaveBeenCalledTimes(1);
     unsubscribe();

@@ -106,11 +106,13 @@ def get_tenant(access: TenantAccess = Depends(READ)) -> TenantOut:
 
 @tenant_router.get("/access", response_model=TenantAccessOut)
 def my_access(access: TenantAccess = Depends(READ)) -> TenantAccessOut:
+    member_scope = access.scope_for(Permission.TENANT_MEMBERS_MANAGE)
     return TenantAccessOut(
         tenant=TenantOut.model_validate(access.tenant),
         roles=list(access.roles),
         permissions=sorted(p.value for p in access.permissions),
         school_ids=sorted({a.school_id for a in access.assignments if a.school_id}, key=str),
+        member_school_ids=None if member_scope is None else sorted(member_scope, key=str),
         via_support_grant=access.via_support_grant,
     )
 

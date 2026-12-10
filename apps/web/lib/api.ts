@@ -29,7 +29,11 @@ export type TokenResponse = {
 };
 
 /** Password was right but the account has TOTP: a second step is needed, no session yet. */
-export type MfaChallenge = { mfa_required: true; mfa_token: string; expires_in: number };
+export type MfaChallenge = {
+  mfa_required: true;
+  mfa_token: string;
+  expires_in: number;
+};
 
 export type LoginResult = TokenResponse | MfaChallenge;
 
@@ -44,6 +48,8 @@ export type TenantAccess = {
   roles: string[];
   permissions: string[];
   school_ids: string[];
+  /** Schools where the caller may manage members; null = the whole tenant. */
+  member_school_ids: string[] | null;
   via_support_grant: boolean;
 };
 
@@ -71,7 +77,12 @@ export type Member = {
 /** Server-side filters for the member list (search is a literal substring of name or email). */
 export type MemberFilter = { role?: string; schoolId?: string; q?: string };
 
-export type MemberPage = { items: Member[]; total: number; limit: number; offset: number };
+export type MemberPage = {
+  items: Member[];
+  total: number;
+  limit: number;
+  offset: number;
+};
 
 export type MemberInput = {
   email: string;
@@ -83,7 +94,11 @@ export type MemberInput = {
 
 export type MemberCreated = { member: Member; user_created: boolean };
 
-export type GuardianRelationship = "mother" | "father" | "legal_guardian" | "other";
+export type GuardianRelationship =
+  | "mother"
+  | "father"
+  | "legal_guardian"
+  | "other";
 
 export type GuardianRelation = {
   id: string;
@@ -114,7 +129,11 @@ export type SupportGrant = {
   active: boolean;
 };
 
-export type SupportGrantInput = { support_user_email: string; reason: string; duration_hours: number };
+export type SupportGrantInput = {
+  support_user_email: string;
+  reason: string;
+  duration_hours: number;
+};
 
 export type Readiness = {
   status: "ready" | "not_ready";
@@ -131,7 +150,12 @@ export type Tenant = {
   created_at: string;
 };
 
-export type TenantPage = { items: Tenant[]; total: number; limit: number; offset: number };
+export type TenantPage = {
+  items: Tenant[];
+  total: number;
+  limit: number;
+  offset: number;
+};
 
 export type TenantBootstrapInput = {
   organization_name: string;
@@ -142,7 +166,11 @@ export type TenantBootstrapInput = {
   owner_initial_password: string | null;
 };
 
-export type TenantBootstrapResult = { tenant: Tenant; owner_user_id: string; owner_created: boolean };
+export type TenantBootstrapResult = {
+  tenant: Tenant;
+  owner_user_id: string;
+  owner_created: boolean;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -178,7 +206,12 @@ export function setAccessToken(token: string | null): void {
 async function toApiError(res: Response): Promise<ApiError> {
   try {
     const body = (await res.json()) as {
-      error?: { code?: string; message?: string; correlation_id?: string; details?: unknown };
+      error?: {
+        code?: string;
+        message?: string;
+        correlation_id?: string;
+        details?: unknown;
+      };
     };
     const e = body.error ?? {};
     return new ApiError(
@@ -189,17 +222,31 @@ async function toApiError(res: Response): Promise<ApiError> {
       e.details ?? null,
     );
   } catch {
-    return new ApiError(res.status, "internal_error", res.statusText, res.headers.get("x-correlation-id"));
+    return new ApiError(
+      res.status,
+      "internal_error",
+      res.statusText,
+      res.headers.get("x-correlation-id"),
+    );
   }
 }
 
-async function send(path: string, init: RequestInit, withAuth: boolean): Promise<Response> {
+async function send(
+  path: string,
+  init: RequestInit,
+  withAuth: boolean,
+): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
-  if (withAuth && accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (withAuth && accessToken)
+    headers.set("Authorization", `Bearer ${accessToken}`);
   try {
-    return await fetch(`${BASE}${path}`, { ...init, headers, credentials: "same-origin" });
+    return await fetch(`${BASE}${path}`, {
+      ...init,
+      headers,
+      credentials: "same-origin",
+    });
   } catch {
     throw new ApiError(0, "network_error", "Network error", null);
   }
@@ -209,7 +256,11 @@ async function send(path: string, init: RequestInit, withAuth: boolean): Promise
 export function refreshSession(): Promise<TokenResponse | null> {
   refreshInFlight ??= (async () => {
     try {
-      const res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
+      const res = await send(
+        "/auth/refresh",
+        { method: "POST", headers: { "X-Requested-With": "fetch" } },
+        false,
+      );
       if (!res.ok) {
         setAccessToken(null);
         return null;
@@ -224,7 +275,10 @@ export function refreshSession(): Promise<TokenResponse | null> {
   return refreshInFlight;
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   let res = await send(path, init, true);
   if (res.status === 401 && accessToken !== null) {
     const refreshed = await refreshSession();
@@ -236,8 +290,15 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return (await res.json()) as T;
 }
 
-export async function login(email: string, password: string): Promise<LoginResult> {
-  const res = await send("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false);
+export async function login(
+  email: string,
+  password: string,
+): Promise<LoginResult> {
+  const res = await send(
+    "/auth/login",
+    { method: "POST", body: JSON.stringify({ email, password }) },
+    false,
+  );
   if (!res.ok) throw await toApiError(res);
   const data = (await res.json()) as LoginResult;
   if (!isMfaChallenge(data)) setAccessToken(data.access_token);
@@ -245,7 +306,10 @@ export async function login(email: string, password: string): Promise<LoginResul
 }
 
 /** Second login step: exchange the short-lived challenge and a TOTP code for a session. */
-export async function verifyMfa(mfaToken: string, code: string): Promise<TokenResponse> {
+export async function verifyMfa(
+  mfaToken: string,
+  code: string,
+): Promise<TokenResponse> {
   const res = await send(
     "/auth/mfa/verify",
     { method: "POST", body: JSON.stringify({ mfa_token: mfaToken, code }) },
@@ -269,58 +333,109 @@ export const api = {
   readiness: async (): Promise<Readiness> => {
     // 503 still carries a Readiness body; show it rather than a generic error.
     const res = await send("/platform/health/ready", { method: "GET" }, false);
-    if (res.status === 200 || res.status === 503) return (await res.json()) as Readiness;
+    if (res.status === 200 || res.status === 503)
+      return (await res.json()) as Readiness;
     throw await toApiError(res);
   },
   me: () => request<User>("/auth/me"),
   listTenants: (limit = 20, offset = 0) =>
     request<TenantPage>(`/platform/tenants?limit=${limit}&offset=${offset}`),
   bootstrapTenant: (input: TenantBootstrapInput) =>
-    request<TenantBootstrapResult>("/platform/tenants", { method: "POST", body: JSON.stringify(input) }),
+    request<TenantBootstrapResult>("/platform/tenants", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
 
-  totpSetup: () => request<TotpSetup>("/auth/mfa/totp/setup", { method: "POST" }),
-  totpEnable: (code: string) =>
-    request<User>("/auth/mfa/totp/enable", { method: "POST", body: JSON.stringify({ code }) }),
-  totpDisable: (code: string) =>
-    request<User>("/auth/mfa/totp/disable", { method: "POST", body: JSON.stringify({ code }) }),
+  totpSetup: () =>
+    request<TotpSetup>("/auth/mfa/totp/setup", { method: "POST" }),
+  // Changing a factor needs the account password too, so a stolen session cannot do it.
+  totpEnable: (code: string, password: string) =>
+    request<User>("/auth/mfa/totp/enable", {
+      method: "POST",
+      body: JSON.stringify({ code, password }),
+    }),
+  totpDisable: (code: string, password: string) =>
+    request<User>("/auth/mfa/totp/disable", {
+      method: "POST",
+      body: JSON.stringify({ code, password }),
+    }),
 
-  tenantAccess: (tenantId: string) => request<TenantAccess>(`${t(tenantId)}/access`),
-  listSchools: (tenantId: string) => request<School[]>(`${t(tenantId)}/schools`),
+  tenantAccess: (tenantId: string) =>
+    request<TenantAccess>(`${t(tenantId)}/access`),
+  listSchools: (tenantId: string) =>
+    request<School[]>(`${t(tenantId)}/schools`),
   createSchool: (tenantId: string, input: SchoolInput) =>
-    request<School>(`${t(tenantId)}/schools`, { method: "POST", body: JSON.stringify(input) }),
-  listMembers: (tenantId: string, limit = 50, offset = 0, filter: MemberFilter = {}) => {
-    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    request<School>(`${t(tenantId)}/schools`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  listMembers: (
+    tenantId: string,
+    limit = 50,
+    offset = 0,
+    filter: MemberFilter = {},
+  ) => {
+    const params = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
     if (filter.role) params.set("role", filter.role);
     if (filter.schoolId) params.set("school_id", filter.schoolId);
     if (filter.q?.trim()) params.set("q", filter.q.trim());
     return request<MemberPage>(`${t(tenantId)}/members?${params.toString()}`);
   },
   addMember: (tenantId: string, input: MemberInput) =>
-    request<MemberCreated>(`${t(tenantId)}/members`, { method: "POST", body: JSON.stringify(input) }),
-  setMemberStatus: (tenantId: string, membershipId: string, status: Member["status"]) =>
-    request<Member>(`${t(tenantId)}/members/${encodeURIComponent(membershipId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
+    request<MemberCreated>(`${t(tenantId)}/members`, {
+      method: "POST",
+      body: JSON.stringify(input),
     }),
-  listGuardianRelations: (tenantId: string) => request<GuardianRelation[]>(`${t(tenantId)}/guardian-relations`),
+  setMemberStatus: (
+    tenantId: string,
+    membershipId: string,
+    status: Member["status"],
+  ) =>
+    request<Member>(
+      `${t(tenantId)}/members/${encodeURIComponent(membershipId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      },
+    ),
+  listGuardianRelations: (tenantId: string) =>
+    request<GuardianRelation[]>(`${t(tenantId)}/guardian-relations`),
   createGuardianRelation: (
     tenantId: string,
-    input: { guardian_user_id: string; student_user_id: string; relationship: GuardianRelationship },
+    input: {
+      guardian_user_id: string;
+      student_user_id: string;
+      relationship: GuardianRelationship;
+    },
   ) =>
     request<GuardianRelation>(`${t(tenantId)}/guardian-relations`, {
       method: "POST",
       body: JSON.stringify(input),
     }),
   revokeGuardianRelation: (tenantId: string, id: string) =>
-    request<GuardianRelation>(`${t(tenantId)}/guardian-relations/${encodeURIComponent(id)}/revoke`, {
-      method: "POST",
-    }),
-  myChildren: (tenantId: string) => request<Child[]>(`${t(tenantId)}/my-children`),
-  listSupportGrants: (tenantId: string) => request<SupportGrant[]>(`${t(tenantId)}/support-grants`),
+    request<GuardianRelation>(
+      `${t(tenantId)}/guardian-relations/${encodeURIComponent(id)}/revoke`,
+      {
+        method: "POST",
+      },
+    ),
+  myChildren: (tenantId: string) =>
+    request<Child[]>(`${t(tenantId)}/my-children`),
+  listSupportGrants: (tenantId: string) =>
+    request<SupportGrant[]>(`${t(tenantId)}/support-grants`),
   createSupportGrant: (tenantId: string, input: SupportGrantInput) =>
-    request<SupportGrant>(`${t(tenantId)}/support-grants`, { method: "POST", body: JSON.stringify(input) }),
+    request<SupportGrant>(`${t(tenantId)}/support-grants`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   revokeSupportGrant: (tenantId: string, id: string) =>
-    request<SupportGrant>(`${t(tenantId)}/support-grants/${encodeURIComponent(id)}/revoke`, { method: "POST" }),
+    request<SupportGrant>(
+      `${t(tenantId)}/support-grants/${encodeURIComponent(id)}/revoke`,
+      { method: "POST" },
+    ),
 };
 
 function t(tenantId: string): string {

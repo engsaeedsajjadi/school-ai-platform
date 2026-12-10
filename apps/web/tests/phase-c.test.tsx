@@ -5,13 +5,32 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LoginForm, normalizeCode, validateCode } from "@/components/LoginForm";
 import { groupSecret, MfaCard } from "@/components/MfaCard";
-import { validateMember, validateSchool, validateSupportGrant } from "@/components/tenant/forms";
-import { ApiError, api, login, setAccessToken, type User } from "@/lib/api";
+import {
+  validateMember,
+  validateSchool,
+  validateSupportGrant,
+  assignableSchools,
+} from "@/components/tenant/forms";
+import {
+  ApiError,
+  api,
+  login,
+  setAccessToken,
+  type School,
+  type User,
+} from "@/lib/api";
 
-const challenge = { mfa_required: true as const, mfa_token: "challenge-token", expires_in: 300 };
+const challenge = {
+  mfa_required: true as const,
+  mfa_token: "challenge-token",
+  expires_in: 300,
+};
 
 function json(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
 }
 
 const user: User = {
@@ -36,7 +55,9 @@ describe("two-step login", () => {
     const code = await screen.findByLabelText("کد تأیید");
     await userEvent.click(screen.getByRole("button", { name: "تأیید و ورود" }));
     expect(onVerifyCode).not.toHaveBeenCalled();
-    expect(screen.getByText("کد ۶ رقمی برنامه احراز هویت را وارد کنید.")).toBeTruthy();
+    expect(
+      screen.getByText("کد ۶ رقمی برنامه احراز هویت را وارد کنید."),
+    ).toBeTruthy();
 
     // Persian digits from a Persian keyboard are accepted.
     await userEvent.type(code, "۱۲۳ ۴۵۶");
@@ -45,26 +66,44 @@ describe("two-step login", () => {
   });
 
   it("returns to the password step when the challenge expired", async () => {
-    const onVerifyCode = vi.fn().mockRejectedValue(new ApiError(401, "unauthorized", "x", null));
-    render(<LoginForm onSubmit={vi.fn().mockResolvedValue(challenge)} onVerifyCode={onVerifyCode} />);
+    const onVerifyCode = vi
+      .fn()
+      .mockRejectedValue(new ApiError(401, "unauthorized", "x", null));
+    render(
+      <LoginForm
+        onSubmit={vi.fn().mockResolvedValue(challenge)}
+        onVerifyCode={onVerifyCode}
+      />,
+    );
     await userEvent.type(screen.getByLabelText("ایمیل"), "a@b.example.com");
     await userEvent.type(screen.getByLabelText("رمز عبور"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "ورود" }));
     await userEvent.type(await screen.findByLabelText("کد تأیید"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "تأیید و ورود" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("مهلت مرحله دوم تمام شد");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "مهلت مرحله دوم تمام شد",
+    );
     expect(screen.getByLabelText("رمز عبور")).toBeTruthy();
   });
 
   it("keeps the code step and shows the error for a wrong code", async () => {
-    const onVerifyCode = vi.fn().mockRejectedValue(new ApiError(401, "invalid_code", "x", null));
-    render(<LoginForm onSubmit={vi.fn().mockResolvedValue(challenge)} onVerifyCode={onVerifyCode} />);
+    const onVerifyCode = vi
+      .fn()
+      .mockRejectedValue(new ApiError(401, "invalid_code", "x", null));
+    render(
+      <LoginForm
+        onSubmit={vi.fn().mockResolvedValue(challenge)}
+        onVerifyCode={onVerifyCode}
+      />,
+    );
     await userEvent.type(screen.getByLabelText("ایمیل"), "a@b.example.com");
     await userEvent.type(screen.getByLabelText("رمز عبور"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "ورود" }));
     await userEvent.type(await screen.findByLabelText("کد تأیید"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "تأیید و ورود" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("کد تأیید درست نیست");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "کد تأیید درست نیست",
+    );
     expect(screen.getByLabelText("کد تأیید")).toBeTruthy();
   });
 
@@ -79,44 +118,72 @@ describe("api client MFA branch", () => {
   beforeEach(() => setAccessToken(null));
 
   it("does not store a token when login returns a challenge", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(json(200, challenge)).mockResolvedValueOnce(json(200, {}));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(200, challenge))
+      .mockResolvedValueOnce(json(200, {}));
     vi.stubGlobal("fetch", fetchMock);
     const res = await login("a@b.example.com", "pw");
     expect(res).toEqual(challenge);
     await api.me().catch(() => null);
-    expect((fetchMock.mock.calls[1]![1].headers as Headers).get("Authorization")).toBeNull();
+    expect(
+      (fetchMock.mock.calls[1]![1].headers as Headers).get("Authorization"),
+    ).toBeNull();
   });
 
   it("encodes tenant ids in paths", async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(200, []));
     vi.stubGlobal("fetch", fetchMock);
     await api.listSchools("../platform");
-    expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/tenants/..%2Fplatform/schools");
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      "/api/v1/tenants/..%2Fplatform/schools",
+    );
   });
 });
 
 describe("MFA card", () => {
   it("enrols: shows the key, then enables with the code", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(json(200, { secret: "ABCDEFGHIJKLMNOP", otpauth_uri: "otpauth://totp/x?secret=ABCD" }))
-        .mockResolvedValueOnce(json(200, { ...user, mfa_enabled: true })),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json(200, {
+          secret: "ABCDEFGHIJKLMNOP",
+          otpauth_uri: "otpauth://totp/x?secret=ABCD",
+        }),
+      )
+      .mockResolvedValueOnce(json(200, { ...user, mfa_enabled: true }));
+    vi.stubGlobal("fetch", fetchMock);
     const onUserChange = vi.fn();
     render(<MfaCard user={user} onUserChange={onUserChange} />);
     await userEvent.click(screen.getByRole("button", { name: "فعال‌سازی" }));
     expect(await screen.findByText("ABCD EFGH IJKL MNOP")).toBeTruthy();
     await userEvent.type(screen.getByLabelText("کد تأیید"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "تأیید" }));
+    // The password is required before anything is sent.
+    expect(await screen.findByText("رمز عبور فعلی را وارد کنید.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await userEvent.type(
+      screen.getByLabelText("رمز عبور فعلی"),
+      "current-password",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "تأیید" }));
     expect(await screen.findByText("ورود دومرحله‌ای فعال شد.")).toBeTruthy();
-    expect(onUserChange).toHaveBeenCalledWith(expect.objectContaining({ mfa_enabled: true }));
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({
+      code: "123456",
+      password: "current-password",
+    });
+    expect(onUserChange).toHaveBeenCalledWith(
+      expect.objectContaining({ mfa_enabled: true }),
+    );
   });
 
   it("has no detectable accessibility violations", async () => {
-    const { container } = render(<MfaCard user={user} onUserChange={vi.fn()} />);
-    const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    const { container } = render(
+      <MfaCard user={user} onUserChange={vi.fn()} />,
+    );
+    const results = await axe.run(container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });
 
@@ -125,31 +192,81 @@ describe("MFA card", () => {
   });
 });
 
+describe("assignable schools", () => {
+  const schools = [
+    { id: "s1", name: "الف" },
+    { id: "s2", name: "ب" },
+  ] as School[];
+
+  it("tenant-wide scope offers every school, even with a school membership", () => {
+    expect(
+      assignableSchools({ member_school_ids: null }, schools).map((s) => s.id),
+    ).toEqual(["s1", "s2"]);
+  });
+
+  it("school scope offers only those schools; no scope offers none", () => {
+    expect(
+      assignableSchools({ member_school_ids: ["s2"] }, schools).map(
+        (s) => s.id,
+      ),
+    ).toEqual(["s2"]);
+    expect(assignableSchools({ member_school_ids: [] }, schools)).toEqual([]);
+  });
+});
+
 describe("tenant forms validation", () => {
   it("school", () => {
-    expect(validateSchool({ name: "دبیرستان البرز", code: "alborz", timezone: "Asia/Tehran" })).toEqual({});
-    expect(Object.keys(validateSchool({ name: "a", code: "Bad Code", timezone: "" })).sort()).toEqual([
-      "code",
-      "name",
-      "timezone",
-    ]);
+    expect(
+      validateSchool({
+        name: "دبیرستان البرز",
+        code: "alborz",
+        timezone: "Asia/Tehran",
+      }),
+    ).toEqual({});
+    expect(
+      Object.keys(
+        validateSchool({ name: "a", code: "Bad Code", timezone: "" }),
+      ).sort(),
+    ).toEqual(["code", "name", "timezone"]);
   });
 
   it("member: school-scoped roles need a school, org admins must not have one", () => {
-    const base = { email: "t@b.example.com", display_name: "معلم", role: "teacher", school_id: null, initial_password: null };
+    const base = {
+      email: "t@b.example.com",
+      display_name: "معلم",
+      role: "teacher",
+      school_id: null,
+      initial_password: null,
+    };
     expect(validateMember(base).school_id).toBeDefined();
     expect(validateMember({ ...base, school_id: "s1" })).toEqual({});
-    expect(validateMember({ ...base, role: "organization_admin", school_id: "s1" }).school_id).toBeDefined();
+    expect(
+      validateMember({ ...base, role: "organization_admin", school_id: "s1" })
+        .school_id,
+    ).toBeDefined();
     expect(validateMember({ ...base, role: "parent_guardian" })).toEqual({});
-    expect(validateMember({ ...base, school_id: "s1", initial_password: "short" }).initial_password).toBeDefined();
+    expect(
+      validateMember({ ...base, school_id: "s1", initial_password: "short" })
+        .initial_password,
+    ).toBeDefined();
   });
 
   it("support grant", () => {
-    const ok = { support_user_email: "s@b.example.com", reason: "بررسی مشکل ورود", duration_hours: 4 };
+    const ok = {
+      support_user_email: "s@b.example.com",
+      reason: "بررسی مشکل ورود",
+      duration_hours: 4,
+    };
     expect(validateSupportGrant(ok)).toEqual({});
-    expect(validateSupportGrant({ ...ok, duration_hours: 0 }).duration_hours).toBeDefined();
-    expect(validateSupportGrant({ ...ok, duration_hours: 73 }).duration_hours).toBeDefined();
-    expect(validateSupportGrant({ ...ok, reason: "کوتاه" }).reason).toBeDefined();
+    expect(
+      validateSupportGrant({ ...ok, duration_hours: 0 }).duration_hours,
+    ).toBeDefined();
+    expect(
+      validateSupportGrant({ ...ok, duration_hours: 73 }).duration_hours,
+    ).toBeDefined();
+    expect(
+      validateSupportGrant({ ...ok, reason: "کوتاه" }).reason,
+    ).toBeDefined();
   });
 });
 
@@ -165,16 +282,30 @@ describe("people picker", () => {
       school_id: "s1",
       status,
     });
-    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = new URL(String(input), "http://localhost");
-      const items = url.searchParams.get("q")
-        ? [member("u9", "دانش‌آموز نهم")]
-        : [member("u1", "دانش‌آموز یک"), member("u2", "معلق", "suspended")];
-      return json(200, { items, total: url.searchParams.get("q") ? 1 : 120, limit: 50, offset: 0 });
-    });
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        const url = new URL(String(input), "http://localhost");
+        const items = url.searchParams.get("q")
+          ? [member("u9", "دانش‌آموز نهم")]
+          : [member("u1", "دانش‌آموز یک"), member("u2", "معلق", "suspended")];
+        return json(200, {
+          items,
+          total: url.searchParams.get("q") ? 1 : 120,
+          limit: 50,
+          offset: 0,
+        });
+      });
     const onChange = vi.fn();
     const { rerender } = render(
-      <PersonPicker id="p" label="دانش‌آموز" tenantId="t1" role="student" value="" onChange={onChange} />,
+      <PersonPicker
+        id="p"
+        label="دانش‌آموز"
+        tenantId="t1"
+        role="student"
+        value=""
+        onChange={onChange}
+      />,
     );
     const select = await screen.findByRole("combobox", { name: "دانش‌آموز" });
     await screen.findByRole("option", { name: /دانش‌آموز یک/ });
@@ -192,8 +323,20 @@ describe("people picker", () => {
     expect(onChange).toHaveBeenCalledWith("u9");
 
     const calls = spy.mock.calls.length;
-    rerender(<PersonPicker id="p" label="دانش‌آموز" tenantId="t1" role="student" value="" onChange={onChange} version={1} />);
-    await vi.waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(calls));
+    rerender(
+      <PersonPicker
+        id="p"
+        label="دانش‌آموز"
+        tenantId="t1"
+        role="student"
+        value=""
+        onChange={onChange}
+        version={1}
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(spy.mock.calls.length).toBeGreaterThan(calls),
+    );
     spy.mockRestore();
   });
 });

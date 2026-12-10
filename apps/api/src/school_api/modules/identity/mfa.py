@@ -41,21 +41,23 @@ def check_code(settings: Settings, user: User, code: str) -> bool:
     return True
 
 
-def finish_enrolment(settings: Settings, user: User, code: str) -> None:
+def require_pending_enrolment(user: User) -> None:
     if user.mfa_enabled_at is not None:
         raise AppError(409, "conflict", "MFA is already enabled")
     if user.mfa_totp_secret_enc is None:
         raise AppError(409, "conflict", "Start enrolment first")
-    if not check_code(settings, user, code):
-        raise AppError(422, "invalid_code", "The code is not valid")
+
+
+def complete_enrolment(user: User) -> None:
     user.mfa_enabled_at = datetime.now(UTC)
 
 
-def disable(settings: Settings, user: User, code: str) -> None:
+def require_enabled(user: User) -> None:
     if user.mfa_enabled_at is None:
         raise AppError(409, "conflict", "MFA is not enabled")
-    if not check_code(settings, user, code):
-        raise AppError(422, "invalid_code", "The code is not valid")
+
+
+def remove(user: User) -> None:
     user.mfa_enabled_at = None
     user.mfa_totp_secret_enc = None
     user.mfa_last_timestep = None

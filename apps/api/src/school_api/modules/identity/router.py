@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from fastapi import APIRouter, Depends, Header, Request, Response
 from sqlalchemy.orm import Session
 
@@ -5,7 +7,12 @@ from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, error_responses, unauthorized
 from school_api.core.rate_limit import LoginRateLimiter
 from school_api.core.redis import get_redis
-from school_api.core.security import decode_mfa_token, issue_access_token, issue_mfa_token
+from school_api.core.security import (
+    decode_mfa_token,
+    issue_access_token,
+    issue_mfa_token,
+    verify_password,
+)
 from school_api.db.session import get_db
 from school_api.modules.audit import service as audit
 from school_api.modules.identity import mfa, service
@@ -16,7 +23,7 @@ from school_api.modules.identity.schemas import (
     MfaChallenge,
     MfaVerifyRequest,
     TokenResponse,
-    TotpCode,
+    TotpConfirm,
     TotpSetup,
     UserOut,
 )
@@ -240,18 +247,48 @@ def totp_setup(
     return TotpSetup(secret=secret, otpauth_uri=uri)
 
 
+def _confirm_factor_change(
+    db: Session,
+    limiter: mfa.MfaAttemptLimiter,
+    user: User,
+    password: str,
+    code_ok: Callable[[], bool],
+    action: str,
+) -> None:
+    """Shared gate for enabling and disabling TOTP: counts every attempt against the same
+    fail-closed per-user limiter as /mfa/verify, and needs the password and a valid code."""
+    limiter.reserve(user.id)
+    if not verify_password(user.password_hash, password) or not code_ok():
+        db.rollback()  # drop any replay-window update from the failed code check
+        audit.record(db, action, "failure", actor_user_id=user.id)
+        db.commit()
+        raise AppError(422, "invalid_password_or_code", "The password or code is not valid")
+    limiter.succeeded(user.id)
+
+
 @router.post("/mfa/totp/enable", response_model=UserOut)
 def totp_enable(
-    body: TotpCode,
+    body: TotpConfirm,
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
+    limiter: mfa.MfaAttemptLimiter = Depends(get_mfa_limiter),
 ) -> UserOut:
     user = db.get(User, principal.user.id, with_for_update=True)
     assert user is not None  # noqa: S101
-    mfa.finish_enrolment(settings, user, body.code)
+    mfa.require_pending_enrolment(user)
+    _confirm_factor_change(
+        db,
+        limiter,
+        user,
+        body.password,
+        lambda: mfa.check_code(settings, user, body.code),
+        "auth.mfa.enabled",
+    )
+    mfa.complete_enrolment(user)
     audit.record(db, "auth.mfa.enabled", "success", actor_user_id=user.id)
-    # The current session proved the factor just now; later sessions prove it at login.
+    # This request proved both factors afresh (password and code), so the current session
+    # may count as pwd+totp; a stolen session without the password cannot get here.
     session = db.get(AuthSession, principal.session_id)
     if session is not None:
         session.amr = "pwd+totp"
@@ -260,13 +297,23 @@ def totp_enable(
 
 @router.post("/mfa/totp/disable", response_model=UserOut)
 def totp_disable(
-    body: TotpCode,
+    body: TotpConfirm,
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
+    limiter: mfa.MfaAttemptLimiter = Depends(get_mfa_limiter),
 ) -> UserOut:
     user = db.get(User, principal.user.id, with_for_update=True)
     assert user is not None  # noqa: S101
-    mfa.disable(settings, user, body.code)
+    mfa.require_enabled(user)
+    _confirm_factor_change(
+        db,
+        limiter,
+        user,
+        body.password,
+        lambda: mfa.check_code(settings, user, body.code),
+        "auth.mfa.disabled",
+    )
+    mfa.remove(user)
     audit.record(db, "auth.mfa.disabled", "success", actor_user_id=user.id)
     return service.user_out(db, user)
