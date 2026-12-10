@@ -207,18 +207,31 @@ async function send(path: string, init: RequestInit, withAuth: boolean): Promise
   }
 }
 
-/** Refresh once even if many requests notice an expired token at the same time. */
+async function refreshNow(): Promise<TokenResponse | null> {
+  const res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
+  if (!res.ok) {
+    setAccessToken(null);
+    return null;
+  }
+  const data = (await res.json()) as TokenResponse;
+  setAccessToken(data.access_token);
+  return data;
+}
+
+/** Name of the Web Lock that serialises refreshes across this origin's tabs. */
+export const REFRESH_LOCK = "school-auth-refresh";
+
+/**
+ * Refresh once even if many requests notice an expired token at the same time. Tabs share
+ * one refresh cookie, so refreshes from different tabs also run one after another (Web
+ * Locks): the second tab then sends the cookie the first one just rotated, instead of the
+ * superseded one, which the API would treat as token theft and revoke the whole session.
+ */
 export function refreshSession(): Promise<TokenResponse | null> {
   refreshInFlight ??= (async () => {
     try {
-      const res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
-      if (!res.ok) {
-        setAccessToken(null);
-        return null;
-      }
-      const data = (await res.json()) as TokenResponse;
-      setAccessToken(data.access_token);
-      return data;
+      const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+      return locks ? await locks.request(REFRESH_LOCK, refreshNow) : await refreshNow();
     } finally {
       refreshInFlight = null;
     }
