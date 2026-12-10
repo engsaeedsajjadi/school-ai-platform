@@ -142,6 +142,11 @@ jobs:
         run: |
           nohup uv run --no-dev uvicorn school_api.asgi:app --port 8000 > /tmp/api.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8000/api/v1/platform/health/ready && break; sleep 1; done
+      - name: Start the background worker (Excel imports, ADR-0012)
+        working-directory: apps/api
+        env:
+          SCHOOL_DATABASE_URL: postgresql+psycopg://school_app:school_app_ci_only@localhost:5432/school_test
+        run: nohup uv run --no-dev school-api worker > /tmp/worker.log 2>&1 &
       - run: pnpm install --frozen-lockfile
       - name: Build and start web
         run: |
@@ -155,7 +160,7 @@ jobs:
       - run: pnpm --filter @school/web test:e2e
       - name: Service logs
         if: failure()
-        run: tail -n 200 /tmp/api.log /tmp/web.log
+        run: tail -n 200 /tmp/api.log /tmp/worker.log /tmp/web.log
 
   supply-chain:
     name: Supply chain (licenses, vulnerabilities, secrets)

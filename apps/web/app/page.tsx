@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
 import { HealthCard } from "@/components/HealthCard";
 import { MfaCard } from "@/components/MfaCard";
+import { PasswordCard } from "@/components/PasswordCard";
 import { TenantAdmin } from "@/components/TenantAdmin";
 import { Card } from "@/components/ui";
 import type { Membership } from "@/lib/api";
@@ -46,6 +47,7 @@ export default function HomePage() {
             )}
           </Card>
           <MfaCard user={user} onUserChange={updateUser} />
+          <PasswordCard onUserChange={updateUser} />
           {user.permissions.includes("platform.tenants.create") ? <TenantAdmin /> : null}
         </div>
         <aside>

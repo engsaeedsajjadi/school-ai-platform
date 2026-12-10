@@ -19,6 +19,7 @@ export type User = {
   permissions: string[];
   memberships: Membership[];
   mfa_enabled: boolean;
+  must_change_password: boolean;
 };
 
 export type TokenResponse = {
@@ -107,6 +108,37 @@ export type GuardianRelation = {
 export type VerificationMethod = "in_person_documents" | "school_records" | "official_letter";
 export type ConsentType = "data_processing" | "class_recording" | "ai_tutoring" | "media_publication";
 export type ConsentDecision = "granted" | "withdrawn";
+
+export type ImportKind = "students" | "teachers";
+export type ImportStatus = "validating" | "validated" | "invalid" | "committing" | "committed" | "failed";
+
+export type ImportBatch = {
+  id: string;
+  school_id: string;
+  kind: ImportKind;
+  status: ImportStatus;
+  file_name: string;
+  total_rows: number;
+  valid_rows: number;
+  invalid_rows: number;
+  created_accounts: number;
+  linked_accounts: number;
+  error: string | null;
+  credentials_available: boolean;
+  created_by_me: boolean;
+  created_at: string;
+};
+
+export type ImportRow = {
+  row_number: number;
+  display_name: string | null;
+  email: string | null;
+  phone: string | null;
+  status: "valid" | "invalid" | "skipped" | "created" | "linked";
+  issues: string[];
+};
+
+export type ImportBatchDetail = ImportBatch & { rows: ImportRow[] };
 
 export type ChildConsents = {
   student_user_id: string;
@@ -226,7 +258,8 @@ async function toApiError(res: Response): Promise<ApiError> {
 async function send(path: string, init: RequestInit, withAuth: boolean): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
-  if (init.body !== undefined) headers.set("Content-Type", "application/json");
+  // FormData (file upload) sets its own multipart Content-Type with the boundary.
+  if (init.body !== undefined && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (withAuth && accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   try {
     return await fetch(`${BASE}${path}`, { ...init, headers, credentials: "same-origin" });
@@ -278,7 +311,7 @@ export function refreshSession(): Promise<TokenResponse | null> {
   return refreshInFlight;
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function authorised(path: string, init: RequestInit): Promise<Response> {
   let res = await send(path, init, true);
   if (res.status === 401 && accessToken !== null) {
     const refreshed = await refreshSession();
@@ -286,8 +319,18 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     else sessionLostListeners.forEach((listener) => listener());
   }
   if (!res.ok) throw await toApiError(res);
+  return res;
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await authorised(path, init);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** A file answer (spreadsheet template, CSV) with the same auth and refresh handling. */
+export async function requestFile(path: string, init: RequestInit = {}): Promise<Blob> {
+  return (await authorised(path, init)).blob();
 }
 
 export async function login(email: string, password: string): Promise<LoginResult> {
@@ -409,6 +452,11 @@ export const api = {
   bootstrapTenant: (input: TenantBootstrapInput) =>
     request<TenantBootstrapResult>("/platform/tenants", { method: "POST", body: JSON.stringify(input) }),
 
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<User>("/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    }),
   totpSetup: () => request<TotpSetup>("/auth/mfa/totp/setup", { method: "POST" }),
   // Changing a factor needs the account password too, so a stolen session cannot do it.
   totpEnable: (code: string, password: string) =>
@@ -465,6 +513,22 @@ export const api = {
       body: JSON.stringify(input),
     }),
   consentHistory: (tenantId: string) => request<ConsentRecord[]>(`${t(tenantId)}/consents`),
+  listImports: (tenantId: string) => request<ImportBatch[]>(`${t(tenantId)}/imports`),
+  getImport: (tenantId: string, id: string) =>
+    request<ImportBatchDetail>(`${t(tenantId)}/imports/${encodeURIComponent(id)}`),
+  uploadImport: (tenantId: string, input: { kind: ImportKind; schoolId: string; file: File }) => {
+    const form = new FormData();
+    form.append("kind", input.kind);
+    form.append("school_id", input.schoolId);
+    form.append("file", input.file);
+    return request<ImportBatch>(`${t(tenantId)}/imports`, { method: "POST", body: form });
+  },
+  commitImport: (tenantId: string, id: string) =>
+    request<ImportBatch>(`${t(tenantId)}/imports/${encodeURIComponent(id)}/commit`, { method: "POST" }),
+  importTemplate: (tenantId: string, kind: ImportKind) =>
+    requestFile(`${t(tenantId)}/imports/template?kind=${kind}`),
+  takeImportCredentials: (tenantId: string, id: string) =>
+    requestFile(`${t(tenantId)}/imports/${encodeURIComponent(id)}/credentials`, { method: "POST" }),
   listSupportGrants: (tenantId: string) => request<SupportGrant[]>(`${t(tenantId)}/support-grants`),
   createSupportGrant: (tenantId: string, input: SupportGrantInput) =>
     request<SupportGrant>(`${t(tenantId)}/support-grants`, { method: "POST", body: JSON.stringify(input) }),

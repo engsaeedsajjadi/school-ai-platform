@@ -28,6 +28,7 @@ import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
 import { AcademicsSection } from "./AcademicsSection";
 import { ChildrenSection, ConsentHistorySection, GuardiansSection } from "./GuardiansSection";
+import { ImportsSection } from "./ImportsSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
@@ -44,6 +45,7 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   // Bumped whenever members change, so every people picker (guardians, enrollment, teachers)
   // refetches and offers a person added in another section at once.
   const [membersVersion, setMembersVersion] = useState(0);
+  const [importsVersion, setImportsVersion] = useState(0);
 
   if (access.kind !== "ok") {
     return (
@@ -109,6 +111,17 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
           regions={regions.kind === "ok" ? regions.data : []}
           canManage={can("tenant.members.manage")}
           onChanged={() => setMembersVersion((v) => v + 1)}
+          externalVersion={importsVersion}
+        />
+      ) : null}
+      {can("tenant.members.manage") && schoolList.length > 0 ? (
+        <ImportsSection
+          tenantId={tenantId}
+          schools={schoolList}
+          onImported={() => {
+            setImportsVersion((v) => v + 1);
+            setMembersVersion((v) => v + 1);
+          }}
         />
       ) : null}
       {can("tenant.guardians.manage") ? <GuardiansSection tenantId={tenantId} membersVersion={membersVersion} /> : null}
@@ -202,6 +215,7 @@ function MembersSection({
   regions,
   canManage,
   onChanged,
+  externalVersion,
 }: {
   tenantId: string;
   access: TenantAccess;
@@ -209,9 +223,15 @@ function MembersSection({
   regions: Region[];
   canManage: boolean;
   onChanged: () => void;
+  /** Bumped when members were added elsewhere (Excel import), to refetch the page. */
+  externalVersion: number;
 }) {
   const [offset, setOffset] = useState(0);
-  const fetchMembers = useCallback(() => api.listMembers(tenantId, PAGE_SIZE, offset), [tenantId, offset]);
+  const fetchMembers = useCallback(
+    () => api.listMembers(tenantId, PAGE_SIZE, offset),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tenantId, offset, externalVersion],
+  );
   const [members, reloadPage] = useLoad<MemberPage>(fetchMembers);
   const reload = async () => {
     await reloadPage();

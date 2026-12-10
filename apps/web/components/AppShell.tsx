@@ -7,11 +7,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { User } from "@/lib/api";
 
 import { useAuth } from "./AuthProvider";
+import { PasswordCard } from "./PasswordCard";
 import { Button } from "./ui";
 
 /** Signed-in page frame: sends anonymous visitors to /login and renders the shared header. */
 export function AppShell({ children }: { children: (user: User) => ReactNode }) {
-  const { status, user, signOut, retry } = useAuth();
+  const { status, user, signOut, retry, updateUser } = useAuth();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
 
@@ -58,7 +59,14 @@ export function AppShell({ children }: { children: (user: User) => ReactNode }) 
           </Button>
         </div>
       </header>
-      {children(user)}
+      {user.must_change_password ? (
+        // The API refuses everything else until a temporary password is replaced.
+        <main className="mx-auto max-w-md px-4 py-8">
+          <PasswordCard required onUserChange={updateUser} />
+        </main>
+      ) : (
+        children(user)
+      )}
     </div>
   );
 }
