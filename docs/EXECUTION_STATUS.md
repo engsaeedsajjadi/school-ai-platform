@@ -2,7 +2,7 @@
 
 آخرین به‌روزرسانی: 2026-12-10 (UTC)
 Branch فاز جاری: `feat/phase-c-identity-tenancy` (روی `feat/foundation-health-auth-tenant`، PR #1)
-فاز جاری: **C — Identity & tenancy**. فازهای A و B در بخش‌های ۱ تا ۷ پایین (تاریخچه) آمده‌اند.
+فاز جاری: **C — Identity & tenancy** (= فاز 2 سند مرجع نسخه ۲). نقشه راه جدید در بخش ۶ و تعارض‌ها در [DECISION_LOG](DECISION_LOG.md). فازهای A و B در بخش‌های ۱ تا ۵ (تاریخچه) آمده‌اند.
 
 ## فاز C — آنچه ساخته شد
 
@@ -133,17 +133,40 @@ Not Done (صریح):
 6. ایمیج‌های Docker با tag پین شده‌اند نه digest؛ pin با digest پیش از release.
 7. سیاست نگهداری داده کودک، دیتاسنتر و providerهای پیامک/پرداخت/AI همچنان تصمیم باز هستند (بخش ۱۵ TECHNICAL_DECISIONS).
 
-## 6. برنامه مرحله‌ای بعدی
+## 6. نقشه راه (سند مرجع نسخه ۲، فازهای 0 تا 13)
 
-| فاز | محدوده | معیار پذیرش کلیدی |
-|---|---|---|
-| C — Identity & tenancy ✓ (این branch) | schools زیر tenant، مدیریت اعضا و نقش‌ها با audit، guardian_student_relations، MFA (TOTP) برای مدیران، support access زمان‌دار، RLS به‌عنوان defense-in-depth، seed توسعه | تست منفی cross-tenant برای هر endpoint جدید؛ والد فقط فرزند مجاز؛ تغییر نقش audit شود |
-| D — School core | سال تحصیلی، ترم، پایه، درس، کلاس، تخصیص معلم، برنامه هفتگی، تقویم شمسی و تعطیلات | تست مرز روز تهران/UTC؛ UI و API end-to-end |
-| E — LMS | دوره/درس/منابع، MinIO و signed URL، progress، تکلیف | دانش‌آموز فقط محتوای کلاس خود؛ فایل خصوصی بدون مجوز قابل دریافت نیست |
-| F — Live classroom | LiveKit adapter، token کوتاه‌عمر، webhook با امضا و dedup، attendance | webhook جعلی رد شود؛ رویداد تکراری حضور را خراب نکند |
-| G — Assessment & parent portal | بانک سؤال، آزمون، نمره با audit، پورتال والد | تغییر نمره بدون مجوز ممکن نباشد |
-| H — AI | gateway، policy، RAG tenant-aware، دستیار معلم | تست adversarial نشت cross-tenant در retrieval |
-| I — SaaS/On-Prem hardening | entitlements، SBOM، backup/restore، observability | restore آزمایش شود؛ release checklist |
+از 2026-12-10 سند مرجع نسخه ۲ الزام‌آور است. تعارض‌ها و فرض‌ها: [DECISION_LOG](DECISION_LOG.md). وضعیت‌ها طبق بند ۲۹: NOT STARTED، IN PROGRESS، BLOCKED، IMPLEMENTED، TESTED، VERIFIED، DONE (DONE فقط پس از review و merge).
+
+| فاز | محدوده (نسخه ۲) | وضعیت | Branch / PR | آنچه از نسخه ۲ هنوز مانده |
+|---|---|---|---|---|
+| 0 — Audit & Planning | audit، dependency matrix، threat model، ADR، execution status | TESTED | `feat/foundation-health-auth-tenant` / #1 | Repository Map و سندهای SRS/ARCHITECTURE (فاز 3 به بعد، D-11) |
+| 1 — Foundation | monorepo، web، API، PostgreSQL، Redis/Valkey، Compose، Alembic، logging، health، CI | TESTED (CI سبز) | #1 | Worker، MinIO و Monitoring در Compose هنگام نیاز (فاز 3، 5، 13)؛ shared types در فاز 11 (D-10) |
+| 2 — Identity & Multi-Tenancy | users، organizations، memberships، roles، permissions، session، tenant context، RLS، audit | TESTED | `feat/phase-c-identity-tenancy` / #2 | نقش‌های `regional_admin` و `academic_deputy` (D-02)، فیلد تلفن (D-08) ← فاز 3 |
+| 3 — School Management | regions (استان/منطقه/ناحیه)، schools، academic years و terms، grades، fields، classrooms، subjects، پروفایل معلم و دانش‌آموز، guardians با تأیید و رضایت، enrollments، teacher assignments، **Excel import** (mapping، preview، validation، تکراری‌ها، پردازش پس‌زمینه، گزارش)، گزارش‌های چندسطحی، i18n فارسی/انگلیسی و Light/Dark | NOT STARTED (بعدی) | `feat/phase-3-school-management` | — |
+| 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | NOT STARTED | | |
+| 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، MinIO + signed URL، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | NOT STARTED | | |
+| 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | NOT STARTED | | |
+| 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | NOT STARTED | | |
+| 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | NOT STARTED | | |
+| 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | NOT STARTED | | |
+| 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | NOT STARTED | | |
+| 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | NOT STARTED | | build iOS نیاز به macOS/Apple account (D-18) |
+| 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | NOT STARTED | | |
+| 13 — Production Hardening | load test (سناریوهای ۲۰ تا ۲۰۰۰ جلسه)، security review، observability (Prometheus/Grafana/Sentry)، DR، SBOM، release pipeline | NOT STARTED | | |
+
+### سندهای الزامی نسخه ۲ (بند ۲۷)
+
+| سند | وضعیت |
+|---|---|
+| README، EXECUTION_STATUS، ADRها، Threat Model، Authorization Matrix، Local Development Guide، OPEN_SOURCE_AUDIT | موجود (مسیرهای فعلی، D-11) |
+| Backup/Restore Guide | حداقلی در LOCAL_SETUP؛ کامل در فاز 12 |
+| SRS، ARCHITECTURE، DATABASE + ERD، API + نمونه‌ها، SECURITY، UX_DESIGN، TEST_STRATEGY | NOT STARTED → از فاز 3، هم‌زمان با کد |
+| AI_DESIGN | فاز 9 |
+| DEPLOYMENT، On-Premise Installation Guide، Release Checklist | فاز 12 و 13 |
+| Data Retention Policy | فاز 3 (همراه رضایت‌ها و داده دانش‌آموز) |
+
+### واقع‌بینی درباره حجم
+نسخه ۲ محصولی در اندازه چند تیم و چند سال است. هر فاز تنها وقتی DONE اعلام می‌شود که تعریف بند ۲۹ با شواهد برقرار باشد. اجزایی که به credential یا زیرساخت بیرونی نیاز دارند (provider پیامک/ایمیل/push، مدل‌های AI، LiveKit واقعی، حساب Apple/Google) طبق بند 30.4 با adapter واقعی، پیکربندی و تست یکپارچه آماده می‌شوند و تا اتصال واقعی «Production Ready» اعلام نمی‌شوند.
 
 ## 7. دستورهای اجرا
 

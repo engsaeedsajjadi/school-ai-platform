@@ -56,3 +56,45 @@
 - فیلد اضافی در body رد می‌شود (422، `extra=forbid`)؛ tenant یا membership معلق: دسترسی فوراً قطع می‌شود.
 - RLS: بدون tenant context هیچ ردیفی دیده نمی‌شود؛ نوشتن یا جابه‌جایی ردیف به tenant دیگر توسط دیتابیس رد می‌شود.
 - MFA: token مرحله اول به‌جای access token پذیرفته نمی‌شود؛ کد تکراری (replay) رد می‌شود؛ تلاش‌های اشتباه محدود می‌شوند.
+
+---
+
+## مدل هدف نسخه ۲: Resource × Action × Scope × Relationship
+
+سند مرجع نسخه ۲ (بند 4.2) برای هر نقش Resource، Action، Scope و Relationship می‌خواهد. جدول بالا آنچه **پیاده و تست‌شده** است را نشان می‌دهد؛ جدول زیر **مدل هدف** است. هر ردیف فقط وقتی به جدول بالا منتقل می‌شود که endpoint آن با تست مثبت و منفی پیاده شده باشد. تصمیم‌های نقش: [DECISION_LOG](../DECISION_LOG.md) D-02، D-03، D-16.
+
+### Scopeها
+- **platform**: فقط داده پلتفرم (tenant lifecycle، پلن‌ها، سلامت). هرگز داده درون tenant.
+- **tenant** (سازمان): همه مدارس سازمان.
+- **region**: مدارس زیرشاخه یک استان/منطقه/ناحیه در همان tenant (فاز 3).
+- **school**: یک مدرسه.
+- **assignment**: کلاس‌ها/درس‌هایی که معلم به آن‌ها تخصیص یافته (فاز 3).
+- **self**: داده خود کاربر.
+- **relationship**: فرزندانی که رابطه سرپرستی **تأییدشده** دارند (والد) یا دانش‌آموزانی که به مشاور سپرده شده‌اند.
+- **grant**: دسترسی زمان‌دار پشتیبانی.
+
+### Actionها
+`read`، `create`، `update`، `archive`، `import`، `export`، `grade`، `publish`، `moderate`، `join`، `record`، `approve`. حذف سخت داده آموزشی وجود ندارد؛ بایگانی یا soft delete با audit.
+
+### نقش ← resource (هدف)
+
+| نقش | Scope | Resourceها و Actionها | Relationship / شرط | فاز |
+|---|---|---|---|---|
+| platform_super_admin | platform | tenants (read/create/suspend)، plans و subscriptions، سلامت سرویس، گزارش‌های تجمیعی بدون PII | بدون دسترسی ضمنی به داده tenant (ADR-0009) | 1، 2 ✓؛ 12، 13 |
+| organization_owner / organization_admin | tenant | schools، regions، members، settings و branding، academic structure، import، reports سازمانی، support grants | MFA در صورت سیاست؛ owner فقط توسط owner | 2 ✓؛ 3 |
+| regional_admin | region | schools زیرشاخه (read/update محدود)، reports منطقه‌ای، نظارت بر کلاس‌ها (فقط وضعیت) | فقط مدارس با `region_id` زیرشاخه؛ بدون محتوای خصوصی جلسه | 3 |
+| school_admin | school | members، students، teachers، guardians (تأیید رابطه)، classrooms، enrollments، schedules، announcements، import، reports مدرسه | فقط مدرسه خود | 2 ✓ (members، guardians)؛ 3، 4، 8 |
+| principal | school | مانند school_admin + نظارت بر کلاس‌ها و گزارش‌ها | فقط مدرسه خود | 2 ✓؛ 3 |
+| academic_deputy | school | subjects، curriculum، teacher assignments، schedules، نظارت بر آزمون و تکلیف (read) | فقط مدرسه خود | 3، 4، 6 |
+| teacher | assignment | کلاس‌های خود: roster (read)، attendance (create/update)، assignments و exams (create/grade/publish)، content (create)، live sessions (start/moderate/record طبق policy)، تحلیل دانش‌آموزان کلاس، AI assistant | فقط کلاس/درس تخصیص‌یافته؛ نمره AI بدون تأیید او نهایی نمی‌شود | 3 تا 9 |
+| student | self | برنامه، محتوای کلاس خود، submissions خود، attempts خود، join کلاس، AI tutor با سیاست سنی، پیشرفت خود | فقط enrollment فعال؛ هرگز داده دانش‌آموز دیگر | 4 تا 10 |
+| parent_guardian | relationship | برای هر فرزند: حضور، نمره، تکالیف، برنامه، گزارش پیشرفت، اعلان‌ها، پیام به مدرسه | فقط رابطه **تأییدشده** و فعال | 2 ✓ (my-children)؛ 3، 8 |
+| counselor | school + relationship | اطلاعات مجاز دانش‌آموزان سپرده‌شده، پیشرفت، گزارش مشاوره (create، دسترسی محدود) | فقط دانش‌آموزان سپرده‌شده؛ گزارش مشاوره برای معلم قابل مشاهده نیست | 3، 10 |
+| content_manager | tenant یا school | content و categories (create/update/publish)، منابع RAG (approve) | بدون دسترسی به نمره و داده شخصی | 5، 9 |
+| auditor | tenant یا school | read-only: members، audit log، reports | بدون تغییر | 2 ✓؛ 3 |
+| support_agent | grant | read-only tenant و members؛ بدون محتوای خصوصی آموزشی | grant فعال، زمان‌دار، audit هر استفاده (ADR-0011) | 2 ✓ |
+
+### قواعد مقطعی که برای همه فازها اجباری است
+- tenant فقط از path و membership معتبر؛ RLS برای هر جدول tenant-owned در همان migration.
+- Cache، object storage، صف jobها، WebSocket، گزارش‌ها و context هوش مصنوعی هم tenant context معتبر می‌گیرند (بند 15.16 و 21.3 نسخه ۲).
+- برای هر endpoint جدید: تست cross-tenant، تست نقش بدون permission، و تست scope (مدرسه/منطقه/کلاس دیگر).

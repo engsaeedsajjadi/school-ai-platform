@@ -10,6 +10,7 @@
 - [نقشه راه توسعه و معیارهای پذیرش](docs/roadmap/IMPLEMENTATION_PLAN.md)
 - [پرامپت جامع Claude Code](docs/CLAUDE_CODE_MASTER_PROMPT.md)
 - [وضعیت اجرا و برنامه مرحله‌ای](docs/EXECUTION_STATUS.md)
+- [Decision Log: تعارض‌ها و فرض‌ها](docs/DECISION_LOG.md)
 - [ماتریس نسخه‌ها](docs/architecture/VERSION_MATRIX.md) و [ADRها](docs/architecture/adr/README.md)
 - [Threat model](docs/security/THREAT_MODEL.md)، [Authorization matrix](docs/security/AUTHORIZATION_MATRIX.md)، [سیاست مجوز](docs/security/LICENSE_POLICY.md)
 - [قرارداد API](docs/api/README.md)
