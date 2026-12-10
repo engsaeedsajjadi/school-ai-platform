@@ -6,6 +6,7 @@ import {
   isMfaChallenge,
   login as apiLogin,
   logout as apiLogout,
+  onSessionExpired,
   refreshSession,
   verifyMfa,
   type MfaChallenge,
@@ -44,6 +45,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  // A session revoked or expired while the app is open sends the user back to login.
+  useEffect(() => onSessionExpired(() => setState({ status: "anonymous", user: null })), []);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const data = await apiLogin(email, password);

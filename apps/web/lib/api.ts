@@ -158,6 +158,16 @@ const BASE = "/api/v1";
 let accessToken: string | null = null;
 let refreshInFlight: Promise<TokenResponse | null> | null = null;
 
+const sessionLostListeners = new Set<() => void>();
+
+/** Called when an authenticated request fails and the refresh cookie cannot restore the session. */
+export function onSessionExpired(listener: () => void): () => void {
+  sessionLostListeners.add(listener);
+  return () => {
+    sessionLostListeners.delete(listener);
+  };
+}
+
 export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
@@ -216,6 +226,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   if (res.status === 401 && accessToken !== null) {
     const refreshed = await refreshSession();
     if (refreshed) res = await send(path, init, true);
+    else sessionLostListeners.forEach((listener) => listener());
   }
   if (!res.ok) throw await toApiError(res);
   if (res.status === 204) return undefined as T;

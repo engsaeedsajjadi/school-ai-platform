@@ -108,3 +108,13 @@ def test_grant_app_role_refuses_unsafe_roles(monkeypatch: pytest.MonkeyPatch) ->
         monkeypatch.undo()
         for cached in (get_settings, get_engine, get_sessionmaker):
             cached.cache_clear()
+
+
+def test_bootstrap_admin_rejects_malformed_email(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(cli.PASSWORD_ENV, "bootstrap-password-long")
+    assert cli.main(["bootstrap-admin", "--email", "admin", "--display-name", "A"]) == 1
+    # The refusal leaves the bootstrap path open for a valid address.
+    assert (
+        cli.main(["bootstrap-admin", "--email", "admin@ops.example.com", "--display-name", "A"])
+        == 0
+    )
