@@ -165,3 +165,31 @@ def test_deactivated_user_loses_access_immediately(
     db.commit()
     assert client.get("/api/v1/auth/me", headers=auth(token)).status_code == 401
     assert client.post("/api/v1/auth/refresh", headers=CSRF).status_code == 401
+
+
+def test_concurrent_login_burst_cannot_exceed_limit(world: World) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from school_api.main import create_app
+
+    limit = get_settings().login_max_failures_per_account
+
+    def attempt(_: int) -> int:
+        with TestClient(create_app()) as c:
+            body = {"email": "owner@a.example.com", "password": "wrong"}
+            return c.post("/api/v1/auth/login", json=body).status_code
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        codes = list(pool.map(attempt, range(limit * 3)))
+    assert codes.count(401) == limit  # exactly `limit` passwords were checked
+    assert codes.count(429) == limit * 2
+
+
+def test_successful_login_clears_account_failures(client: TestClient, world: World) -> None:
+    limit = get_settings().login_max_failures_per_account
+    for _ in range(limit - 1):
+        client.post("/api/v1/auth/login", json={"email": "owner@a.example.com", "password": "x"})
+    login(client, "owner@a.example.com")
+    for _ in range(limit - 1):
+        client.post("/api/v1/auth/login", json={"email": "owner@a.example.com", "password": "x"})
+    login(client, "owner@a.example.com")  # would be 429 if earlier failures still counted

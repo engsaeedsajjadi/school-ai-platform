@@ -26,39 +26,44 @@ class LoginRateLimiter:
         self.redis = redis
         self.settings = settings
 
-    def check(self, email: str, ip: str) -> None:
+    def reserve(self, email: str, ip: str) -> None:
+        """Count this attempt before the password is checked.
+
+        INCR is atomic, so concurrent attempts each get a distinct count and a burst cannot
+        slip past the limit. A successful login releases its reservation (see `succeeded`).
+        """
         acct, ipkey = _keys(email, ip)
+        window = self.settings.login_failure_window_seconds
         try:
-            acct_n, ip_n = self.redis.mget(acct, ipkey)
-            ttl = max(self.redis.ttl(acct), self.redis.ttl(ipkey), 1)
+            pipe = self.redis.pipeline(transaction=True)
+            pipe.incr(acct)
+            pipe.expire(acct, window, nx=True)
+            pipe.incr(ipkey)
+            pipe.expire(ipkey, window, nx=True)
+            pipe.ttl(acct)
+            pipe.ttl(ipkey)
+            acct_n, _, ip_n, _, acct_ttl, ip_ttl = pipe.execute()
         except RedisError:
             logger.error("rate_limiter_unavailable")
             raise _unavailable() from None
         if (
-            int(acct_n or 0) >= self.settings.login_max_failures_per_account
-            or int(ip_n or 0) >= self.settings.login_max_failures_per_ip
+            int(acct_n) > self.settings.login_max_failures_per_account
+            or int(ip_n) > self.settings.login_max_failures_per_ip
         ):
             raise AppError(
                 429,
                 "too_many_attempts",
                 "Too many failed login attempts. Try again later.",
-                headers={"Retry-After": str(ttl)},
+                headers={"Retry-After": str(max(int(acct_ttl), int(ip_ttl), 1))},
             )
 
-    def register_failure(self, email: str, ip: str) -> None:
-        window = self.settings.login_failure_window_seconds
+    def succeeded(self, email: str, ip: str) -> None:
+        """Clear the account's failures and give back this attempt's IP reservation."""
+        acct, ipkey = _keys(email, ip)
         try:
-            pipe = self.redis.pipeline()
-            for key in _keys(email, ip):
-                pipe.incr(key)
-                pipe.expire(key, window, nx=True)
+            pipe = self.redis.pipeline(transaction=True)
+            pipe.delete(acct)
+            pipe.decr(ipkey)
             pipe.execute()
         except RedisError:
-            logger.error("rate_limiter_unavailable")
-            raise _unavailable() from None
-
-    def reset_account(self, email: str, ip: str) -> None:
-        try:
-            self.redis.delete(_keys(email, ip)[0])
-        except RedisError:
-            logger.warning("rate_limiter_reset_failed")
+            logger.warning("rate_limiter_release_failed")

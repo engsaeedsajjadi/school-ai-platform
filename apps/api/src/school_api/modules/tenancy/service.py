@@ -33,17 +33,17 @@ def bootstrap_tenant(db: Session, req: TenantBootstrapRequest) -> tuple[Tenant, 
             password_hash=hash_password(req.owner_initial_password),
         )
         db.add(owner)
-    org = Organization(name=req.organization_name)
-    db.add(org)
-    db.flush()
-    tenant = Tenant(organization_id=org.id, name=req.tenant_name, slug=req.tenant_slug)
-    db.add(tenant)
-    db.flush()
-    db.add(Membership(tenant_id=tenant.id, user_id=owner.id, role="organization_owner"))
     try:
+        org = Organization(name=req.organization_name)
+        db.add(org)
+        db.flush()
+        tenant = Tenant(organization_id=org.id, name=req.tenant_name, slug=req.tenant_slug)
+        db.add(tenant)
+        db.flush()
+        db.add(Membership(tenant_id=tenant.id, user_id=owner.id, role="organization_owner"))
         db.flush()
     except IntegrityError:
-        # A concurrent request created the same slug between our check and insert.
+        # A concurrent request created the same slug (or owner email) after our checks.
         db.rollback()
         raise AppError(
             409, "conflict", "A tenant with this slug already exists", {"field": "tenant_slug"}

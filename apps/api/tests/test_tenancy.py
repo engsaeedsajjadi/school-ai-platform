@@ -167,3 +167,28 @@ def test_teacher_cannot_list_members_and_denial_is_audited(
 def test_non_uuid_tenant_id_is_validation_error(client: TestClient, world: World) -> None:
     token = login(client, "owner@a.example.com")
     assert client.get("/api/v1/tenants/1", headers=auth(token)).status_code == 422
+
+
+def test_slug_race_maps_to_conflict(client: TestClient, world: World, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Simulate a concurrent creator: the pre-check passes but the INSERT hits the unique key."""
+    from school_api.modules.tenancy import service
+
+    real_scalar = Session.scalar
+    calls = {"n": 0}
+
+    def scalar_skipping_slug_check(self, stmt, *a, **kw):  # type: ignore[no-untyped-def]
+        calls["n"] += 1
+        if calls["n"] == 1 and "tenants.slug" in str(stmt):
+            return None
+        return real_scalar(self, stmt, *a, **kw)
+
+    token = login(client, "admin@platform.example.com")
+    monkeypatch.setattr(Session, "scalar", scalar_skipping_slug_check)
+    assert service  # imported for clarity: the patched check lives in service.bootstrap_tenant
+    r = client.post(
+        "/api/v1/platform/tenants",
+        json={**BOOTSTRAP, "tenant_slug": "school-a"},
+        headers=auth(token),
+    )
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "conflict"

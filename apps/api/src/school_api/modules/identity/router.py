@@ -76,10 +76,9 @@ def login(
 ) -> TokenResponse:
     email = service.normalize_email(body.email)
     ip = _client_ip(request)
-    limiter.check(email, ip)
+    limiter.reserve(email, ip)
     user = service.authenticate(db, email, body.password)
     if user is None:
-        limiter.register_failure(email, ip)
         known = service.find_user_by_email(db, email)
         audit.record(
             db,
@@ -90,7 +89,7 @@ def login(
         )
         db.commit()  # keep the audit row even though the request fails
         raise unauthorized("Invalid email or password")
-    limiter.reset_account(email, ip)
+    limiter.succeeded(email, ip)
     issued = service.create_session(db, settings, user, request.headers.get("user-agent"))
     audit.record(
         db,
