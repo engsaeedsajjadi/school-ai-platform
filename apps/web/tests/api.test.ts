@@ -71,6 +71,20 @@ describe("api client", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps the session when a refresh fails for a transient reason", async () => {
+    setAccessToken("expired");
+    const lost = vi.fn();
+    const off = onSessionExpired(lost);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url.endsWith("/auth/refresh")
+        ? json(503, { error: { code: "service_unavailable" } })
+        : json(401, { error: { code: "unauthorized" } }),
+    ));
+    await expect(request("/a")).rejects.toMatchObject({ status: 503, code: "service_unavailable" });
+    expect(lost).not.toHaveBeenCalled();
+    off();
+  });
+
   it("refreshes once for concurrent 401s and retries", async () => {
     setAccessToken("expired");
     let refreshes = 0;

@@ -148,7 +148,9 @@ def upgrade() -> None:
             ["actor_user_id"],
             ["users.id"],
             name=op.f("fk_audit_events_actor_user_id_users"),
-            ondelete="SET NULL",
+            # Audit rows are append-only (trigger), so the FK cannot null them out: a user
+            # with audit history is deactivated or anonymised, never hard-deleted.
+            ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
             ["tenant_id"],

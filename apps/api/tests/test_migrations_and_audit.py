@@ -33,3 +33,18 @@ def test_audit_events_are_append_only(db: Session) -> None:
         with pytest.raises(DBAPIError, match="append-only"):
             db.execute(text(stmt))
         db.rollback()
+
+
+def test_user_with_audit_history_cannot_be_hard_deleted(db: Session) -> None:
+    """The FK is RESTRICT: deleting the actor is refused by the FK itself, instead of the
+    append-only trigger failing on the update that ON DELETE SET NULL would need."""
+    from sqlalchemy.exc import IntegrityError
+
+    from tests.conftest import make_user
+
+    user = make_user(db, "audited@a.example.com")
+    audit.record(db, "test.event", "success", actor_user_id=user.id)
+    db.commit()
+    with pytest.raises(IntegrityError, match="fk_audit_events_actor_user_id_users"):
+        db.execute(text("DELETE FROM users WHERE id = :u"), {"u": user.id})
+    db.rollback()
