@@ -22,7 +22,9 @@ class AuditEvent(UUIDPk, CreatedAt, Base):
         ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=True
     )
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        # RESTRICT, not SET NULL: the append-only trigger rejects the update SET NULL needs.
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=True,
     )
     action: Mapped[str] = mapped_column(String(100), nullable=False)
     outcome: Mapped[str] = mapped_column(String(16), nullable=False)

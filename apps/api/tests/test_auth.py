@@ -78,6 +78,18 @@ def test_brute_force_lockout(client: TestClient, world: World) -> None:
     assert int(r.headers["retry-after"]) > 0
 
 
+def test_lockout_is_audited_once(client: TestClient, world: World, db: Session) -> None:
+    limit = get_settings().login_max_failures_per_account
+    for _ in range(limit + 3):  # three attempts beyond the limit are blocked
+        client.post("/api/v1/auth/login", json={"email": "owner@a.example.com", "password": "x"})
+    blocked = db.scalars(
+        select(AuditEvent).where(AuditEvent.action == "auth.login", AuditEvent.outcome == "denied")
+    ).all()
+    assert len(blocked) == 1
+    assert blocked[0].actor_user_id == world.owner_a.id
+    assert blocked[0].details == {"reason": "rate_limited", "scope": "account"}
+
+
 def test_me_requires_valid_token(client: TestClient, world: World) -> None:
     assert client.get("/api/v1/auth/me").status_code == 401
     assert client.get("/api/v1/auth/me", headers=auth("garbage")).status_code == 401
