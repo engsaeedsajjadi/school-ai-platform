@@ -25,6 +25,9 @@ def get_sessionmaker() -> sessionmaker[Session]:
 
 
 def get_db() -> Iterator[Session]:
+    """One transaction per request. Always use as Depends(get_db, scope="function"): the
+    commit then runs before the response is sent, so a failed commit becomes an error
+    response instead of a success for data that was rolled back."""
     db = get_sessionmaker()()
     try:
         yield db

@@ -27,7 +27,7 @@ def require_tenant_permission(permission: Permission):  # type: ignore[no-untype
     def _dep(
         tenant_id: uuid.UUID = Path(),
         principal: Principal = Depends(get_principal),
-        db: Session = Depends(get_db),
+        db: Session = Depends(get_db, scope="function"),
     ) -> TenantAccess:
         roles = roles_in_tenant(db, principal.user.id, tenant_id)
         if not roles:

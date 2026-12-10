@@ -28,7 +28,7 @@ tenant_router = APIRouter(
 def bootstrap_tenant(
     body: TenantBootstrapRequest,
     principal: Principal = Depends(require_platform_permission(Permission.PLATFORM_TENANTS_CREATE)),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> TenantBootstrapResponse:
     tenant, owner, created = service.bootstrap_tenant(db, body)
     audit.record(
@@ -61,7 +61,7 @@ def list_tenants(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require_platform_permission(Permission.PLATFORM_TENANTS_READ)),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> TenantPage:
     items, total = service.list_tenants(db, limit, offset)
     return TenantPage(
@@ -81,7 +81,7 @@ def list_members(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     access: TenantAccess = Depends(require_tenant_permission(Permission.TENANT_MEMBERS_READ)),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> MemberPage:
     items, total = service.list_members(db, access.tenant.id, limit, offset)
     return MemberPage(items=items, total=total, limit=limit, offset=offset)
