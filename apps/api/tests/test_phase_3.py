@@ -702,3 +702,25 @@ def test_concurrent_transfer_and_withdraw_end_one_enrollment(
         s_url(tid, sid, f"/classrooms/{academic.class_b}/enrollments"), headers=h
     ).json()
     assert roster_b == []  # the withdrawn student was not moved into class B
+
+
+def test_mfa_policy_covers_academic_writes(
+    client: TestClient, world: World, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from school_api.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "mfa_required_for_admins", True)
+    school = main_school(db, world.tenant_a)
+    h = auth(login(client, "owner@a.example.com"))
+    tid, sid, rand = world.tenant_a.id, school.id, uuid.uuid4()
+    writes = [
+        ("/academic-years", {"name": "x", "starts_on": "2026-09-23", "ends_on": "2027-06-21"}),
+        (f"/enrollments/{rand}/withdraw", {}),
+        ("/teacher-assignments", {"teacher_user_id": str(rand)}),
+    ]
+    for path, body in writes:
+        r = client.post(s_url(tid, sid, path), json=body, headers=h)
+        assert r.status_code == 403, path
+        assert r.json()["error"]["code"] == "mfa_required", path
+    # reading stays open to a password-only session
+    assert client.get(s_url(tid, sid, "/academic-years"), headers=h).status_code == 200

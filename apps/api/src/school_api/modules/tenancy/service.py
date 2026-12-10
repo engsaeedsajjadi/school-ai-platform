@@ -92,9 +92,13 @@ def bootstrap_tenant(db: Session, req: TenantBootstrapRequest) -> tuple[Tenant, 
         set_tenant(db, tenant.id)  # RLS: the owner membership is written inside the new tenant
         db.add(Membership(tenant_id=tenant.id, user_id=owner.id, role="organization_owner"))
         db.flush()
-    except IntegrityError:
-        # A concurrent request created the same slug (or owner email) after our checks.
+    except IntegrityError as err:
+        # A concurrent request created the same slug, or an account with the owner's email,
+        # after our checks: name the field that actually collided.
         db.rollback()
+        constraint = getattr(getattr(err.orig, "diag", None), "constraint_name", None)
+        if constraint == "uq_users_email":
+            raise _conflict("owner_email", "An account with this email was just created") from None
         raise _conflict("tenant_slug", "A tenant with this slug already exists") from None
     return tenant, owner, created
 
@@ -288,6 +292,10 @@ def add_member(db: Session, access: TenantAccess, body: MemberCreate) -> tuple[M
     _validate_role_scope(db, access, body.role, body.school_id, body.region_id)
     user = find_user_by_email(db, body.email)
     created = user is None
+    if user is not None and not user.is_active:
+        # The account cannot sign in; a role on it would be reported as granted but unusable.
+        # Reactivating a global account is a separate, platform-level action.
+        raise _conflict("email", "This account is deactivated")
     if user is None:
         if body.initial_password is None:
             raise AppError(

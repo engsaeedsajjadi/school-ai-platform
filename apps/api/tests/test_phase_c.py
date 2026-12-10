@@ -298,6 +298,22 @@ def test_owner_can_suspend_another_owner(client: TestClient, world: World, db: S
     assert r.status_code == 200
 
 
+def test_deactivated_account_cannot_be_given_a_role(
+    client: TestClient, world: World, db: Session
+) -> None:
+    gone = make_user(db, "gone@x.example.com", active=False)
+    db.commit()
+    owner = login(client, "owner@a.example.com")
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/members"),
+        json={"email": "gone@x.example.com", "display_name": "Gone", "role": "auditor"},
+        headers=auth(owner),
+    )
+    assert r.status_code == 409
+    assert r.json()["error"]["details"] == {"field": "email"}
+    assert db.scalar(select(Membership.id).where(Membership.user_id == gone.id)) is None
+
+
 def test_teacher_cannot_manage_members(client: TestClient, world: World) -> None:
     token = login(client, "teacher@a.example.com")
     r = client.post(
