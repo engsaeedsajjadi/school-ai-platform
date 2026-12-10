@@ -4,9 +4,10 @@ import argparse
 import getpass
 import json
 import os
+import re
 import sys
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from school_api.core.security import MIN_PASSWORD_LENGTH, hash_password
 from school_api.db.session import get_sessionmaker
@@ -17,11 +18,11 @@ from school_api.modules.identity.service import normalize_email
 PASSWORD_ENV = "SCHOOL_BOOTSTRAP_ADMIN_PASSWORD"  # noqa: S105  # env var name, not a value
 
 
-def _read_password() -> str:
-    pw = os.environ.get(PASSWORD_ENV)
+def _read_password(env: str = PASSWORD_ENV) -> str:
+    pw = os.environ.get(env)
     if pw is None:
         if not sys.stdin.isatty():
-            raise SystemExit(f"Set {PASSWORD_ENV} or run interactively.")
+            raise SystemExit(f"Set {env} or run interactively.")
         pw = getpass.getpass("Password: ")
         if pw != getpass.getpass("Repeat password: "):
             raise SystemExit("Passwords do not match.")
@@ -56,6 +57,63 @@ def bootstrap_admin(email: str, display_name: str) -> int:
         return 0
 
 
+def seed_dev() -> int:
+    """Create the fake demo tenant (development and test only)."""
+    from school_api.core.config import get_settings
+    from school_api.dev_seed import DOMAIN, PEOPLE, SEED_PASSWORD_ENV, seed
+
+    settings = get_settings()
+    if settings.environment not in ("development", "test"):
+        print("seed-dev refuses to run outside development/test.")
+        return 1
+    password = _read_password(SEED_PASSWORD_ENV)
+    with get_sessionmaker()() as db:
+        try:
+            tenant = seed(db, settings, password)
+        except RuntimeError as exc:
+            print(str(exc))
+            return 1
+        db.commit()
+        print(f"Seeded tenant {tenant.slug} ({tenant.id}).")
+        print(f"Accounts ({SEED_PASSWORD_ENV} is the password for all):")
+        for p in PEOPLE:
+            print(f"  {p.key}@{DOMAIN}  {p.role}")
+        return 0
+
+
+ROLE_NAME_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+def grant_app_role(role: str) -> int:
+    """Give the runtime role table access, after migrations, as the schema owner.
+
+    The role itself is created by the operator (see deploy/postgres/init) and must not be a
+    superuser or bypass row-level security, otherwise tenant isolation in the database is off.
+    """
+    if not ROLE_NAME_RE.match(role):
+        print("Invalid role name.")
+        return 1
+    with get_sessionmaker()() as db:
+        row = db.execute(
+            text("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = :r"), {"r": role}
+        ).first()
+        if row is None:
+            print(f"Role {role} does not exist; create it first.")
+            return 1
+        if row.rolsuper or row.rolbypassrls:
+            print(f"Role {role} is a superuser or bypasses RLS; refusing.")
+            return 1
+        ident = db.get_bind().dialect.identifier_preparer.quote(role)
+        db.execute(text(f"GRANT USAGE ON SCHEMA public TO {ident}"))
+        db.execute(
+            text(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {ident}")
+        )
+        db.execute(text(f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {ident}"))
+        db.commit()
+    print(f"Granted table access to {role}.")
+    return 0
+
+
 def openapi_document() -> str:
     """The committed API contract (docs/api/openapi.json); a test keeps it in sync."""
     from school_api.main import create_app
@@ -70,9 +128,16 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--email", required=True)
     b.add_argument("--display-name", required=True)
     sub.add_parser("openapi", help="Print the OpenAPI document")
+    g = sub.add_parser("grant-app-role", help="Grant the runtime DB role access (run as owner)")
+    g.add_argument("--role", required=True)
+    sub.add_parser("seed-dev", help="Create fake demo data (development/test only)")
     args = parser.parse_args(argv)
     if args.command == "bootstrap-admin":
         return bootstrap_admin(args.email, args.display_name)
+    if args.command == "grant-app-role":
+        return grant_app_role(args.role)
+    if args.command == "seed-dev":
+        return seed_dev()
     if args.command == "openapi":
         sys.stdout.write(openapi_document())
         return 0

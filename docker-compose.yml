@@ -2,7 +2,10 @@
 name: school-ai-platform
 
 x-api-env: &api-env
-  SCHOOL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  # The API connects as a non-superuser role so PostgreSQL row-level security applies.
+  SCHOOL_DATABASE_URL: postgresql+psycopg://${SCHOOL_APP_DB_USER:-school_app}:${SCHOOL_APP_DB_PASSWORD:?set SCHOOL_APP_DB_PASSWORD in .env}@postgres:5432/${POSTGRES_DB}
+  SCHOOL_DATA_ENCRYPTION_KEY: ${SCHOOL_DATA_ENCRYPTION_KEY:?set SCHOOL_DATA_ENCRYPTION_KEY in .env}
+  SCHOOL_MFA_REQUIRED_FOR_ADMINS: ${SCHOOL_MFA_REQUIRED_FOR_ADMINS:-false}
   SCHOOL_REDIS_URL: redis://valkey:6379/0
   SCHOOL_JWT_SECRET: ${SCHOOL_JWT_SECRET:?set SCHOOL_JWT_SECRET in .env}
   SCHOOL_ENVIRONMENT: ${SCHOOL_ENVIRONMENT:-development}
@@ -16,8 +19,12 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      SCHOOL_APP_DB_USER: ${SCHOOL_APP_DB_USER:-school_app}
+      SCHOOL_APP_DB_PASSWORD: ${SCHOOL_APP_DB_PASSWORD:?set SCHOOL_APP_DB_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql
+      # Runs only when the volume is created; see docs/operations/LOCAL_SETUP.md for upgrades.
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -42,8 +49,15 @@ services:
 
   migrate:
     build: ./apps/api
-    command: ["alembic", "upgrade", "head"]
-    environment: *api-env
+    # Migrations run as the schema owner; then the runtime role gets table access.
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && school-api grant-app-role --role "$$SCHOOL_APP_DB_USER"
+    environment:
+      <<: *api-env
+      SCHOOL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      SCHOOL_APP_DB_USER: ${SCHOOL_APP_DB_USER:-school_app}
     depends_on:
       postgres:
         condition: service_healthy
