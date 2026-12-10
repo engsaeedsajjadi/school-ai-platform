@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, api, login, onSessionExpired, refreshSession, request, setAccessToken } from "@/lib/api";
+import {
+  ApiError,
+  api,
+  login,
+  onSessionExpired,
+  REFRESH_LOCK,
+  refreshSession,
+  request,
+  setAccessToken,
+} from "@/lib/api";
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -42,6 +51,24 @@ describe("api client", () => {
     await refreshSession();
     const refreshHeaders = fetchMock.mock.calls[2]![1].headers as Headers;
     expect(refreshHeaders.get("X-Requested-With")).toBe("fetch");
+  });
+
+  it("refreshes under a cross-tab Web Lock, so tabs never send a superseded cookie", async () => {
+    const order: string[] = [];
+    const request = vi.fn(async (name: string, cb: () => Promise<unknown>) => {
+      order.push(`lock:${name}`);
+      const result = await cb();
+      order.push("unlock");
+      return result;
+    });
+    vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      order.push("fetch");
+      return json(200, tokenBody("locked"));
+    }));
+    await refreshSession();
+    expect(order).toEqual([`lock:${REFRESH_LOCK}`, "fetch", "unlock"]);
+    vi.unstubAllGlobals();
   });
 
   it("refreshes once for concurrent 401s and retries", async () => {
