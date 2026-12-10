@@ -211,8 +211,16 @@ async function send(path: string, init: RequestInit, withAuth: boolean): Promise
   }
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function refreshNow(): Promise<TokenResponse | null> {
-  const res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
+  let res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
+  if (res.status === 409) {
+    // Another tab rotated the shared cookie a moment ago (browsers without Web Locks, e.g.
+    // plain-HTTP on-prem installs). The browser now holds the new cookie: retry once.
+    await sleep(250);
+    res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
+  }
   if (res.status === 401) {
     // Only a refused refresh cookie ends the session.
     setAccessToken(null);

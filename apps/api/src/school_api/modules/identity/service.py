@@ -75,8 +75,10 @@ class RefreshError(Exception):
         self.session = session
 
 
-def rotate_session(db: Session, refresh_token: str) -> IssuedSession:
-    """Rotate a refresh token. Presenting a superseded token revokes the whole session."""
+def rotate_session(db: Session, refresh_token: str, race_grace_seconds: int = 0) -> IssuedSession:
+    """Rotate a refresh token. Presenting a superseded token revokes the whole session,
+    except the token superseded by the latest rotation within `race_grace_seconds`: that is
+    a concurrent refresh from another tab, answered with "superseded" (retry, nothing issued)."""
     raw_id, _, secret = refresh_token.partition(".")
     try:
         session_id = uuid.UUID(raw_id)
@@ -93,6 +95,13 @@ def rotate_session(db: Session, refresh_token: str) -> IssuedSession:
     if session.expires_at <= now:
         raise RefreshError("expired", session)
     if not refresh_secret_matches(secret, session.refresh_token_hash):
+        if (
+            session.previous_refresh_token_hash is not None
+            and session.rotated_at is not None
+            and now - session.rotated_at <= timedelta(seconds=race_grace_seconds)
+            and refresh_secret_matches(secret, session.previous_refresh_token_hash)
+        ):
+            raise RefreshError("superseded", session)
         session.revoked_at = now
         session.revoked_reason = "refresh_reuse_detected"
         raise RefreshError("reuse_detected", session)
@@ -102,6 +111,8 @@ def rotate_session(db: Session, refresh_token: str) -> IssuedSession:
         session.revoked_reason = "user_inactive"
         raise RefreshError("user_inactive", session)
     new_secret = new_refresh_secret()
+    session.previous_refresh_token_hash = session.refresh_token_hash
+    session.rotated_at = now
     session.refresh_token_hash = hash_refresh_secret(new_secret)
     session.rotation_counter += 1
     session.last_used_at = now

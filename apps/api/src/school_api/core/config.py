@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     jwt_audience: str = "school-ai-platform-api"
     access_token_ttl_seconds: int = Field(default=600, ge=60, le=3600)
     refresh_token_ttl_seconds: int = Field(default=14 * 24 * 3600, ge=3600)
+    # A refresh token superseded less than this long ago gets "retry" (409) instead of
+    # revoking the session: tabs sharing one cookie can race a rotation. It never issues a
+    # token, so a stolen old token gains nothing inside the window either.
+    refresh_race_grace_seconds: int = Field(default=10, ge=0, le=60)
 
     refresh_cookie_name: str = "sap_refresh"
     cookie_secure: bool = True
