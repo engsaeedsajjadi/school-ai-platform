@@ -4,6 +4,7 @@ from school_api.core.config import get_settings
 from school_api.core.errors import error_responses, install_error_handlers
 from school_api.core.logging import configure_logging
 from school_api.core.middleware import RequestContextMiddleware
+from school_api.modules.academics.router import router as academics_router
 from school_api.modules.identity.router import router as auth_router
 from school_api.modules.platform.router import router as health_router
 from school_api.modules.tenancy.router import platform_router, tenant_router
@@ -24,7 +25,7 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
     api = APIRouter(prefix=API_PREFIX, responses=error_responses(422, 500))
-    for r in (health_router, auth_router, platform_router, tenant_router):
+    for r in (health_router, auth_router, platform_router, tenant_router, academics_router):
         api.include_router(r)
     app.include_router(api)
     app.add_middleware(RequestContextMiddleware)

@@ -20,8 +20,11 @@ from school_api.modules.tenancy.schemas import (
     MemberOut,
     MemberPage,
     MemberStatusUpdate,
+    RegionCreate,
+    RegionOut,
     SchoolCreate,
     SchoolOut,
+    SchoolRegionUpdate,
     SupportGrantCreate,
     SupportGrantOut,
     TenantAccessOut,
@@ -43,6 +46,7 @@ MEMBERS_READ = require_tenant_permission(Permission.TENANT_MEMBERS_READ)
 MEMBERS_MANAGE = require_tenant_permission(Permission.TENANT_MEMBERS_MANAGE)
 SCHOOLS_MANAGE = require_tenant_permission(Permission.TENANT_SCHOOLS_MANAGE)
 GUARDIANS_MANAGE = require_tenant_permission(Permission.TENANT_GUARDIANS_MANAGE)
+REGIONS_MANAGE = require_tenant_permission(Permission.TENANT_REGIONS_MANAGE)
 SUPPORT_GRANT = require_tenant_permission(Permission.TENANT_SUPPORT_GRANT)
 CHILDREN_READ = require_tenant_permission(Permission.GUARDIAN_CHILDREN_READ)
 
@@ -109,7 +113,12 @@ def my_access(access: TenantAccess = Depends(READ)) -> TenantAccessOut:
         tenant=TenantOut.model_validate(access.tenant),
         roles=list(access.roles),
         permissions=sorted(p.value for p in access.permissions),
-        school_ids=sorted({a.school_id for a in access.assignments if a.school_id}, key=str),
+        school_ids=sorted(
+            {a.school_id for a in access.assignments if a.school_id}
+            | {s for a in access.assignments for s in a.region_schools},
+            key=str,
+        ),
+        region_ids=sorted({a.region_id for a in access.assignments if a.region_id}, key=str),
         via_support_grant=access.via_support_grant,
     )
 
@@ -138,6 +147,57 @@ def create_school(
         target_id=school.id,
     )
     return SchoolOut.model_validate(school)
+
+
+@tenant_router.patch("/schools/{school_id}/region", response_model=SchoolOut)
+def set_school_region(
+    school_id: uuid.UUID,
+    body: SchoolRegionUpdate,
+    access: TenantAccess = Depends(REGIONS_MANAGE),
+    db: Session = Depends(get_db),
+) -> SchoolOut:
+    school, previous = service.set_school_region(db, access, school_id, body.region_id)
+    audit.record(
+        db,
+        "school.region_changed",
+        "success",
+        actor_user_id=access.principal.user.id,
+        tenant_id=access.tenant.id,
+        target_type="school",
+        target_id=school.id,
+        details={
+            "from": str(previous) if previous else None,
+            "to": str(school.region_id) if school.region_id else None,
+        },
+    )
+    return SchoolOut.model_validate(school)
+
+
+@tenant_router.get("/regions", response_model=list[RegionOut])
+def list_regions(
+    access: TenantAccess = Depends(READ), db: Session = Depends(get_db)
+) -> list[RegionOut]:
+    return [RegionOut.model_validate(r) for r in service.list_regions(db, access)]
+
+
+@tenant_router.post("/regions", response_model=RegionOut, status_code=201)
+def create_region(
+    body: RegionCreate,
+    access: TenantAccess = Depends(REGIONS_MANAGE),
+    db: Session = Depends(get_db),
+) -> RegionOut:
+    region = service.create_region(db, access, body)
+    audit.record(
+        db,
+        "region.created",
+        "success",
+        actor_user_id=access.principal.user.id,
+        tenant_id=access.tenant.id,
+        target_type="region",
+        target_id=region.id,
+        details={"kind": region.kind},
+    )
+    return RegionOut.model_validate(region)
 
 
 @tenant_router.get("/members", response_model=MemberPage)
@@ -169,6 +229,7 @@ def add_member(
         details={
             "role": member.role,
             "school_id": str(member.school_id) if member.school_id else None,
+            "region_id": str(member.region_id) if member.region_id else None,
             "user_created": created,
         },
     )

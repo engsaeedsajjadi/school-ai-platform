@@ -26,7 +26,7 @@ def test_downgrade_and_upgrade_roundtrip() -> None:
     command.upgrade(cfg, "head")
     _ensure_app_role()  # tables were re-created: grant the app role again
     with get_engine().connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
 
 
 def test_audit_events_are_append_only(db: Session) -> None:

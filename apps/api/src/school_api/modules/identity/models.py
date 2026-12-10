@@ -25,6 +25,8 @@ class User(UUIDPk, CreatedAt, Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="email_lowercase"),
+        # E.164 without spaces, e.g. +989121234567 (D-08). Login by SMS comes with phase 8.
+        CheckConstraint(r"phone IS NULL OR phone ~ '^\+[1-9][0-9]{7,14}$'", name="phone_e164"),
         CheckConstraint(
             "platform_role IS NULL OR platform_role IN ('platform_super_admin', 'support_agent')",
             name="platform_role_valid",
@@ -32,6 +34,7 @@ class User(UUIDPk, CreatedAt, Base):
     )
 
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(16), unique=True, nullable=True)
     display_name: Mapped[str] = mapped_column(String(200), nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(

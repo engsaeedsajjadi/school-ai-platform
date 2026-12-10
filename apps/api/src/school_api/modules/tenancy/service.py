@@ -14,11 +14,14 @@ from school_api.modules.identity.models import User
 from school_api.modules.identity.service import find_user_by_email, normalize_email
 from school_api.modules.tenancy.deps import TenantAccess
 from school_api.modules.tenancy.models import (
+    REGION_PARENT_KIND,
+    REGION_SCOPED_ROLES,
     SCHOOL_SCOPED_ROLES,
     TENANT_WIDE_ROLES,
     GuardianStudentRelation,
     Membership,
     Organization,
+    Region,
     School,
     SupportAccessGrant,
     Tenant,
@@ -29,6 +32,7 @@ from school_api.modules.tenancy.schemas import (
     GuardianRelationOut,
     MemberCreate,
     MemberOut,
+    RegionCreate,
     SchoolCreate,
     SupportGrantCreate,
     SupportGrantOut,
@@ -99,8 +103,14 @@ def list_schools(db: Session, access: TenantAccess) -> list[School]:
 
 
 def create_school(db: Session, access: TenantAccess, body: SchoolCreate) -> School:
+    if body.region_id is not None:
+        get_region(db, access.tenant.id, body.region_id)
     school = School(
-        tenant_id=access.tenant.id, name=body.name, code=body.code, timezone=body.timezone
+        tenant_id=access.tenant.id,
+        name=body.name,
+        code=body.code,
+        timezone=body.timezone,
+        region_id=body.region_id,
     )
     db.add(school)
     try:
@@ -118,6 +128,70 @@ def get_school(db: Session, tenant_id: uuid.UUID, school_id: uuid.UUID) -> Schoo
     return school
 
 
+def set_school_region(
+    db: Session, access: TenantAccess, school_id: uuid.UUID, region_id: uuid.UUID | None
+) -> tuple[School, uuid.UUID | None]:
+    school = get_school(db, access.tenant.id, school_id)
+    if region_id is not None:
+        get_region(db, access.tenant.id, region_id)
+    previous = school.region_id
+    school.region_id = region_id
+    db.flush()
+    return school, previous
+
+
+# --- Regions --------------------------------------------------------------------------------
+
+
+def get_region(db: Session, tenant_id: uuid.UUID, region_id: uuid.UUID) -> Region:
+    region = db.scalar(select(Region).where(Region.tenant_id == tenant_id, Region.id == region_id))
+    if region is None:
+        raise not_found("region")
+    return region
+
+
+def list_regions(db: Session, access: TenantAccess) -> list[Region]:
+    return list(
+        db.scalars(
+            select(Region)
+            .where(Region.tenant_id == access.tenant.id)
+            .order_by(Region.kind, Region.name)
+        ).all()
+    )
+
+
+def create_region(db: Session, access: TenantAccess, body: RegionCreate) -> Region:
+    expected_parent_kind = REGION_PARENT_KIND[body.kind]
+    if expected_parent_kind is None and body.parent_id is not None:
+        raise AppError(422, "validation_error", f"A {body.kind} cannot have a parent")
+    if expected_parent_kind is not None:
+        if body.parent_id is None:
+            raise AppError(
+                422, "validation_error", f"A {body.kind} needs a {expected_parent_kind} parent"
+            )
+        parent = get_region(db, access.tenant.id, body.parent_id)
+        if parent.kind != expected_parent_kind:
+            raise AppError(
+                422,
+                "validation_error",
+                f"The parent of a {body.kind} must be a {expected_parent_kind}",
+            )
+    region = Region(
+        tenant_id=access.tenant.id,
+        parent_id=body.parent_id,
+        kind=body.kind,
+        name=body.name,
+        code=body.code,
+    )
+    db.add(region)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("code", "A region with this code already exists") from None
+    return region
+
+
 # --- Members --------------------------------------------------------------------------------
 
 
@@ -129,6 +203,7 @@ def _member_out(m: Membership, u: User) -> MemberOut:
         display_name=u.display_name,
         role=m.role,
         school_id=m.school_id,
+        region_id=m.region_id,
         status=m.status,
     )
 
@@ -155,8 +230,18 @@ def list_members(
 
 
 def _validate_role_scope(
-    db: Session, access: TenantAccess, role: str, school_id: uuid.UUID | None
+    db: Session,
+    access: TenantAccess,
+    role: str,
+    school_id: uuid.UUID | None,
+    region_id: uuid.UUID | None = None,
 ) -> None:
+    if role in REGION_SCOPED_ROLES:
+        if region_id is None or school_id is not None:
+            raise AppError(422, "validation_error", f"Role {role} needs a region_id and no school")
+        get_region(db, access.tenant.id, region_id)  # 404 if not a region of this tenant
+    elif region_id is not None:
+        raise AppError(422, "validation_error", f"Role {role} cannot be limited to a region")
     if role in SCHOOL_SCOPED_ROLES and school_id is None:
         raise AppError(422, "validation_error", f"Role {role} needs a school_id")
     if role in TENANT_WIDE_ROLES and school_id is not None:
@@ -168,7 +253,7 @@ def _validate_role_scope(
 
 
 def add_member(db: Session, access: TenantAccess, body: MemberCreate) -> tuple[MemberOut, bool]:
-    _validate_role_scope(db, access, body.role, body.school_id)
+    _validate_role_scope(db, access, body.role, body.school_id, body.region_id)
     user = find_user_by_email(db, body.email)
     created = user is None
     if user is None:
@@ -187,7 +272,11 @@ def add_member(db: Session, access: TenantAccess, body: MemberCreate) -> tuple[M
         db.add(user)
         db.flush()
     membership = Membership(
-        tenant_id=access.tenant.id, user_id=user.id, role=body.role, school_id=body.school_id
+        tenant_id=access.tenant.id,
+        user_id=user.id,
+        role=body.role,
+        school_id=body.school_id,
+        region_id=body.region_id,
     )
     db.add(membership)
     try:

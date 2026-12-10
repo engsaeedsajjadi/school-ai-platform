@@ -22,13 +22,33 @@ from school_api.db.context import set_tenant
 from school_api.db.session import get_db
 from school_api.modules.audit import service as audit
 from school_api.modules.identity.deps import Principal, get_principal
-from school_api.modules.tenancy.models import Membership, SupportAccessGrant, Tenant
+from school_api.modules.tenancy.models import (
+    Membership,
+    Region,
+    School,
+    SupportAccessGrant,
+    Tenant,
+)
 
 
 @dataclass(frozen=True)
 class RoleAssignment:
     role: str
     school_id: uuid.UUID | None
+    region_id: uuid.UUID | None = None
+    # For a region-scoped assignment: every school in the region's subtree, resolved at load.
+    region_schools: frozenset[uuid.UUID] = frozenset()
+
+    @property
+    def tenant_wide(self) -> bool:
+        return self.school_id is None and self.region_id is None
+
+    def covers(self, school_id: uuid.UUID | None) -> bool:
+        if self.tenant_wide:
+            return True
+        if school_id is None:
+            return False
+        return school_id == self.school_id or school_id in self.region_schools
 
 
 @dataclass(frozen=True)
@@ -50,17 +70,23 @@ class TenantAccess:
         schools: set[uuid.UUID] = set()
         for a in self.assignments:
             if permission in TENANT_ROLE_PERMISSIONS.get(a.role, frozenset()):
-                if a.school_id is None:
+                if a.tenant_wide:
                     return None
-                schools.add(a.school_id)
+                if a.school_id is not None:
+                    schools.add(a.school_id)
+                schools |= a.region_schools
         return frozenset(schools)
+
+    def has_in_school(self, permission: Permission, school_id: uuid.UUID) -> bool:
+        scope = self.scope_for(permission)
+        return permission in self.permissions and (scope is None or school_id in scope)
 
     def can_grant(self, role: str, school_id: uuid.UUID | None) -> bool:
         """True if one of the actor's assignments may hand out `role` at `school_id`."""
         for a in self.assignments:
             if role not in GRANTABLE_ROLES.get(a.role, frozenset()):
                 continue
-            if a.school_id is None or a.school_id == school_id:
+            if a.covers(school_id):
                 return True
         return False
 
@@ -69,7 +95,7 @@ def load_assignments(
     db: Session, user_id: uuid.UUID, tenant_id: uuid.UUID
 ) -> tuple[RoleAssignment, ...]:
     rows = db.execute(
-        select(Membership.role, Membership.school_id)
+        select(Membership.role, Membership.school_id, Membership.region_id)
         .join(Tenant, Tenant.id == Membership.tenant_id)
         .where(
             Membership.tenant_id == tenant_id,
@@ -78,7 +104,39 @@ def load_assignments(
             Tenant.status == "active",
         )
     ).all()
-    return tuple(RoleAssignment(role, school_id) for role, school_id in rows)
+    out = []
+    for role, school_id, region_id in rows:
+        schools = (
+            frozenset(schools_in_region(db, tenant_id, region_id))
+            if region_id is not None
+            else frozenset()
+        )
+        out.append(RoleAssignment(role, school_id, region_id, schools))
+    return tuple(out)
+
+
+def region_subtree(db: Session, tenant_id: uuid.UUID, region_id: uuid.UUID) -> list[uuid.UUID]:
+    """The region and every region below it (recursive; regions are at most 3 levels deep)."""
+    tree = (
+        select(Region.id)
+        .where(Region.tenant_id == tenant_id, Region.id == region_id)
+        .cte("tree", recursive=True)
+    )
+    tree = tree.union_all(
+        select(Region.id).where(Region.tenant_id == tenant_id, Region.parent_id == tree.c.id)
+    )
+    return list(db.scalars(select(tree.c.id)).all())
+
+
+def schools_in_region(db: Session, tenant_id: uuid.UUID, region_id: uuid.UUID) -> list[uuid.UUID]:
+    subtree = region_subtree(db, tenant_id, region_id)
+    if not subtree:
+        return []
+    return list(
+        db.scalars(
+            select(School.id).where(School.tenant_id == tenant_id, School.region_id.in_(subtree))
+        ).all()
+    )
 
 
 def _active_support_grant(db: Session, principal: Principal, tenant_id: uuid.UUID) -> bool:
