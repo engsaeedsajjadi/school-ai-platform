@@ -156,6 +156,7 @@ def user_out(db: Session, user: User) -> UserOut:
         id=user.id,
         email=user.email,
         display_name=user.display_name,
+        phone=user.phone,
         platform_role=user.platform_role,
         permissions=sorted(p.value for p in platform_permissions(user.platform_role)),
         memberships=[

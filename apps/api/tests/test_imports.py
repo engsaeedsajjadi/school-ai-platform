@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from school_api.core.phone import normalize_phone
 from school_api.db.context import set_tenant
 from school_api.db.session import get_sessionmaker
 from school_api.modules.identity.models import User
@@ -85,7 +86,7 @@ def work() -> int:
     ],
 )
 def test_normalize_phone(raw: str, expected: str | None) -> None:
-    assert imports.normalize_phone(raw) == expected
+    assert normalize_phone(raw) == expected
 
 
 def test_parse_rows_maps_headers_and_skips_empty_rows() -> None:

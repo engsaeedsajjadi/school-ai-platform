@@ -15,6 +15,7 @@ export type User = {
   id: string;
   email: string;
   display_name: string;
+  phone: string | null;
   platform_role: string | null;
   permissions: string[];
   memberships: Membership[];
@@ -108,6 +109,19 @@ export type GuardianRelation = {
 export type VerificationMethod = "in_person_documents" | "school_records" | "official_letter";
 export type ConsentType = "data_processing" | "class_recording" | "ai_tutoring" | "media_publication";
 export type ConsentDecision = "granted" | "withdrawn";
+
+export type StudentProfile = { student_number: string | null; birth_date: string | null };
+export type TeacherProfile = { employee_number: string | null; specialty: string | null; qualification: string | null };
+export type PersonProfile = {
+  user_id: string;
+  display_name: string;
+  email: string;
+  phone: string | null;
+  roles: string[];
+  student: StudentProfile | null;
+  teacher: TeacherProfile | null;
+  can_edit: boolean;
+};
 
 export type ImportKind = "students" | "teachers";
 export type ImportStatus = "validating" | "validated" | "invalid" | "committing" | "committed" | "failed";
@@ -452,6 +466,8 @@ export const api = {
   bootstrapTenant: (input: TenantBootstrapInput) =>
     request<TenantBootstrapResult>("/platform/tenants", { method: "POST", body: JSON.stringify(input) }),
 
+  updateMe: (input: { display_name?: string; phone?: string | null }) =>
+    request<User>("/auth/me", { method: "PATCH", body: JSON.stringify(input) }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<User>("/auth/password", {
       method: "POST",
@@ -513,6 +529,18 @@ export const api = {
       body: JSON.stringify(input),
     }),
   consentHistory: (tenantId: string) => request<ConsentRecord[]>(`${t(tenantId)}/consents`),
+  personProfile: (tenantId: string, userId: string) =>
+    request<PersonProfile>(`${t(tenantId)}/people/${encodeURIComponent(userId)}/profile`),
+  saveStudentProfile: (tenantId: string, userId: string, input: StudentProfile) =>
+    request<PersonProfile>(`${t(tenantId)}/people/${encodeURIComponent(userId)}/profile/student`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  saveTeacherProfile: (tenantId: string, userId: string, input: TeacherProfile) =>
+    request<PersonProfile>(`${t(tenantId)}/people/${encodeURIComponent(userId)}/profile/teacher`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
   listImports: (tenantId: string) => request<ImportBatch[]>(`${t(tenantId)}/imports`),
   getImport: (tenantId: string, id: string) =>
     request<ImportBatchDetail>(`${t(tenantId)}/imports/${encodeURIComponent(id)}`),

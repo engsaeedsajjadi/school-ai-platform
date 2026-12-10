@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { AccountForm } from "@/components/AccountForm";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
 import { HealthCard } from "@/components/HealthCard";
@@ -27,6 +28,7 @@ export default function HomePage() {
               <dt className="text-text-muted">نقش پلتفرم</dt>
               <dd>{user.platform_role ? roleLabels[user.platform_role] ?? user.platform_role : "—"}</dd>
             </dl>
+            <AccountForm user={user} onUserChange={updateUser} />
             <h3 className="mt-5 mb-2 text-sm font-bold">عضویت‌ها</h3>
             {user.memberships.length === 0 ? (
               <p className="text-sm text-text-muted">شما هنوز عضو هیچ مدرسه یا سازمانی نیستید.</p>

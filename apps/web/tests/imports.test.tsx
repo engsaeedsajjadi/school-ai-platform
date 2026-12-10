@@ -128,3 +128,40 @@ describe("excel import", () => {
     expect((await axe.run(container)).violations).toEqual([]);
   });
 });
+
+describe("profiles and account", () => {
+  it("accepts common mobile spellings", async () => {
+    const { looksLikeMobile } = await import("@/components/AccountForm");
+    expect(looksLikeMobile("۰۹۱۲۱۲۳۴۵۶۷")).toBe(true);
+    expect(looksLikeMobile("+98 912 123 4567")).toBe(true);
+    expect(looksLikeMobile("12345")).toBe(false);
+  });
+
+  it("edits a student profile with a Jalali birth date", async () => {
+    const { ProfilePanel } = await import("@/components/tenant/ProfilePanel");
+    const calls: { url: string; method?: string; body: unknown }[] = [];
+    const profile = {
+      user_id: "u1",
+      display_name: "دانش‌آموز نمونه",
+      email: "kid@example.com",
+      phone: null,
+      roles: ["student"],
+      student: { student_number: null, birth_date: null },
+      teacher: null,
+      can_edit: true,
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      calls.push({ url: String(input), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return json(200, profile);
+    });
+    const { container } = render(<ProfilePanel tenantId="t1" userId="u1" onClose={() => undefined} />);
+    const form = await screen.findByRole("form", { name: "پروفایل دانش‌آموز" });
+    await userEvent.type(within(form).getByLabelText("شماره دانش‌آموزی"), "1405001");
+    await userEvent.type(within(form).getByLabelText("تاریخ تولد (شمسی)"), "۱۳۹۳/۰۱/۰۱");
+    await userEvent.click(within(form).getByRole("button", { name: "ذخیره پروفایل دانش‌آموز" }));
+    const put = calls.find((c) => c.method === "PUT")!;
+    expect(put.url).toContain("/people/u1/profile/student");
+    expect(put.body).toEqual({ student_number: "1405001", birth_date: "2014-03-21" });
+    expect((await axe.run(container)).violations).toEqual([]);
+  });
+});

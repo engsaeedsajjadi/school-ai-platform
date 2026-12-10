@@ -26,11 +26,23 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str
+    phone: str | None
     platform_role: str | None
     permissions: list[str]
     memberships: list[MembershipOut]
     mfa_enabled: bool
     must_change_password: bool
+
+
+class UserUpdate(BaseModel):
+    """Self-service: the name shown to others and the mobile number (null removes it)."""
+
+    model_config = ConfigDict(extra="forbid")
+    display_name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
+        | None
+    ) = None
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)] | None = None
 
 
 class PasswordChange(BaseModel):

@@ -8,6 +8,7 @@ from school_api.modules.academics.router import router as academics_router
 from school_api.modules.identity.router import router as auth_router
 from school_api.modules.imports.router import router as imports_router
 from school_api.modules.platform.router import router as health_router
+from school_api.modules.profiles.router import router as profiles_router
 from school_api.modules.tenancy.router import platform_router, tenant_router
 
 API_PREFIX = "/api/v1"
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
         tenant_router,
         academics_router,
         imports_router,
+        profiles_router,
     )
     for r in routers:
         api.include_router(r)

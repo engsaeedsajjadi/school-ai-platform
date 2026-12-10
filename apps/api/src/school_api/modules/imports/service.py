@@ -7,7 +7,6 @@ one school the uploader may staff.
 
 import csv
 import io
-import re
 import secrets
 import uuid
 import zipfile
@@ -24,6 +23,7 @@ from school_api.core import crypto
 from school_api.core.authz import Permission
 from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, forbidden, not_found
+from school_api.core.phone import normalize_phone
 from school_api.core.security import hash_password
 from school_api.modules.audit import service as audit
 from school_api.modules.identity.models import User
@@ -52,8 +52,6 @@ HEADERS: dict[str, tuple[str, ...]] = {
 }
 TEMPLATE_HEADERS = ("نام و نام خانوادگی", "ایمیل", "تلفن همراه")
 
-_PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
-_E164 = re.compile(r"^\+[1-9][0-9]{7,14}$")
 # No look-alike characters (0/o, 1/l/i): the password is read off paper.
 _PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # noqa: S105  # gitleaks:allow (alphabet)
 
@@ -85,18 +83,6 @@ def _cell_text(value: object) -> str:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return str(value).strip()
-
-
-def normalize_phone(raw: str) -> str | None:
-    """Iranian mobile numbers in common spellings -> E.164; None if not a valid number."""
-    digits = re.sub(r"[\s\-()]", "", raw.translate(_PERSIAN_DIGITS))
-    if digits.startswith("00"):
-        digits = "+" + digits[2:]
-    elif re.fullmatch(r"09\d{9}", digits):
-        digits = "+98" + digits[1:]
-    elif re.fullmatch(r"9\d{9}", digits):  # leading zero lost in a numeric cell
-        digits = "+98" + digits
-    return digits if _E164.match(digits) else None
 
 
 def parse_rows(data: bytes) -> list[dict[str, str]]:

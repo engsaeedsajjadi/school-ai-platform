@@ -1,10 +1,12 @@
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, Header, Request, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, error_responses, unauthorized
+from school_api.core.phone import normalize_phone
 from school_api.core.rate_limit import LoginLockedError, LoginRateLimiter
 from school_api.core.redis import get_redis
 from school_api.core.security import (
@@ -32,6 +34,7 @@ from school_api.modules.identity.schemas import (
     TotpConfirm,
     TotpSetup,
     UserOut,
+    UserUpdate,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"], responses=error_responses(401, 403, 429, 503))
@@ -217,6 +220,47 @@ def me(
     db: Session = Depends(get_db, scope="function"),
 ) -> UserOut:
     return service.user_out(db, principal.user)
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(
+    body: UserUpdate,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db, scope="function"),
+) -> UserOut:
+    user = db.get(User, principal.user.id, with_for_update=True)
+    assert user is not None  # noqa: S101  # get_principal loaded it
+    changed: list[str] = []
+    if body.display_name is not None and body.display_name != user.display_name:
+        user.display_name = body.display_name
+        changed.append("display_name")
+    if "phone" in body.model_fields_set:
+        phone = None
+        if body.phone:
+            phone = normalize_phone(body.phone)
+            if phone is None:
+                raise AppError(
+                    422, "validation_error", "Not a valid mobile number", {"field": "phone"}
+                )
+        if phone != user.phone:
+            taken = phone is not None and db.scalar(
+                select(User.id).where(User.phone == phone, User.id != user.id)
+            )
+            if taken:
+                raise AppError(
+                    409, "conflict", "This number belongs to another account", {"field": "phone"}
+                )
+            user.phone = phone
+            changed.append("phone")
+    if changed:
+        audit.record(
+            db,
+            "auth.profile_updated",
+            "success",
+            actor_user_id=user.id,
+            details={"fields": changed},
+        )
+    return service.user_out(db, user)
 
 
 def get_mfa_limiter(settings: Settings = Depends(get_settings)) -> mfa.MfaAttemptLimiter:

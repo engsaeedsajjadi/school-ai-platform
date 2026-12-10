@@ -15,6 +15,7 @@ from school_api.modules.audit.models import AuditEvent
 from school_api.modules.identity.models import AuthSession, User
 from school_api.modules.imports.models import ImportBatch, ImportRow
 from school_api.modules.jobs.models import BackgroundJob
+from school_api.modules.profiles.models import StudentProfile, TeacherProfile
 from school_api.modules.tenancy.models import (
     ConsentRecord,
     GuardianStudentRelation,
@@ -44,9 +45,11 @@ __all__ = [
     "Organization",
     "Region",
     "School",
+    "StudentProfile",
     "Subject",
     "SupportAccessGrant",
     "TeacherAssignment",
+    "TeacherProfile",
     "Tenant",
     "Term",
     "User",

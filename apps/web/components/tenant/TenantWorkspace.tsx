@@ -29,6 +29,7 @@ import { assignableSchools, validateMember, validateSchool, validateSupportGrant
 import { AcademicsSection } from "./AcademicsSection";
 import { ChildrenSection, ConsentHistorySection, GuardiansSection } from "./GuardiansSection";
 import { ImportsSection } from "./ImportsSection";
+import { ProfilePanel } from "./ProfilePanel";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
@@ -227,6 +228,7 @@ function MembersSection({
   externalVersion: number;
 }) {
   const [offset, setOffset] = useState(0);
+  const [profileUser, setProfileUser] = useState<string | null>(null);
   const fetchMembers = useCallback(
     () => api.listMembers(tenantId, PAGE_SIZE, offset),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -316,7 +318,7 @@ function MembersSection({
       <Loading state={members} empty={(d) => d.items.length === 0}>
         {(page) => (
           <>
-            <Table caption="فهرست اعضا" head={["نام", "ایمیل", "نقش", "دامنه", "وضعیت", ...(canManage ? ["اقدام"] : [])]}>
+            <Table caption="فهرست اعضا" head={["نام", "ایمیل", "نقش", "دامنه", "وضعیت", "اقدام"]}>
               {page.items.map((m) => (
                 <tr key={m.membership_id}>
                   <td className={td}>{m.display_name}</td>
@@ -326,18 +328,25 @@ function MembersSection({
                   <td className={td}>
                     <Badge tone={m.status === "active" ? "success" : "danger"}>{m.status === "active" ? "فعال" : "تعلیق"}</Badge>
                   </td>
-                  {canManage ? (
-                    <td className={td}>
-                      <Button
-                        variant="ghost"
-                        busy={rowBusy === m.membership_id}
-                        onClick={() => void toggle(m)}
-                        aria-label={`${m.status === "active" ? "تعلیق" : "فعال‌سازی"} ${m.display_name} (${roleLabels[m.role] ?? m.role})`}
-                      >
-                        {m.status === "active" ? "تعلیق" : "فعال‌سازی"}
-                      </Button>
-                    </td>
-                  ) : null}
+                  <td className={td}>
+                    <div className="flex flex-wrap gap-2">
+                      {canManage ? (
+                        <Button
+                          variant="ghost"
+                          busy={rowBusy === m.membership_id}
+                          onClick={() => void toggle(m)}
+                          aria-label={`${m.status === "active" ? "تعلیق" : "فعال‌سازی"} ${m.display_name} (${roleLabels[m.role] ?? m.role})`}
+                        >
+                          {m.status === "active" ? "تعلیق" : "فعال‌سازی"}
+                        </Button>
+                      ) : null}
+                      {(m.role === "student" || m.role === "teacher") && m.status === "active" ? (
+                        <Button variant="ghost" onClick={() => setProfileUser(m.user_id)} aria-label={`پروفایل ${m.display_name}`}>
+                          پروفایل
+                        </Button>
+                      ) : null}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </Table>
@@ -363,6 +372,7 @@ function MembersSection({
           </>
         )}
       </Loading>
+      {profileUser ? <ProfilePanel key={profileUser} tenantId={tenantId} userId={profileUser} onClose={() => setProfileUser(null)} /> : null}
       {canManage ? (
         <form onSubmit={submit} noValidate aria-label="افزودن عضو" className="mt-5 grid gap-4 sm:grid-cols-2">
           {notice ? (
