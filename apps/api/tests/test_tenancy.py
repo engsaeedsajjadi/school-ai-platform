@@ -46,6 +46,20 @@ def test_bootstrap_existing_user_keeps_password(client: TestClient, world: World
     login(client, "teacher@a.example.com", PASSWORD)  # unchanged
 
 
+def test_bootstrap_rejects_a_deactivated_owner(
+    client: TestClient, world: World, db: Session
+) -> None:
+    """A deactivated account cannot sign in, so it must not become the only owner."""
+    world.teacher_a.is_active = False
+    db.commit()
+    token = login(client, "admin@platform.example.com")
+    payload = {**BOOTSTRAP, "owner_email": "teacher@a.example.com", "owner_initial_password": None}
+    r = client.post("/api/v1/platform/tenants", json=payload, headers=auth(token))
+    assert r.status_code == 409
+    assert r.json()["error"]["details"] == {"field": "owner_email"}
+    assert db.scalar(select(Tenant.id).where(Tenant.slug == "nemooneh")) is None
+
+
 def test_bootstrap_new_user_requires_password(client: TestClient, world: World) -> None:
     token = login(client, "admin@platform.example.com")
     payload = {**BOOTSTRAP, "owner_initial_password": None}
