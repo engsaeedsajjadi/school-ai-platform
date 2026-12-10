@@ -1,0 +1,171 @@
+from fastapi import APIRouter, Depends, Header, Request, Response
+from sqlalchemy.orm import Session
+
+from school_api.core.config import Settings, get_settings
+from school_api.core.errors import AppError, error_responses, unauthorized
+from school_api.core.rate_limit import LoginRateLimiter
+from school_api.core.redis import get_redis
+from school_api.core.security import issue_access_token
+from school_api.db.session import get_db
+from school_api.modules.audit import service as audit
+from school_api.modules.identity import service
+from school_api.modules.identity.deps import Principal, get_principal
+from school_api.modules.identity.models import AuthSession, User
+from school_api.modules.identity.schemas import LoginRequest, TokenResponse, UserOut
+
+router = APIRouter(prefix="/auth", tags=["auth"], responses=error_responses(401, 403, 429, 503))
+COOKIE_PATH = "/api/v1/auth"
+CSRF_HEADER = "X-Requested-With"
+
+
+def get_rate_limiter(settings: Settings = Depends(get_settings)) -> LoginRateLimiter:
+    return LoginRateLimiter(get_redis(), settings)
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _set_refresh_cookie(response: Response, settings: Settings, token: str) -> None:
+    response.set_cookie(
+        settings.refresh_cookie_name,
+        token,
+        max_age=settings.refresh_token_ttl_seconds,
+        path=COOKIE_PATH,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="strict",
+    )
+
+
+def _clear_refresh_cookie(response: Response, settings: Settings) -> None:
+    response.delete_cookie(
+        settings.refresh_cookie_name,
+        path=COOKIE_PATH,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="strict",
+    )
+
+
+def _token_response(
+    db: Session, settings: Settings, user: User, session: AuthSession
+) -> TokenResponse:
+    return TokenResponse(
+        access_token=issue_access_token(settings, user.id, session.id),
+        expires_in=settings.access_token_ttl_seconds,
+        user=service.user_out(db, user),
+    )
+
+
+def _require_csrf_header(value: str | None) -> None:
+    # Cookie-authenticated endpoints need a custom header: a cross-site form cannot set it,
+    # and the API serves no CORS, so a cross-origin script cannot either.
+    if value != "fetch":
+        raise AppError(403, "csrf_check_failed", f"Missing {CSRF_HEADER}: fetch header")
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(
+    body: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    limiter: LoginRateLimiter = Depends(get_rate_limiter),
+) -> TokenResponse:
+    email = service.normalize_email(body.email)
+    ip = _client_ip(request)
+    limiter.check(email, ip)
+    user = service.authenticate(db, email, body.password)
+    if user is None:
+        limiter.register_failure(email, ip)
+        known = service.find_user_by_email(db, email)
+        audit.record(
+            db,
+            "auth.login",
+            "failure",
+            actor_user_id=known.id if known else None,
+            details={"reason": "invalid_credentials"},
+        )
+        db.commit()  # keep the audit row even though the request fails
+        raise unauthorized("Invalid email or password")
+    limiter.reset_account(email, ip)
+    issued = service.create_session(db, settings, user, request.headers.get("user-agent"))
+    audit.record(
+        db,
+        "auth.login",
+        "success",
+        actor_user_id=user.id,
+        target_type="auth_session",
+        target_id=issued.session.id,
+    )
+    _set_refresh_cookie(response, settings, issued.refresh_token)
+    return _token_response(db, settings, user, issued.session)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh(
+    request: Request,
+    response: Response,
+    x_requested_with: str | None = Header(default=None, alias=CSRF_HEADER),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TokenResponse:
+    _require_csrf_header(x_requested_with)
+    token = request.cookies.get(settings.refresh_cookie_name)
+    if not token:
+        raise unauthorized("No refresh session")
+    try:
+        issued = service.rotate_session(db, token)
+    except service.RefreshError as exc:
+        if exc.reason in ("reuse_detected", "user_inactive"):
+            audit.record(
+                db,
+                "auth.refresh",
+                "denied",
+                actor_user_id=exc.session.user_id if exc.session else None,
+                target_type="auth_session",
+                target_id=exc.session.id if exc.session else None,
+                details={"reason": exc.reason},
+            )
+        db.commit()  # persist revocation + audit
+        _clear_refresh_cookie(response, settings)
+        raise AppError(
+            401,
+            "unauthorized",
+            "Refresh session is not valid",
+            headers={"set-cookie": response.headers["set-cookie"]},
+        ) from None
+    user = db.get(User, issued.session.user_id)
+    assert user is not None  # noqa: S101  # rotate_session verified it
+    _set_refresh_cookie(response, settings, issued.refresh_token)
+    return _token_response(db, settings, user, issued.session)
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    response: Response,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    session = db.get(AuthSession, principal.session_id)
+    if session is not None:
+        service.revoke_session(session, "logout")
+    audit.record(
+        db,
+        "auth.logout",
+        "success",
+        actor_user_id=principal.user.id,
+        target_type="auth_session",
+        target_id=principal.session_id,
+    )
+    response.status_code = 204
+    _clear_refresh_cookie(response, settings)
+    return response
+
+
+@router.get("/me", response_model=UserOut)
+def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> UserOut:
+    return service.user_out(db, principal.user)
