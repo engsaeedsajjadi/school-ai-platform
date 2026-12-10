@@ -10,13 +10,24 @@ import { Button, Card } from "@/components/ui";
 import { roleLabels } from "@/lib/messages";
 
 export default function HomePage() {
-  const { status, user, signOut } = useAuth();
+  const { status, user, signOut, retry } = useAuth();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (status === "anonymous") router.replace("/login");
   }, [status, router]);
+
+  if (status === "unavailable") {
+    return (
+      <main className="grid min-h-dvh place-items-center px-4">
+        <div className="flex max-w-sm flex-col items-center gap-4 text-center" role="alert">
+          <p className="text-sm">ارتباط با سرور برقرار نشد. ممکن است نشست شما هنوز معتبر باشد؛ دوباره تلاش کنید.</p>
+          <Button onClick={retry}>تلاش دوباره</Button>
+        </div>
+      </main>
+    );
+  }
 
   if (status !== "authenticated") {
     return (
