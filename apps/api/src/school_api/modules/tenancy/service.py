@@ -200,6 +200,10 @@ def add_member(db: Session, access: TenantAccess, body: MemberCreate) -> tuple[M
     _validate_role_scope(db, access, body.role, body.school_id)
     user = find_user_by_email(db, body.email)
     created = user is None
+    if user is not None and not user.is_active:
+        # The account cannot sign in; a role on it would be reported as granted but unusable.
+        # Reactivating a global account is a separate, platform-level action.
+        raise _conflict("email", "This account is deactivated")
     if user is None:
         if body.initial_password is None:
             raise AppError(
