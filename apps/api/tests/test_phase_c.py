@@ -384,6 +384,36 @@ def test_guardian_sees_only_linked_children(
     assert [k["student_user_id"] for k in kids] == [str(world.student_a.id)]
 
 
+def test_school_scoped_guardian_sees_children_of_that_school_only(
+    client: TestClient, world: World, db: Session
+) -> None:
+    school_a = main_school(db, world.tenant_a)
+    school_b = make_school(db, world.tenant_a, "second")
+    parent = make_user(db, "scoped-parent@a.example.com")
+    grant(db, parent, world.tenant_a, "parent_guardian", school=school_a)
+    child_b = make_user(db, "child-b@a.example.com")
+    grant(db, child_b, world.tenant_a, "student", school=school_b)
+    db.commit()
+    owner = login(client, "owner@a.example.com")
+    url = tenant_url(world.tenant_a.id, "/guardian-relations")
+    for student in (world.student_a, child_b):
+        r = client.post(
+            url,
+            json={
+                "guardian_user_id": str(parent.id),
+                "student_user_id": str(student.id),
+                "relationship": "father",
+            },
+            headers=auth(owner),
+        )
+        assert r.status_code == 201, r.text
+    token = login(client, "scoped-parent@a.example.com")
+    kids = client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json()
+    assert [(k["student_user_id"], k["school_ids"]) for k in kids] == [
+        (str(world.student_a.id), [str(school_a.id)])
+    ]
+
+
 def test_guardian_relation_validation(
     client: TestClient, world: World, family: dict[str, object]
 ) -> None:
