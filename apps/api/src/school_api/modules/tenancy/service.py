@@ -51,9 +51,18 @@ def bootstrap_tenant(db: Session, req: TenantBootstrapRequest) -> tuple[Tenant, 
         db.flush()
         db.add(Membership(tenant_id=tenant.id, user_id=owner.id, role="organization_owner"))
         db.flush()
-    except IntegrityError:
-        # A concurrent request created the same slug (or owner email) after our checks.
+    except IntegrityError as err:
+        # A concurrent request created the same slug, or an account with the owner's email,
+        # after our checks: name the field that actually collided.
         db.rollback()
+        constraint = getattr(getattr(err.orig, "diag", None), "constraint_name", None)
+        if constraint == "uq_users_email":
+            raise AppError(
+                409,
+                "conflict",
+                "An account with this email was just created",
+                {"field": "owner_email"},
+            ) from None
         raise AppError(
             409, "conflict", "A tenant with this slug already exists", {"field": "tenant_slug"}
         ) from None
