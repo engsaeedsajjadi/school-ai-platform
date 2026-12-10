@@ -7,13 +7,7 @@ import { messageFor } from "@/lib/messages";
 
 import { Alert, Button, Field } from "./ui";
 
-type Errors = {
-  email?: string;
-  password?: string;
-  code?: string;
-  form?: string;
-  correlationId?: string | null;
-};
+type Errors = { email?: string; password?: string; code?: string; form?: string; correlationId?: string | null };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -36,17 +30,12 @@ export function normalizeCode(raw: string): string {
 }
 
 export function validateCode(raw: string): string | undefined {
-  return /^[0-9]{6}$/.test(normalizeCode(raw))
-    ? undefined
-    : "کد ۶ رقمی برنامه احراز هویت را وارد کنید.";
+  return /^[0-9]{6}$/.test(normalizeCode(raw)) ? undefined : "کد ۶ رقمی برنامه احراز هویت را وارد کنید.";
 }
 
 function errorState(err: unknown): Errors {
   const code = err instanceof ApiError ? err.code : "internal_error";
-  return {
-    form: messageFor(code),
-    correlationId: err instanceof ApiError ? err.correlationId : null,
-  };
+  return { form: messageFor(code), correlationId: err instanceof ApiError ? err.correlationId : null };
 }
 
 function FormAlert({ errors }: { errors: Errors }) {
@@ -120,15 +109,9 @@ export function LoginForm({
 
   if (challenge) {
     return (
-      <form
-        onSubmit={handleCode}
-        noValidate
-        className="flex flex-col gap-4"
-        aria-label="تأیید دومرحله‌ای"
-      >
+      <form onSubmit={handleCode} noValidate className="flex flex-col gap-4" aria-label="تأیید دومرحله‌ای">
         <p className="text-sm text-text-muted">
-          کد ۶ رقمی را از برنامه احراز هویت (مثل Google Authenticator یا Aegis)
-          وارد کنید.
+          کد ۶ رقمی را از برنامه احراز هویت (مثل Google Authenticator یا Aegis) وارد کنید.
         </p>
         <FormAlert errors={errors} />
         <Field
@@ -163,12 +146,7 @@ export function LoginForm({
   }
 
   return (
-    <form
-      onSubmit={handlePassword}
-      noValidate
-      className="flex flex-col gap-4"
-      aria-label="ورود"
-    >
+    <form onSubmit={handlePassword} noValidate className="flex flex-col gap-4" aria-label="ورود">
       <FormAlert errors={errors} />
       <Field
         id="email"

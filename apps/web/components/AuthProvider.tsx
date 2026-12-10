@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
   isMfaChallenge,
@@ -38,10 +30,7 @@ type AuthContextValue = AuthState & {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({
-    status: "loading",
-    user: null,
-  });
+  const [state, setState] = useState<AuthState>({ status: "loading", user: null });
 
   useEffect(() => {
     let cancelled = false;
@@ -50,11 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => null)
       .then((data) => {
         if (cancelled) return;
-        setState(
-          data
-            ? { status: "authenticated", user: data.user }
-            : { status: "anonymous", user: null },
-        );
+        setState(data ? { status: "authenticated", user: data.user } : { status: "anonymous", user: null });
       });
     return () => {
       cancelled = true;
@@ -62,10 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // A session revoked or expired while the app is open sends the user back to login.
-  useEffect(
-    () => onSessionExpired(() => setState({ status: "anonymous", user: null })),
-    [],
-  );
+  useEffect(() => onSessionExpired(() => setState({ status: "anonymous", user: null })), []);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const data = await apiLogin(email, password);
@@ -74,18 +56,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   }, []);
 
-  const completeMfa = useCallback(
-    async (challenge: MfaChallenge, code: string) => {
-      const data = await verifyMfa(challenge.mfa_token, code);
-      setState({ status: "authenticated", user: data.user });
-    },
-    [],
-  );
+  const completeMfa = useCallback(async (challenge: MfaChallenge, code: string) => {
+    const data = await verifyMfa(challenge.mfa_token, code);
+    setState({ status: "authenticated", user: data.user });
+  }, []);
 
-  const updateUser = useCallback(
-    (user: User) => setState({ status: "authenticated", user }),
-    [],
-  );
+  const updateUser = useCallback((user: User) => setState({ status: "authenticated", user }), []);
 
   const signOut = useCallback(async () => {
     try {

@@ -14,9 +14,7 @@ describe("LoginForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "ورود" }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText("ایمیل را وارد کنید.")).toBeTruthy();
-    expect(screen.getByLabelText("ایمیل").getAttribute("aria-invalid")).toBe(
-      "true",
-    );
+    expect(screen.getByLabelText("ایمیل").getAttribute("aria-invalid")).toBe("true");
   });
 
   it("submits trimmed credentials", async () => {
@@ -29,37 +27,24 @@ describe("LoginForm", () => {
   });
 
   it("shows the server error, its reference, and clears the password", async () => {
-    const onSubmit = vi
-      .fn()
-      .mockRejectedValue(new ApiError(429, "too_many_attempts", "x", "cid-9"));
+    const onSubmit = vi.fn().mockRejectedValue(new ApiError(429, "too_many_attempts", "x", "cid-9"));
     render(<LoginForm onSubmit={onSubmit} onVerifyCode={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("ایمیل"), "a@b.example.com");
     await userEvent.type(screen.getByLabelText("رمز عبور"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "ورود" }));
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "تلاش‌های ناموفق زیاد بود",
-    );
+    expect((await screen.findByRole("alert")).textContent).toContain("تلاش‌های ناموفق زیاد بود");
     expect(screen.getByText(/cid-9/)).toBeTruthy();
-    expect((screen.getByLabelText("رمز عبور") as HTMLInputElement).value).toBe(
-      "",
-    );
+    expect((screen.getByLabelText("رمز عبور") as HTMLInputElement).value).toBe("");
   });
 
   it("has no detectable accessibility violations", async () => {
-    const { container } = render(
-      <LoginForm onSubmit={vi.fn()} onVerifyCode={vi.fn()} />,
-    );
-    const results = await axe.run(container, {
-      rules: { "color-contrast": { enabled: false } },
-    });
+    const { container } = render(<LoginForm onSubmit={vi.fn()} onVerifyCode={vi.fn()} />);
+    const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });
 
   it("pure validator", () => {
-    expect(validateLogin("bad", "")).toEqual({
-      email: "قالب ایمیل درست نیست.",
-      password: "رمز عبور را وارد کنید.",
-    });
+    expect(validateLogin("bad", "")).toEqual({ email: "قالب ایمیل درست نیست.", password: "رمز عبور را وارد کنید." });
     expect(validateLogin("a@b.example.com", "x")).toEqual({});
   });
 });
@@ -79,14 +64,7 @@ describe("tenant bootstrap validation", () => {
   });
 
   it("mirrors the server rules", () => {
-    const e = validateBootstrap({
-      ...ok,
-      tenant_slug: "Bad Slug",
-      owner_initial_password: "short",
-    });
-    expect(Object.keys(e).sort()).toEqual([
-      "owner_initial_password",
-      "tenant_slug",
-    ]);
+    const e = validateBootstrap({ ...ok, tenant_slug: "Bad Slug", owner_initial_password: "short" });
+    expect(Object.keys(e).sort()).toEqual(["owner_initial_password", "tenant_slug"]);
   });
 });

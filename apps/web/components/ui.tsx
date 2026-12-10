@@ -1,19 +1,6 @@
-import type {
-  ButtonHTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-} from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
-export function Card({
-  title,
-  children,
-  actions,
-}: {
-  title: string;
-  children: ReactNode;
-  actions?: ReactNode;
-}) {
+export function Card({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <section
       aria-label={title}
@@ -33,10 +20,7 @@ export function Button({
   busy = false,
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "ghost";
-  busy?: boolean;
-}) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost"; busy?: boolean }) {
   const base =
     "inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-md)] px-4 text-sm font-semibold transition-colors duration-[var(--motion-fast)] disabled:cursor-not-allowed disabled:opacity-60";
   const styles =
@@ -44,12 +28,7 @@ export function Button({
       ? "bg-primary text-on-primary hover:bg-primary-strong"
       : "border border-border bg-transparent text-text hover:bg-surface-muted";
   return (
-    <button
-      {...props}
-      disabled={props.disabled || busy}
-      aria-busy={busy}
-      className={`${base} ${styles}`}
-    >
+    <button {...props} disabled={props.disabled || busy} aria-busy={busy} className={`${base} ${styles}`}>
       {children}
     </button>
   );
@@ -61,15 +40,8 @@ export function Field({
   error,
   hint,
   ...input
-}: InputHTMLAttributes<HTMLInputElement> & {
-  id: string;
-  label: string;
-  error?: string;
-  hint?: string;
-}) {
-  const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null]
-    .filter(Boolean)
-    .join(" ");
+}: InputHTMLAttributes<HTMLInputElement> & { id: string; label: string; error?: string; hint?: string }) {
+  const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
@@ -96,22 +68,10 @@ export function Field({
   );
 }
 
-export function Alert({
-  children,
-  tone = "danger",
-}: {
-  children: ReactNode;
-  tone?: "danger" | "success";
-}) {
-  const cls =
-    tone === "danger"
-      ? "bg-danger-bg text-danger"
-      : "bg-surface-muted text-success";
+export function Alert({ children, tone = "danger" }: { children: ReactNode; tone?: "danger" | "success" }) {
+  const cls = tone === "danger" ? "bg-danger-bg text-danger" : "bg-surface-muted text-success";
   return (
-    <div
-      role={tone === "danger" ? "alert" : "status"}
-      className={`rounded-[var(--radius-md)] px-3 py-2 text-sm ${cls}`}
-    >
+    <div role={tone === "danger" ? "alert" : "status"} className={`rounded-[var(--radius-md)] px-3 py-2 text-sm ${cls}`}>
       {children}
     </div>
   );
@@ -123,12 +83,7 @@ export function Select({
   error,
   children,
   ...select
-}: SelectHTMLAttributes<HTMLSelectElement> & {
-  id: string;
-  label: string;
-  error?: string;
-  children: ReactNode;
-}) {
+}: SelectHTMLAttributes<HTMLSelectElement> & { id: string; label: string; error?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
@@ -152,24 +107,8 @@ export function Select({
   );
 }
 
-export function Badge({
-  children,
-  tone = "neutral",
-}: {
-  children: ReactNode;
-  tone?: "neutral" | "success" | "danger";
-}) {
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "danger" }) {
   const cls =
-    tone === "success"
-      ? "text-success"
-      : tone === "danger"
-        ? "text-danger"
-        : "text-text-muted";
-  return (
-    <span
-      className={`rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium ${cls}`}
-    >
-      {children}
-    </span>
-  );
+    tone === "success" ? "text-success" : tone === "danger" ? "text-danger" : "text-text-muted";
+  return <span className={`rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium ${cls}`}>{children}</span>;
 }

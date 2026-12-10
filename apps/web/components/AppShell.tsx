@@ -10,11 +10,7 @@ import { useAuth } from "./AuthProvider";
 import { Button } from "./ui";
 
 /** Signed-in page frame: sends anonymous visitors to /login and renders the shared header. */
-export function AppShell({
-  children,
-}: {
-  children: (user: User) => ReactNode;
-}) {
+export function AppShell({ children }: { children: (user: User) => ReactNode }) {
   const { status, user, signOut } = useAuth();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
@@ -36,9 +32,7 @@ export function AppShell({
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="block">
-            <span className="block text-xs font-semibold text-accent">
-              پلتفرم هوشمند مدرسه
-            </span>
+            <span className="block text-xs font-semibold text-accent">پلتفرم هوشمند مدرسه</span>
             <span className="block text-sm font-bold">{user.display_name}</span>
           </Link>
           <Button

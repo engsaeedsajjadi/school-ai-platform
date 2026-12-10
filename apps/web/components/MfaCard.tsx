@@ -13,34 +13,19 @@ export function groupSecret(secret: string): string {
   return secret.replace(/(.{4})(?=.)/g, "$1 ");
 }
 
-type Step =
-  | { kind: "idle" }
-  | { kind: "setup"; setup: TotpSetup }
-  | { kind: "disable" };
+type Step = { kind: "idle" } | { kind: "setup"; setup: TotpSetup } | { kind: "disable" };
 
-export function MfaCard({
-  user,
-  onUserChange,
-}: {
-  user: User;
-  onUserChange: (u: User) => void;
-}) {
+export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: User) => void }) {
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | undefined>();
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | undefined>();
-  const [message, setMessage] = useState<{
-    tone: "danger" | "success";
-    text: string;
-  } | null>(null);
+  const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   function fail(err: unknown) {
-    setMessage({
-      tone: "danger",
-      text: messageFor(err instanceof ApiError ? err.code : "internal_error"),
-    });
+    setMessage({ tone: "danger", text: messageFor(err instanceof ApiError ? err.code : "internal_error") });
   }
 
   async function start() {
@@ -72,9 +57,7 @@ export function MfaCard({
       onUserChange(updated);
       setMessage({
         tone: "success",
-        text: updated.mfa_enabled
-          ? "ورود دومرحله‌ای فعال شد."
-          : "ورود دومرحله‌ای غیرفعال شد.",
+        text: updated.mfa_enabled ? "ورود دومرحله‌ای فعال شد." : "ورود دومرحله‌ای غیرفعال شد.",
       });
       setStep({ kind: "idle" });
     } catch (err) {
@@ -89,20 +72,15 @@ export function MfaCard({
   return (
     <Card
       title="ورود دومرحله‌ای"
-      actions={
-        <Badge tone={user.mfa_enabled ? "success" : "neutral"}>
-          {user.mfa_enabled ? "فعال" : "غیرفعال"}
-        </Badge>
-      }
+      actions={<Badge tone={user.mfa_enabled ? "success" : "neutral"}>{user.mfa_enabled ? "فعال" : "غیرفعال"}</Badge>}
     >
       <div className="flex flex-col gap-4 text-sm">
         {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
         {step.kind === "idle" && !user.mfa_enabled ? (
           <>
             <p className="text-text-muted">
-              با فعال‌کردن این گزینه، هنگام ورود علاوه بر رمز عبور، کدی از
-              برنامه احراز هویت گوشی هم لازم است. برای مدیران سازمان و مدرسه
-              توصیه می‌شود و ممکن است اجباری باشد.
+              با فعال‌کردن این گزینه، هنگام ورود علاوه بر رمز عبور، کدی از برنامه احراز هویت گوشی هم لازم است.
+              برای مدیران سازمان و مدرسه توصیه می‌شود و ممکن است اجباری باشد.
             </p>
             <div>
               <Button onClick={start} busy={busy}>
@@ -113,10 +91,7 @@ export function MfaCard({
         ) : null}
         {step.kind === "idle" && user.mfa_enabled ? (
           <div>
-            <Button
-              variant="ghost"
-              onClick={() => setStep({ kind: "disable" })}
-            >
+            <Button variant="ghost" onClick={() => setStep({ kind: "disable" })}>
               غیرفعال‌سازی
             </Button>
           </div>
@@ -126,38 +101,24 @@ export function MfaCard({
             onSubmit={confirm}
             noValidate
             className="flex flex-col gap-4"
-            aria-label={
-              step.kind === "setup" ? "تأیید فعال‌سازی" : "تأیید غیرفعال‌سازی"
-            }
+            aria-label={step.kind === "setup" ? "تأیید فعال‌سازی" : "تأیید غیرفعال‌سازی"}
           >
             {step.kind === "setup" ? (
               <ol className="flex list-decimal flex-col gap-2 ps-5 text-text-muted">
                 <li>
-                  در برنامه احراز هویت، «افزودن حساب با کلید» را بزنید و این
-                  کلید را وارد کنید:
-                  <code
-                    dir="ltr"
-                    className="mt-1 block rounded bg-surface-muted px-2 py-1 font-mono text-text select-all"
-                  >
+                  در برنامه احراز هویت، «افزودن حساب با کلید» را بزنید و این کلید را وارد کنید:
+                  <code dir="ltr" className="mt-1 block rounded bg-surface-muted px-2 py-1 font-mono text-text select-all">
                     {groupSecret(step.setup.secret)}
                   </code>
-                  <a
-                    dir="ltr"
-                    href={step.setup.otpauth_uri}
-                    className="mt-1 inline-block text-accent underline"
-                  >
+                  <a dir="ltr" href={step.setup.otpauth_uri} className="mt-1 inline-block text-accent underline">
                     باز کردن در برنامه (روی گوشی)
                   </a>
                 </li>
-                <li>
-                  رمز عبور فعلی و کد ۶ رقمی‌ای که برنامه نشان می‌دهد را وارد
-                  کنید.
-                </li>
+                <li>رمز عبور فعلی و کد ۶ رقمی‌ای که برنامه نشان می‌دهد را وارد کنید.</li>
               </ol>
             ) : (
               <p className="text-text-muted">
-                برای غیرفعال‌سازی، رمز عبور و کد فعلی برنامه احراز هویت را وارد
-                کنید.
+                برای غیرفعال‌سازی، رمز عبور و کد فعلی برنامه احراز هویت را وارد کنید.
               </p>
             )}
             <Field

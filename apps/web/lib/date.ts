@@ -6,16 +6,12 @@ export const DEFAULT_TIME_ZONE = "Asia/Tehran";
 
 function toDate(value: string | Date): Date {
   const d = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(d.getTime()))
-    throw new RangeError(`Invalid date: ${String(value)}`);
+  if (Number.isNaN(d.getTime())) throw new RangeError(`Invalid date: ${String(value)}`);
   return d;
 }
 
 /** e.g. "۱۹ آذر ۱۴۰۵" */
-export function formatJalaliDate(
-  value: string | Date,
-  timeZone = DEFAULT_TIME_ZONE,
-): string {
+export function formatJalaliDate(value: string | Date, timeZone = DEFAULT_TIME_ZONE): string {
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-arabext", {
     timeZone,
     year: "numeric",
@@ -25,10 +21,7 @@ export function formatJalaliDate(
 }
 
 /** e.g. "۱۹ آذر ۱۴۰۵، ۲۱:۲۱" in the given zone (24-hour clock). */
-export function formatJalaliDateTime(
-  value: string | Date,
-  timeZone = DEFAULT_TIME_ZONE,
-): string {
+export function formatJalaliDateTime(value: string | Date, timeZone = DEFAULT_TIME_ZONE): string {
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-arabext", {
     timeZone,
     year: "numeric",
@@ -51,8 +44,7 @@ export function jalaliParts(
     month: "numeric",
     day: "numeric",
   }).formatToParts(toDate(value));
-  const get = (type: string) =>
-    Number(parts.find((p) => p.type === type)?.value);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
   return { year: get("year"), month: get("month"), day: get("day") };
 }
 

@@ -34,29 +34,21 @@ export function PersonPicker({
   version?: number;
 }) {
   const [q, setQ] = useState("");
-  const [result, setResult] = useState<{
-    people: Member[];
-    total: number;
-  } | null>(null);
+  const [result, setResult] = useState<{ people: Member[]; total: number } | null>(null);
 
   useEffect(() => {
     let live = true;
-    const timer = setTimeout(
-      () => {
-        api.listMembers(tenantId, LIMIT, 0, { role, schoolId, q }).then(
-          (page) => {
-            if (!live) return;
-            const active = page.items.filter((m) => m.status === "active");
-            const unique = [
-              ...new Map(active.map((m) => [m.user_id, m])).values(),
-            ];
-            setResult({ people: unique, total: page.total });
-          },
-          () => live && setResult({ people: [], total: 0 }),
-        );
-      },
-      q ? 300 : 0,
-    );
+    const timer = setTimeout(() => {
+      api.listMembers(tenantId, LIMIT, 0, { role, schoolId, q }).then(
+        (page) => {
+          if (!live) return;
+          const active = page.items.filter((m) => m.status === "active");
+          const unique = [...new Map(active.map((m) => [m.user_id, m])).values()];
+          setResult({ people: unique, total: page.total });
+        },
+        () => live && setResult({ people: [], total: 0 }),
+      );
+    }, q ? 300 : 0);
     return () => {
       live = false;
       clearTimeout(timer);
@@ -71,21 +63,10 @@ export function PersonPicker({
         label={`جست‌وجوی ${label}`}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        hint={
-          more
-            ? `${toPersianDigits(LIMIT)} نتیجه اول نمایش داده می‌شود؛ برای یافتن بقیه نام یا ایمیل را جست‌وجو کنید.`
-            : undefined
-        }
+        hint={more ? `${toPersianDigits(LIMIT)} نتیجه اول نمایش داده می‌شود؛ برای یافتن بقیه نام یا ایمیل را جست‌وجو کنید.` : undefined}
       />
-      <Select
-        id={id}
-        label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="">
-          {result === null ? "در حال بارگذاری…" : "انتخاب کنید"}
-        </option>
+      <Select id={id} label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{result === null ? "در حال بارگذاری…" : "انتخاب کنید"}</option>
         {(result?.people ?? []).map((m) => (
           <option key={m.user_id} value={m.user_id}>
             {m.display_name} ({m.email})
