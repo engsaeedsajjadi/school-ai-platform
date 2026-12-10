@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -303,9 +303,19 @@ def add_member(db: Session, access: TenantAccess, body: MemberCreate) -> tuple[M
     return _member_out(membership, user), created
 
 
+# Namespace for pg_advisory_xact_lock(ns, key) over member status changes in a tenant.
+_MEMBER_STATUS_LOCK_NS = 0x5C40
+
+
 def set_member_status(
     db: Session, access: TenantAccess, membership_id: uuid.UUID, status: str
 ) -> MemberOut:
+    # Status changes in one tenant run one at a time, so two owners suspending each other at
+    # once cannot both pass the "another active owner remains" check below.
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(:ns, hashtext(:tenant))"),
+        {"ns": _MEMBER_STATUS_LOCK_NS, "tenant": str(access.tenant.id)},
+    )
     row = db.execute(
         select(Membership, User)
         .join(User, User.id == Membership.user_id)
@@ -322,6 +332,21 @@ def set_member_status(
         raise not_found("membership")
     if not access.can_grant(membership.role, membership.school_id):
         raise forbidden()
+    if (
+        membership.role == "organization_owner"
+        and membership.status == "active"
+        and (status != "active")
+    ):
+        other_owners = db.scalar(
+            select(func.count()).where(
+                Membership.tenant_id == access.tenant.id,
+                Membership.role == "organization_owner",
+                Membership.status == "active",
+                Membership.id != membership.id,
+            )
+        )
+        if not other_owners:
+            raise AppError(409, "conflict", "A tenant must keep at least one active owner")
     membership.status = status
     return _member_out(membership, user)
 

@@ -241,6 +241,63 @@ def test_suspend_member_and_self_protection(client: TestClient, world: World, db
     )
 
 
+def test_owners_suspending_each_other_keep_one_active_owner(
+    client: TestClient, world: World, db: Session
+) -> None:
+    """Status changes in a tenant are serialised: while another request (here simulated by
+    this session holding the tenant's lock) suspends owner A, owner A's own request to
+    suspend owner B waits, then sees that B is the last active owner and is refused."""
+    import threading
+
+    from sqlalchemy import text as sql
+
+    from school_api.modules.tenancy.service import _MEMBER_STATUS_LOCK_NS
+
+    owner2 = make_user(db, "owner2@a.example.com")
+    m_owner2 = grant(db, owner2, world.tenant_a, "organization_owner")
+    db.commit()
+    token = login(client, "owner@a.example.com")
+    m_owner1 = db.scalars(select(Membership).where(Membership.user_id == world.owner_a.id)).one()
+
+    db.execute(
+        sql("SELECT pg_advisory_xact_lock(:ns, hashtext(:t))"),
+        {"ns": _MEMBER_STATUS_LOCK_NS, "t": str(world.tenant_a.id)},
+    )
+    m_owner1.status = "suspended"  # owner 2 suspends owner 1 "at the same time"
+    db.flush()
+    statuses: list[int] = []
+    racing = threading.Thread(
+        target=lambda: statuses.append(
+            client.patch(
+                tenant_url(world.tenant_a.id, f"/members/{m_owner2.id}"),
+                json={"status": "suspended"},
+                headers=auth(token),
+            ).status_code
+        )
+    )
+    racing.start()
+    racing.join(timeout=1.0)
+    assert racing.is_alive(), "the second status change did not wait for the tenant lock"
+    db.commit()
+    racing.join(timeout=10)
+    assert statuses == [409]
+    db.refresh(m_owner2)
+    assert m_owner2.status == "active"
+
+
+def test_owner_can_suspend_another_owner(client: TestClient, world: World, db: Session) -> None:
+    owner2 = make_user(db, "owner2@a.example.com")
+    m_owner2 = grant(db, owner2, world.tenant_a, "organization_owner")
+    db.commit()
+    token = login(client, "owner@a.example.com")
+    r = client.patch(
+        tenant_url(world.tenant_a.id, f"/members/{m_owner2.id}"),
+        json={"status": "suspended"},
+        headers=auth(token),
+    )
+    assert r.status_code == 200
+
+
 def test_teacher_cannot_manage_members(client: TestClient, world: World) -> None:
     token = login(client, "teacher@a.example.com")
     r = client.post(
@@ -312,6 +369,19 @@ def test_guardian_sees_only_linked_children(
     assert (
         client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json() == []
     )
+    # A revoked link stays as history and the pair can be linked again; only one is active.
+    body = {
+        "guardian_user_id": str(parent.id),  # type: ignore[attr-defined]
+        "student_user_id": str(world.student_a.id),
+        "relationship": "mother",
+    }
+    url = tenant_url(world.tenant_a.id, "/guardian-relations")
+    assert client.post(url, json=body, headers=auth(owner)).status_code == 201
+    assert client.post(url, json=body, headers=auth(owner)).status_code == 409
+    statuses = sorted(r["status"] for r in client.get(url, headers=auth(owner)).json())
+    assert statuses == ["active", "revoked"]
+    kids = client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json()
+    assert [k["student_user_id"] for k in kids] == [str(world.student_a.id)]
 
 
 def test_guardian_relation_validation(

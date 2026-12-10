@@ -9,6 +9,7 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -208,7 +209,15 @@ class GuardianStudentRelation(UUIDPk, CreatedAt, Base):
 
     __tablename__ = "guardian_student_relations"
     __table_args__ = (
-        UniqueConstraint("tenant_id", "guardian_user_id", "student_user_id"),
+        # One active relation per pair; revoked rows stay as history (re-linking is allowed).
+        Index(
+            "uq_guardian_student_relations_active_pair",
+            "tenant_id",
+            "guardian_user_id",
+            "student_user_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
         CheckConstraint("guardian_user_id <> student_user_id", name="not_self"),
         CheckConstraint(_in_list("relationship", GUARDIAN_RELATIONSHIPS), name="relationship"),
         CheckConstraint(_in_list("status", ("active", "revoked")), name="status_valid"),
