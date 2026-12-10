@@ -2,7 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { login as apiLogin, logout as apiLogout, refreshSession, type User } from "@/lib/api";
+import {
+  isMfaChallenge,
+  login as apiLogin,
+  logout as apiLogout,
+  refreshSession,
+  verifyMfa,
+  type MfaChallenge,
+  type User,
+} from "@/lib/api";
 
 type AuthState =
   | { status: "loading"; user: null }
@@ -10,7 +18,11 @@ type AuthState =
   | { status: "authenticated"; user: User };
 
 type AuthContextValue = AuthState & {
-  signIn: (email: string, password: string) => Promise<void>;
+  /** Returns the MFA challenge when the account needs a second step, otherwise null. */
+  signIn: (email: string, password: string) => Promise<MfaChallenge | null>;
+  completeMfa: (challenge: MfaChallenge, code: string) => Promise<void>;
+  /** Replace the cached user after an action that changed it (for example MFA enrolment). */
+  updateUser: (user: User) => void;
   signOut: () => Promise<void>;
 };
 
@@ -35,8 +47,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     const data = await apiLogin(email, password);
+    if (isMfaChallenge(data)) return data;
+    setState({ status: "authenticated", user: data.user });
+    return null;
+  }, []);
+
+  const completeMfa = useCallback(async (challenge: MfaChallenge, code: string) => {
+    const data = await verifyMfa(challenge.mfa_token, code);
     setState({ status: "authenticated", user: data.user });
   }, []);
+
+  const updateUser = useCallback((user: User) => setState({ status: "authenticated", user }), []);
 
   const signOut = useCallback(async () => {
     try {
@@ -46,7 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ ...state, signIn, signOut }), [state, signIn, signOut]);
+  const value = useMemo(
+    () => ({ ...state, signIn, completeMfa, updateUser, signOut }),
+    [state, signIn, completeMfa, updateUser, signOut],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

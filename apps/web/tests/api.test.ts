@@ -10,7 +10,7 @@ const tokenBody = (token: string) => ({
   access_token: token,
   token_type: "bearer",
   expires_in: 600,
-  user: { id: "u", email: "a@b.example.com", display_name: "A", platform_role: null, permissions: [], memberships: [] },
+  user: { id: "u", email: "a@b.example.com", display_name: "A", platform_role: null, permissions: [], memberships: [], mfa_enabled: false },
 });
 
 describe("api client", () => {

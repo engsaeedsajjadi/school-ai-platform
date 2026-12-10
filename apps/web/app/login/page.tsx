@@ -7,7 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { LoginForm } from "@/components/LoginForm";
 
 export default function LoginPage() {
-  const { status, signIn } = useAuth();
+  const { status, signIn, completeMfa } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function LoginPage() {
             در حال بررسی نشست…
           </p>
         ) : (
-          <LoginForm onSubmit={signIn} />
+          <LoginForm onSubmit={signIn} onVerifyCode={completeMfa} />
         )}
       </div>
       <p className="text-xs text-text-muted">

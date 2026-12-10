@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/api";
 describe("LoginForm", () => {
   it("validates in Persian before calling the API", async () => {
     const onSubmit = vi.fn();
-    render(<LoginForm onSubmit={onSubmit} />);
+    render(<LoginForm onSubmit={onSubmit} onVerifyCode={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "ورود" }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText("ایمیل را وارد کنید.")).toBeTruthy();
@@ -18,8 +18,8 @@ describe("LoginForm", () => {
   });
 
   it("submits trimmed credentials", async () => {
-    const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(<LoginForm onSubmit={onSubmit} />);
+    const onSubmit = vi.fn().mockResolvedValue(null);
+    render(<LoginForm onSubmit={onSubmit} onVerifyCode={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("ایمیل"), "  a@b.example.com ");
     await userEvent.type(screen.getByLabelText("رمز عبور"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "ورود" }));
@@ -28,7 +28,7 @@ describe("LoginForm", () => {
 
   it("shows the server error, its reference, and clears the password", async () => {
     const onSubmit = vi.fn().mockRejectedValue(new ApiError(429, "too_many_attempts", "x", "cid-9"));
-    render(<LoginForm onSubmit={onSubmit} />);
+    render(<LoginForm onSubmit={onSubmit} onVerifyCode={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("ایمیل"), "a@b.example.com");
     await userEvent.type(screen.getByLabelText("رمز عبور"), "pw");
     await userEvent.click(screen.getByRole("button", { name: "ورود" }));
@@ -38,7 +38,7 @@ describe("LoginForm", () => {
   });
 
   it("has no detectable accessibility violations", async () => {
-    const { container } = render(<LoginForm onSubmit={vi.fn()} />);
+    const { container } = render(<LoginForm onSubmit={vi.fn()} onVerifyCode={vi.fn()} />);
     const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });
