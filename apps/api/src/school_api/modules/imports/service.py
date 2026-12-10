@@ -55,7 +55,7 @@ TEMPLATE_HEADERS = ("نام و نام خانوادگی", "ایمیل", "تلفن
 _PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 _E164 = re.compile(r"^\+[1-9][0-9]{7,14}$")
 # No look-alike characters (0/o, 1/l/i): the password is read off paper.
-_PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # noqa: S105  # alphabet, not a secret
+_PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # noqa: S105  # gitleaks:allow (alphabet)
 
 
 class FileRejectedError(Exception):
