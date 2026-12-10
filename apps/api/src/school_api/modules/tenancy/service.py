@@ -52,6 +52,15 @@ def bootstrap_tenant(db: Session, req: TenantBootstrapRequest) -> tuple[Tenant, 
         raise _conflict("tenant_slug", "A tenant with this slug already exists")
     owner = find_user_by_email(db, req.owner_email)
     created = owner is None
+    if owner is not None and not owner.is_active:
+        # The account could not sign in, so the tenant would start without a usable owner.
+        # Reactivating an account is a separate, explicit action.
+        raise AppError(
+            409,
+            "conflict",
+            "This owner account is deactivated; reactivate it first or use another email",
+            {"field": "owner_email"},
+        )
     if owner is None:
         if req.owner_initial_password is None:
             raise AppError(
