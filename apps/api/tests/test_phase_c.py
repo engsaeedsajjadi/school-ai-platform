@@ -318,11 +318,11 @@ def test_racing_a_new_account_adds_the_role_to_it(
     client: TestClient, world: World, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Another admin created the same email between our lookup and our insert."""
+    from school_api.modules.identity.service import find_user_by_email as real
     from school_api.modules.tenancy import service
 
     racer = make_user(db, "race@a.example.com")
     db.commit()
-    real = service.find_user_by_email
     calls = {"n": 0}
 
     def first_lookup_misses(session: Session, email: str):  # type: ignore[no-untyped-def]
