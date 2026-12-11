@@ -149,7 +149,9 @@ def sources(token: str) -> list[str]:
     return list(video.can_publish_sources or [])
 
 
-def webhook_body(event: str, room: str, identity: str | None = None, **kw: Any) -> bytes:
+def webhook_body(
+    event: str, room: str, identity: str | None = None, *, recorder: bool = False, **kw: Any
+) -> bytes:
     e = lk.WebhookEvent(
         event=event,
         id=kw.pop("event_id", f"EV_{uuid.uuid4().hex}"),
@@ -158,7 +160,8 @@ def webhook_body(event: str, room: str, identity: str | None = None, **kw: Any) 
         **kw,
     )
     if identity:
-        e.participant.CopyFrom(lk.ParticipantInfo(identity=identity))
+        kind = lk.ParticipantInfo.Kind.EGRESS if recorder else lk.ParticipantInfo.Kind.STANDARD
+        e.participant.CopyFrom(lk.ParticipantInfo(identity=identity, kind=kind))
     from google.protobuf.json_format import MessageToJson
 
     return MessageToJson(e).encode()
@@ -869,3 +872,46 @@ def test_egress_webhook_completes_recording(
     got = client.get(hw.s(f"/live-sessions/{sid}/recordings"), headers=hw.teacher).json()[0]
     assert got["status"] == "complete" and got["size_bytes"] == 12345
     assert got["duration_seconds"] == 90
+
+
+def test_the_class_recorder_is_let_in_and_other_recorders_are_not(
+    client: TestClient, hw: Hw, lkp: FakeProvider, recording_on: None, db: Session
+) -> None:
+    """Egress joins the room as a participant of kind EGRESS whose identity is the egress id.
+
+    Found against a real Egress: the intruder rule removed the recorder within a second, so
+    no recording could ever start. Only the recorder of this class's running recording stays.
+    """
+    from school_api.modules.tenancy.service import CONSENT_POLICY_VERSION
+
+    s = live(client, hw, recording_allowed=True, student_user_ids=[hw.student_id])
+    sid = s["id"]
+    ready = client.get(hw.s(f"/live-sessions/{sid}/recording-readiness"), headers=hw.teacher).json()
+    if "storage" in ready["reasons"]:
+        pytest.skip("object storage not configured")
+    consent = {"decision": "granted", "policy_version": CONSENT_POLICY_VERSION}
+    client.post(hw.t(f"/live-sessions/{sid}/recording-consent"), json=consent, headers=hw.teacher)
+    guardian_grants_recording(db, hw)
+    rec = client.post(hw.s(f"/live-sessions/{sid}/recordings"), headers=hw.teacher).json()
+    egress_id = str(
+        db.execute(
+            text("SELECT egress_id FROM live_recordings WHERE id = :r"), {"r": rec["id"]}
+        ).scalar()
+    )
+    room = str(
+        db.execute(
+            text("SELECT room_name FROM live_rooms WHERE session_id = :s AND kind = 'main'"),
+            {"s": sid},
+        ).scalar()
+    )
+    body = webhook_body("participant_joined", room, egress_id, recorder=True)
+    assert post_hook(client, body).json()["status"] == "processed"
+    assert ("remove", room, egress_id) not in lkp.named("remove")
+    rows = client.get(hw.s(f"/live-sessions/{sid}/participants"), headers=hw.teacher).json()
+    assert egress_id not in {p["id"] for p in rows}
+    # A recorder no recording of this class asked for, and a person claiming the egress id
+    # without the recorder kind, are both put out.
+    for identity, recorder in (("EG_somebodyElse", True), (egress_id, False)):
+        body = webhook_body("participant_joined", room, identity, recorder=recorder)
+        assert post_hook(client, body).json()["status"] == "processed"
+        assert ("remove", room, identity) in lkp.named("remove")

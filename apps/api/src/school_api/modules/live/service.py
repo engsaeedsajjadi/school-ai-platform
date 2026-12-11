@@ -1954,6 +1954,8 @@ def _on_presence(
         if pid
         else None
     )
+    if p is None and _is_our_recorder(db, s, ev):
+        return  # this class's own recording: not a person, so no attendance either
     # Revocation: a removed (or unknown) identity holding a still-valid token is put out.
     if ev.kind == att.JOIN and (p is None or p.status == "removed"):
         identity = ev.identity or ""
@@ -1982,6 +1984,22 @@ def _on_presence(
         details={"session_id": str(s.id), "room_kind": room.kind},
     )
     signal(db, provider, s, "participants")
+
+
+def _is_our_recorder(db: Session, s: LiveSession, ev: ProviderEvent) -> bool:
+    """The Egress recorder of a recording this class started (its identity is the egress id)."""
+    if ev.participant_kind != "egress" or not ev.identity:
+        return False
+    return (
+        db.scalar(
+            select(LiveRecording.id).where(
+                LiveRecording.session_id == s.id,
+                LiveRecording.egress_id == ev.identity,
+                LiveRecording.status.in_(("starting", "active", "ending")),
+            )
+        )
+        is not None
+    )
 
 
 def _on_egress(db: Session, s: LiveSession, ev: ProviderEvent) -> None:

@@ -75,6 +75,9 @@ class ProviderEvent:
     occurred_at: datetime
     identity: str | None = None
     connection: str | None = None  # LiveKit's participant sid: one per connection
+    # "egress" for the recorder LiveKit Egress puts in the room. The server sets a participant's
+    # kind from the grant in its token, which only holders of the API secret can sign.
+    participant_kind: str | None = None
     egress_id: str | None = None
     egress_status: str | None = None
     egress_size: int | None = None
@@ -363,6 +366,11 @@ def _event_of(e: Any) -> ProviderEvent:
     room = e.room.name if e.HasField("room") else ""
     identity = e.participant.identity if e.HasField("participant") else None
     connection = (e.participant.sid or None) if e.HasField("participant") else None
+    participant_kind = (
+        "egress"
+        if e.HasField("participant") and e.participant.kind == lk.ParticipantInfo.Kind.EGRESS
+        else None
+    )
     if not room and e.HasField("egress_info"):
         room = e.egress_info.room_name
     occurred = datetime.fromtimestamp(e.created_at, UTC) if e.created_at else datetime.now(UTC)
@@ -388,6 +396,7 @@ def _event_of(e: Any) -> ProviderEvent:
         occurred_at=occurred,
         identity=identity or None,
         connection=connection and connection[:64],
+        participant_kind=participant_kind,
         **egress,
     )
 
