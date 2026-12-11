@@ -297,13 +297,25 @@ def add_member(db: Session, access: TenantAccess, body: MemberCreate) -> tuple[M
                 "initial_password is required for a new user",
                 [{"loc": ["body", "initial_password"], "type": "missing"}],
             )
-        user = User(
+        new_user = User(
             email=normalize_email(body.email),
             display_name=body.display_name,
             password_hash=hash_password(body.initial_password),
         )
-        db.add(user)
-        db.flush()
+        try:
+            # A savepoint: losing the race for this email must not drop the tenant context.
+            with db.begin_nested():
+                db.add(new_user)
+                db.flush()
+            user = new_user
+        except IntegrityError:
+            # Another request created the account a moment ago: use it like any existing one.
+            user = find_user_by_email(db, body.email)
+            if user is None:  # pragma: no cover - the unique violation proves it exists
+                raise
+            created = False
+            if not user.is_active:
+                raise _conflict("email", "This account is deactivated") from None
     membership = Membership(
         tenant_id=access.tenant.id,
         user_id=user.id,

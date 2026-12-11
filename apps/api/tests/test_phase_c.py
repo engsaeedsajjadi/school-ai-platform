@@ -314,6 +314,38 @@ def test_deactivated_account_cannot_be_given_a_role(
     assert db.scalar(select(Membership.id).where(Membership.user_id == gone.id)) is None
 
 
+def test_racing_a_new_account_adds_the_role_to_it(
+    client: TestClient, world: World, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another admin created the same email between our lookup and our insert."""
+    from school_api.modules.tenancy import service
+
+    racer = make_user(db, "race@a.example.com")
+    db.commit()
+    real = service.find_user_by_email
+    calls = {"n": 0}
+
+    def first_lookup_misses(session: Session, email: str):  # type: ignore[no-untyped-def]
+        calls["n"] += 1
+        return None if calls["n"] == 1 else real(session, email)
+
+    monkeypatch.setattr(service, "find_user_by_email", first_lookup_misses)
+    r = client.post(
+        tenant_url(world.tenant_a.id, "/members"),
+        json={
+            "email": "race@a.example.com",
+            "display_name": "Race",
+            "role": "auditor",
+            "initial_password": "long-enough-password",
+        },
+        headers=auth(login(client, "owner@a.example.com")),
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["user_created"] is False and calls["n"] == 2
+    roles = db.scalars(select(Membership.role).where(Membership.user_id == racer.id)).all()
+    assert roles == ["auditor"]
+
+
 def test_teacher_cannot_manage_members(client: TestClient, world: World) -> None:
     token = login(client, "teacher@a.example.com")
     r = client.post(
@@ -660,7 +692,7 @@ def test_mfa_verify_is_rate_limited(client: TestClient, world: World) -> None:
 
 
 def test_mfa_policy_blocks_admin_actions_without_second_factor(
-    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, world: World, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(get_settings(), "mfa_required_for_admins", True)
     token = login(client, "owner@a.example.com")
@@ -670,6 +702,15 @@ def test_mfa_policy_blocks_admin_actions_without_second_factor(
         headers=auth(token),
     )
     assert r.status_code == 403 and r.json()["error"]["code"] == "mfa_required"
+    # The refused privileged attempt is on the audit trail like any other denial.
+    denied = db.scalars(
+        select(AuditEvent).where(
+            AuditEvent.action == "authz.denied", AuditEvent.actor_user_id == world.owner_a.id
+        )
+    ).all()
+    assert [(e.tenant_id, e.details) for e in denied] == [
+        (world.tenant_a.id, {"permission": "tenant.schools.manage", "reason": "mfa_required"})
+    ]
     # reading is still allowed
     assert (
         client.get(tenant_url(world.tenant_a.id, "/members"), headers=auth(token)).status_code

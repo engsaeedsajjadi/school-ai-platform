@@ -31,7 +31,7 @@ Operator ──CLI (school-api)──> PostgreSQL
 | S3 | جعل JWT | HS256 با secret ≥ ۳۲ نویسه از env؛ بررسی iss/aud/exp/typ؛ session زنده در DB | پیاده و تست‌شده |
 | S4 | تصاحب حساب مدیر | TOTP (RFC 6238) با راز رمزشده AES-256-GCM؛ جلوگیری از replay؛ محدودیت تلاش؛ سیاست `mfa_required_for_admins` (در production اجباری) | پیاده و تست‌شده؛ هشدار دستگاه جدید و کدهای بازیابی: باز |
 | S5 | قفل کردن عمدی حساب مدیر با تلاش‌های ناموفق | قفل ۱۵ دقیقه‌ای فعلی؛ MFA تصاحب را سخت می‌کند ولی قفل را نه. backoff تدریجی/CAPTCHA | ریسک باز (تصمیم مالک محصول) |
-| S6 | جعل IP در `X-Forwarded-For` برای دور زدن محدودیت IP | uvicorn فقط به `FORWARDED_ALLOW_IPS` اعتماد می‌کند؛ محدودیت حساب مستقل از IP | پیاده؛ پیکربندی استقرار باید بازبینی شود |
+| S6 | جعل IP در `X-Forwarded-For` برای دور زدن محدودیت IP، یا یک سطل IP مشترک برای همه کاربران پشت web | پراکسی لبه (Caddy) سرآیند را با نشانی اتصال بازنویسی می‌کند و مقدار کاربر را دور می‌ریزد؛ Next.js آن را عبور می‌دهد (بدون افزودن)؛ uvicorn فقط به `FORWARDED_ALLOW_IPS` (شبکه compose) اعتماد می‌کند؛ web منتشر نمی‌شود؛ محدودیت حساب مستقل از IP | پیاده؛ رفتار Caddy و Next با سرور echo آزموده شد |
 | T1 | دستکاری audit log | trigger دیتابیس UPDATE/DELETE/TRUNCATE را رد می‌کند | پیاده و تست‌شده |
 | T2 | دستکاری `tenant_id` در درخواست | tenant از body پذیرفته نمی‌شود (`extra=forbid`)؛ path فقط با membership معتبر | پیاده و تست‌شده |
 | T3 | migration مخرب/ناقص | `alembic check` و round-trip downgrade/upgrade در تست؛ مدل = migration | پیاده و تست‌شده |
