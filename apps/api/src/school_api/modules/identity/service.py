@@ -15,6 +15,7 @@ from school_api.core.security import (
     refresh_secret_matches,
     verify_password,
 )
+from school_api.db.context import set_user
 from school_api.modules.identity.models import AuthSession, User
 from school_api.modules.identity.schemas import MembershipOut, UserOut
 from school_api.modules.tenancy.models import Membership, Tenant
@@ -49,7 +50,7 @@ def _token(session_id: uuid.UUID, secret: str) -> str:
 
 
 def create_session(
-    db: Session, settings: Settings, user: User, user_agent: str | None
+    db: Session, settings: Settings, user: User, user_agent: str | None, amr: str = "pwd"
 ) -> IssuedSession:
     secret = new_refresh_secret()
     now = datetime.now(UTC)
@@ -60,6 +61,7 @@ def create_session(
         expires_at=now + timedelta(seconds=settings.refresh_token_ttl_seconds),
         last_used_at=now,
         user_agent=(user_agent or "")[:256] or None,
+        amr=amr,
     )
     db.add(session)
     db.flush()
@@ -136,6 +138,7 @@ def active_memberships(db: Session, user_id: uuid.UUID) -> list[tuple[Membership
 
 
 def user_out(db: Session, user: User) -> UserOut:
+    set_user(db, user.id)  # RLS: let this transaction see the user's own memberships
     return UserOut(
         id=user.id,
         email=user.email,
@@ -143,7 +146,14 @@ def user_out(db: Session, user: User) -> UserOut:
         platform_role=user.platform_role,
         permissions=sorted(p.value for p in platform_permissions(user.platform_role)),
         memberships=[
-            MembershipOut(tenant_id=t.id, tenant_name=t.name, tenant_slug=t.slug, role=m.role)
+            MembershipOut(
+                tenant_id=t.id,
+                tenant_name=t.name,
+                tenant_slug=t.slug,
+                role=m.role,
+                school_id=m.school_id,
+            )
             for m, t in active_memberships(db, user.id)
         ],
+        mfa_enabled=user.mfa_enabled_at is not None,
     )

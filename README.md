@@ -2,7 +2,7 @@
 
 پلتفرم یکپارچه آموزش هوشمند برای مدارس و سازمان‌ها؛ با پشتیبانی از کلاس زنده، آموزش آفلاین، مدیریت مدرسه، یادگیری تطبیقی و استقرار ابری یا درون‌سازمانی.
 
-> وضعیت: پایه (foundation) و اولین vertical slice ساخته شده است: سلامت سامانه، ورود/session و ایجاد tenant، از UI فارسی تا PostgreSQL. جزئیات، نتایج واقعی تست و کارهای باقی‌مانده در [وضعیت اجرا](docs/EXECUTION_STATUS.md). هیچ کد خارجی وارد پروژه نشده است.
+> وضعیت: فاز B (سلامت سامانه، ورود/session، ایجاد tenant) و فاز C (مدارس، مدیریت اعضا، رابطه ولی–دانش‌آموز، ورود دومرحله‌ای TOTP، دسترسی زمان‌دار پشتیبانی، PostgreSQL RLS) از UI فارسی تا پایگاه داده ساخته شده‌اند. جزئیات، نتایج واقعی تست و کارهای باقی‌مانده در [وضعیت اجرا](docs/EXECUTION_STATUS.md). هیچ کد خارجی وارد پروژه نشده است.
 
 ## اسناد اصلی
 - [ممیزی مخازن متن‌باز و تصمیم ادغام](docs/research/OPEN_SOURCE_AUDIT.md)
@@ -10,6 +10,7 @@
 - [نقشه راه توسعه و معیارهای پذیرش](docs/roadmap/IMPLEMENTATION_PLAN.md)
 - [پرامپت جامع Claude Code](docs/CLAUDE_CODE_MASTER_PROMPT.md)
 - [وضعیت اجرا و برنامه مرحله‌ای](docs/EXECUTION_STATUS.md)
+- [Decision Log: تعارض‌ها و فرض‌ها](docs/DECISION_LOG.md)
 - [ماتریس نسخه‌ها](docs/architecture/VERSION_MATRIX.md) و [ADRها](docs/architecture/adr/README.md)
 - [Threat model](docs/security/THREAT_MODEL.md)، [Authorization matrix](docs/security/AUTHORIZATION_MATRIX.md)، [سیاست مجوز](docs/security/LICENSE_POLICY.md)
 - [قرارداد API](docs/api/README.md)

@@ -1,12 +1,22 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from school_api.db.base import Base, CreatedAt, UUIDPk, utcnow
 
-PLATFORM_ROLES = ("platform_super_admin",)
+PLATFORM_ROLES = ("platform_super_admin", "support_agent")
 
 
 class User(UUIDPk, CreatedAt, Base):
@@ -16,7 +26,7 @@ class User(UUIDPk, CreatedAt, Base):
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="email_lowercase"),
         CheckConstraint(
-            "platform_role IS NULL OR platform_role IN ('platform_super_admin')",
+            "platform_role IS NULL OR platform_role IN ('platform_super_admin', 'support_agent')",
             name="platform_role_valid",
         ),
     )
@@ -28,6 +38,12 @@ class User(UUIDPk, CreatedAt, Base):
         Boolean, nullable=False, default=True, server_default="true"
     )
     platform_role: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # TOTP secret, AES-GCM encrypted with SCHOOL_DATA_ENCRYPTION_KEY. Set during enrolment;
+    # MFA is enforced only once mfa_enabled_at is set.
+    mfa_totp_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Last accepted TOTP time step: a code can be used once.
+    mfa_last_timestep: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -62,3 +78,7 @@ class AuthSession(UUIDPk, CreatedAt, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    # Authentication methods used for this session: "pwd" or "pwd+totp".
+    amr: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="pwd", server_default="pwd"
+    )

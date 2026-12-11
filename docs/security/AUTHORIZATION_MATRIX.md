@@ -1,45 +1,100 @@
 # Authorization Matrix
 
-منبع حقیقت در کد: `apps/api/src/school_api/core/authz.py`. اجرای این جدول: `apps/api/tests/test_authz_matrix.py` (همه ۱۱ نقش tenant) و `tests/test_tenancy.py`.
+منبع حقیقت در کد: `apps/api/src/school_api/core/authz.py` (نقش ← permission، نقش‌های قابل اعطا) و `apps/api/src/school_api/modules/tenancy/deps.py` (scope، support grant، MFA). اجرای این جدول: `tests/test_authz_matrix.py`، `tests/test_tenancy.py`، `tests/test_phase_c.py` و `tests/test_rls.py`.
 
-قاعده کلی: مجوز = نقش دارای permission **و** scope معتبر (membership فعال در tenant فعال). frontend هیچ تصمیم دسترسی نمی‌گیرد؛ فقط بر اساس `permissions` و `memberships` در `/auth/me` چیزی را نشان می‌دهد یا پنهان می‌کند.
+قاعده کلی: مجوز = نقش دارای permission **و** scope معتبر (membership فعال در tenant فعال، و برای نقش‌های مدرسه‌ای فقط همان مدرسه) **و** در صورت فعال بودن سیاست، ورود دومرحله‌ای برای کارهای مدیریتی. frontend هیچ تصمیم دسترسی نمی‌گیرد؛ فقط بر اساس `GET /tenants/{id}/access` چیزی را نشان می‌دهد یا پنهان می‌کند. لایه دوم: PostgreSQL RLS روی جدول‌های tenant-owned (ADR-0003).
 
 ## Endpointها
 
-| Endpoint | Permission | ناشناس | بدون membership در آن tenant | عضو بدون permission |
+| Endpoint | Permission | ناشناس | بدون membership | عضو بدون permission |
 |---|---|---|---|---|
 | `GET /platform/health/live`، `/ready` | عمومی (بدون داده حساس) | 200 | — | — |
-| `POST /auth/login` | عمومی، rate-limited | 200/401/429 | — | — |
+| `POST /auth/login` | عمومی، rate-limited؛ اگر MFA فعال باشد challenge برمی‌گرداند (بدون cookie) | 200/401/429 | — | — |
+| `POST /auth/mfa/verify` | challenge کوتاه‌عمر + کد TOTP؛ rate-limited | 401/429 | — | — |
+| `POST /auth/mfa/totp/setup`، `/enable`، `/disable` | احراز هویت؛ disable و enable کد معتبر می‌خواهند | 401 | — | — |
 | `POST /auth/refresh` | cookie + `X-Requested-With: fetch` | 401 / 403 بدون هدر | — | — |
 | `POST /auth/logout`، `GET /auth/me` | احراز هویت | 401 | — | — |
 | `GET /platform/tenants` | `platform.tenants.read` | 401 | — | 403 |
-| `POST /platform/tenants` | `platform.tenants.create` | 401 | — | 403 |
-| `GET /tenants/{id}` | `tenant.read` | 401 | **404** | 403 |
-| `GET /tenants/{id}/members` | `tenant.members.read` | 401 | **404** | 403 + audit |
+| `POST /platform/tenants` | `platform.tenants.create` (+ MFA در صورت سیاست) | 401 | — | 403 |
+| `GET /tenants/{id}`، `/access`، `GET /schools` | `tenant.read` | 401 | **404** | 403 |
+| `POST /tenants/{id}/schools` | `tenant.schools.manage` | 401 | **404** | 403 + audit |
+| `GET /tenants/{id}/members` | `tenant.members.read` (محدود به scope) | 401 | **404** | 403 + audit |
+| `POST /members`، `PATCH /members/{mid}` | `tenant.members.manage` + نقش قابل اعطا + scope | 401 | **404** | 403 + audit |
+| `GET/POST /guardian-relations`، `POST …/{rid}/revoke` | `tenant.guardians.manage` + scope دانش‌آموز | 401 | **404** | 403 + audit |
+| `GET /tenants/{id}/my-children` | `guardian.children.read` (فقط رابطه‌های فعال خود ولی) | 401 | **404** | 403 |
+| `GET/POST /support-grants`، `POST …/{gid}/revoke` | `tenant.support.grant` | 401 | **404** | 403 + audit |
 
 ## نقش ← permission
 
-| نقش | platform.tenants.* | tenant.read | tenant.members.read |
-|---|---|---|---|
-| platform_super_admin | ✓ | ✗ (بدون membership) | ✗ (بدون membership) |
-| organization_owner | ✗ | ✓ | ✓ |
-| organization_admin | ✗ | ✓ | ✓ |
-| school_admin | ✗ | ✓ | ✓ |
-| principal | ✗ | ✓ | ✓ |
-| auditor | ✗ | ✓ | ✓ (فقط خواندن) |
-| vice_principal | ✗ | ✓ | ✗ |
-| teacher | ✗ | ✓ | ✗ |
-| student | ✗ | ✓ | ✗ |
-| parent_guardian | ✗ | ✓ | ✗ |
-| counselor | ✗ | ✓ | ✗ |
-| content_manager | ✗ | ✓ | ✗ |
-| support_agent | هنوز پیاده نشده؛ دسترسی زمان‌دار در فاز C | | |
+ستون‌ها: R = `tenant.read`، MR = `tenant.members.read`، MM = `tenant.members.manage`، SM = `tenant.schools.manage`، GM = `tenant.guardians.manage`، SG = `tenant.support.grant`، CH = `guardian.children.read`.
+
+| نقش | scope | R | MR | MM | SM | GM | SG | CH | نقش‌های قابل اعطا |
+|---|---|---|---|---|---|---|---|---|---|
+| organization_owner | کل tenant | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | همه |
+| organization_admin | کل tenant | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | همه به‌جز owner و org admin |
+| school_admin | یک مدرسه | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | معاون، معلم، دانش‌آموز، ولی، مشاور، مدیر محتوا — فقط در مدرسه خود |
+| principal | یک مدرسه | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | مثل school_admin |
+| auditor | tenant یا مدرسه | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | — |
+| vice_principal، teacher، student، counselor | یک مدرسه | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — |
+| content_manager | tenant یا مدرسه | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — |
+| parent_guardian | tenant | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | — |
+| platform_super_admin | پلتفرم | فقط `platform.tenants.*`؛ **بدون** دسترسی ضمنی به داده tenant (ADR-0009) |
+| support_agent | پلتفرم | هیچ؛ فقط با grant زمان‌دار tenant: R و MR، فقط‌خواندنی، هر استفاده audit `support.access` (ADR-0011) |
+
+## قواعد اضافی
+- مدیر نمی‌تواند membership خودش را تعلیق کند (جلوگیری از قفل شدن tenant).
+- نقش مدرسه‌ای بدون `school_id` و نقش سازمانی با `school_id` رد می‌شوند (هم در API، هم با CHECK در دیتابیس).
+- رابطه ولی–دانش‌آموز فقط بین عضو فعال با نقش `parent_guardian` و عضو فعال با نقش `student` در همان tenant ساخته می‌شود؛ school admin فقط برای دانش‌آموزان مدرسه خود.
+- `mfa_required_for_admins=true` (در production اجباری): permissionهای مدیریتی (`ADMIN_PERMISSIONS`) فقط با session‌ای که `amr=pwd+totp` دارد؛ در غیر این صورت 403 `mfa_required`.
 
 ## مواردی که با تست منفی پوشش داده شده‌اند
-- مالک tenant A ← tenant B: 404 (هم خود tenant هم اعضا)؛ پیام خطا با tenant ناموجود یکسان.
-- نقش در یک tenant به tenant دیگر منتقل نمی‌شود.
-- مالک tenant نمی‌تواند endpoint پلتفرم را صدا بزند (role escalation): 403.
-- فیلد اضافی مثل `tenant_id` در body ایجاد tenant رد می‌شود (422، `extra=forbid`).
-- tenant یا membership معلق: دسترسی فوراً قطع می‌شود.
-- کاربر غیرفعال، session revoke‌شده، token با کلید جعلی، session ناموجود، audience دیگر: 401.
-- نقش ناشناخته هیچ permission ای نمی‌دهد.
+- مالک tenant A ← tenant B: 404 (خود tenant، اعضا، مدارس، روابط، grantها)؛ پیام با tenant ناموجود یکسان.
+- نقش در یک tenant به tenant دیگر منتقل نمی‌شود؛ مالک tenant نمی‌تواند endpoint پلتفرم را صدا بزند.
+- org admin نمی‌تواند owner یا org admin بسازد؛ school admin نمی‌تواند در مدرسه دیگر عضو اضافه کند یا اعضای آن را ببیند.
+- معلم نمی‌تواند اعضا را ببیند یا مدیریت کند؛ نقش‌های غیر ولی `my-children` ندارند؛ ولی فقط فرزندان مرتبط خود را می‌بیند و با لغو رابطه دسترسی قطع می‌شود.
+- support agent بدون grant: 404؛ با grant منقضی یا لغوشده: 404؛ با grant فعال: فقط خواندن، نوشتن 403.
+- فیلد اضافی در body رد می‌شود (422، `extra=forbid`)؛ tenant یا membership معلق: دسترسی فوراً قطع می‌شود.
+- RLS: بدون tenant context هیچ ردیفی دیده نمی‌شود؛ نوشتن یا جابه‌جایی ردیف به tenant دیگر توسط دیتابیس رد می‌شود.
+- MFA: token مرحله اول به‌جای access token پذیرفته نمی‌شود؛ کد تکراری (replay) رد می‌شود؛ تلاش‌های اشتباه محدود می‌شوند.
+
+---
+
+## مدل هدف نسخه ۲: Resource × Action × Scope × Relationship
+
+سند مرجع نسخه ۲ (بند 4.2) برای هر نقش Resource، Action، Scope و Relationship می‌خواهد. جدول بالا آنچه **پیاده و تست‌شده** است را نشان می‌دهد؛ جدول زیر **مدل هدف** است. هر ردیف فقط وقتی به جدول بالا منتقل می‌شود که endpoint آن با تست مثبت و منفی پیاده شده باشد. تصمیم‌های نقش: [DECISION_LOG](../DECISION_LOG.md) D-02، D-03، D-16.
+
+### Scopeها
+- **platform**: فقط داده پلتفرم (tenant lifecycle، پلن‌ها، سلامت). هرگز داده درون tenant.
+- **tenant** (سازمان): همه مدارس سازمان.
+- **region**: مدارس زیرشاخه یک استان/منطقه/ناحیه در همان tenant (فاز 3).
+- **school**: یک مدرسه.
+- **assignment**: کلاس‌ها/درس‌هایی که معلم به آن‌ها تخصیص یافته (فاز 3).
+- **self**: داده خود کاربر.
+- **relationship**: فرزندانی که رابطه سرپرستی **تأییدشده** دارند (والد) یا دانش‌آموزانی که به مشاور سپرده شده‌اند.
+- **grant**: دسترسی زمان‌دار پشتیبانی.
+
+### Actionها
+`read`، `create`، `update`، `archive`، `import`، `export`، `grade`، `publish`، `moderate`، `join`، `record`، `approve`. حذف سخت داده آموزشی وجود ندارد؛ بایگانی یا soft delete با audit.
+
+### نقش ← resource (هدف)
+
+| نقش | Scope | Resourceها و Actionها | Relationship / شرط | فاز |
+|---|---|---|---|---|
+| platform_super_admin | platform | tenants (read/create/suspend)، plans و subscriptions، سلامت سرویس، گزارش‌های تجمیعی بدون PII | بدون دسترسی ضمنی به داده tenant (ADR-0009) | 1، 2 ✓؛ 12، 13 |
+| organization_owner / organization_admin | tenant | schools، regions، members، settings و branding، academic structure، import، reports سازمانی، support grants | MFA در صورت سیاست؛ owner فقط توسط owner | 2 ✓؛ 3 |
+| regional_admin | region | schools زیرشاخه (read/update محدود)، reports منطقه‌ای، نظارت بر کلاس‌ها (فقط وضعیت) | فقط مدارس با `region_id` زیرشاخه؛ بدون محتوای خصوصی جلسه | 3 |
+| school_admin | school | members، students، teachers، guardians (تأیید رابطه)، classrooms، enrollments، schedules، announcements، import، reports مدرسه | فقط مدرسه خود | 2 ✓ (members، guardians)؛ 3، 4، 8 |
+| principal | school | مانند school_admin + نظارت بر کلاس‌ها و گزارش‌ها | فقط مدرسه خود | 2 ✓؛ 3 |
+| academic_deputy | school | subjects، curriculum، teacher assignments، schedules، نظارت بر آزمون و تکلیف (read) | فقط مدرسه خود | 3، 4، 6 |
+| teacher | assignment | کلاس‌های خود: roster (read)، attendance (create/update)، assignments و exams (create/grade/publish)، content (create)، live sessions (start/moderate/record طبق policy)، تحلیل دانش‌آموزان کلاس، AI assistant | فقط کلاس/درس تخصیص‌یافته؛ نمره AI بدون تأیید او نهایی نمی‌شود | 3 تا 9 |
+| student | self | برنامه، محتوای کلاس خود، submissions خود، attempts خود، join کلاس، AI tutor با سیاست سنی، پیشرفت خود | فقط enrollment فعال؛ هرگز داده دانش‌آموز دیگر | 4 تا 10 |
+| parent_guardian | relationship | برای هر فرزند: حضور، نمره، تکالیف، برنامه، گزارش پیشرفت، اعلان‌ها، پیام به مدرسه | فقط رابطه **تأییدشده** و فعال | 2 ✓ (my-children)؛ 3، 8 |
+| counselor | school + relationship | اطلاعات مجاز دانش‌آموزان سپرده‌شده، پیشرفت، گزارش مشاوره (create، دسترسی محدود) | فقط دانش‌آموزان سپرده‌شده؛ گزارش مشاوره برای معلم قابل مشاهده نیست | 3، 10 |
+| content_manager | tenant یا school | content و categories (create/update/publish)، منابع RAG (approve) | بدون دسترسی به نمره و داده شخصی | 5، 9 |
+| auditor | tenant یا school | read-only: members، audit log، reports | بدون تغییر | 2 ✓؛ 3 |
+| support_agent | grant | read-only tenant و members؛ بدون محتوای خصوصی آموزشی | grant فعال، زمان‌دار، audit هر استفاده (ADR-0011) | 2 ✓ |
+
+### قواعد مقطعی که برای همه فازها اجباری است
+- tenant فقط از path و membership معتبر؛ RLS برای هر جدول tenant-owned در همان migration.
+- Cache، object storage، صف jobها، WebSocket، گزارش‌ها و context هوش مصنوعی هم tenant context معتبر می‌گیرند (بند 15.16 و 21.3 نسخه ۲).
+- برای هر endpoint جدید: تست cross-tenant، تست نقش بدون permission، و تست scope (مدرسه/منطقه/کلاس دیگر).

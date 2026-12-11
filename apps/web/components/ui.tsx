@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 export function Card({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
@@ -75,4 +75,40 @@ export function Alert({ children, tone = "danger" }: { children: ReactNode; tone
       {children}
     </div>
   );
+}
+
+export function Select({
+  id,
+  label,
+  error,
+  children,
+  ...select
+}: SelectHTMLAttributes<HTMLSelectElement> & { id: string; label: string; error?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        {...select}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="min-h-11 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-base text-text aria-[invalid=true]:border-danger"
+      >
+        {children}
+      </select>
+      {error ? (
+        <p id={`${id}-error`} className="text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "danger" }) {
+  const cls =
+    tone === "success" ? "text-success" : tone === "danger" ? "text-danger" : "text-text-muted";
+  return <span className={`rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium ${cls}`}>{children}</span>;
 }

@@ -85,3 +85,35 @@ def hash_refresh_secret(secret: str) -> str:
 
 def refresh_secret_matches(secret: str, stored_hash: str) -> bool:
     return hmac.compare_digest(hash_refresh_secret(secret), stored_hash)
+
+
+def issue_mfa_token(settings: Settings, user_id: uuid.UUID) -> str:
+    """Short-lived proof that the password step passed; useless without the TOTP code."""
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(user_id),
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
+        "iat": now,
+        "exp": now + timedelta(seconds=settings.mfa_challenge_ttl_seconds),
+        "typ": "mfa_challenge",
+        "jti": uuid.uuid4().hex,
+    }
+    return jwt.encode(payload, settings.jwt_secret.get_secret_value(), algorithm="HS256")
+
+
+def decode_mfa_token(settings: Settings, token: str) -> uuid.UUID | None:
+    try:
+        data = jwt.decode(
+            token,
+            settings.jwt_secret.get_secret_value(),
+            algorithms=["HS256"],
+            audience=settings.jwt_audience,
+            issuer=settings.jwt_issuer,
+            options={"require": ["exp", "iat", "sub", "iss", "aud"]},
+        )
+        if data.get("typ") != "mfa_challenge":
+            return None
+        return uuid.UUID(data["sub"])
+    except (jwt.PyJWTError, ValueError, KeyError):
+        return None

@@ -28,6 +28,7 @@
 | email-validator | 2.4.0 | Unlicense | `EmailStr` | — |
 | argon2-cffi | 25.1.0 | MIT | Argon2id | passlib (نگهداری‌نشده) |
 | pyjwt | 2.15.1 | MIT | access JWT | joserfc |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | AES-256-GCM برای راز TOTP (فاز C)؛ از PyCA، نگهداری فعال | pynacl (بدون AES-GCM استاندارد)؛ پیاده‌سازی دستی رد شد |
 | redis (redis-py) | 8.2.0 | MIT | کلاینت Valkey/Redis | valkey-py |
 
 ## Backend — development فقط

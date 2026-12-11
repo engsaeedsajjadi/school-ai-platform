@@ -37,6 +37,79 @@ def test_committed_openapi_contract_is_current() -> None:
     )
 
 
+SEED_PW = "seed-password-long-enough"
+
+
+def test_seed_dev_creates_a_usable_demo_tenant(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from school_api.dev_seed import SEED_PASSWORD_ENV
+
+    monkeypatch.setenv(SEED_PASSWORD_ENV, SEED_PW)
+    assert cli.main(["seed-dev"]) == 0
+    # Running it again changes nothing.
+    assert cli.main(["seed-dev"]) == 1
+
+    owner = login(client, "owner@demo.example.com", SEED_PW)
+    me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {owner}"}).json()
+    tenant_id = me["memberships"][0]["tenant_id"]
+    members = client.get(
+        f"/api/v1/tenants/{tenant_id}/members", headers={"Authorization": f"Bearer {owner}"}
+    ).json()
+    assert members["total"] == 10
+
+    parent = login(client, "parent1@demo.example.com", SEED_PW)
+    kids = client.get(
+        f"/api/v1/tenants/{tenant_id}/my-children", headers={"Authorization": f"Bearer {parent}"}
+    ).json()
+    assert sorted(k["display_name"] for k in kids) == ["دانش‌آموز دو", "دانش‌آموز یک"]
+
+    # A teacher in one school cannot list members of the tenant's other school.
+    teacher = login(client, "teacher3@demo.example.com", SEED_PW)
+    seen = client.get(
+        f"/api/v1/tenants/{tenant_id}/members", headers={"Authorization": f"Bearer {teacher}"}
+    )
+    assert seen.status_code == 403
+
+
+def test_seed_dev_refuses_outside_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    from school_api.core.config import get_settings
+    from school_api.dev_seed import SEED_PASSWORD_ENV
+
+    monkeypatch.setenv(SEED_PASSWORD_ENV, SEED_PW)
+    monkeypatch.setenv("SCHOOL_ENVIRONMENT", "staging")
+    monkeypatch.setenv("SCHOOL_COOKIE_SECURE", "true")
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["seed-dev"]) == 1
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+def test_grant_app_role_refuses_unsafe_roles(monkeypatch: pytest.MonkeyPatch) -> None:
+    from school_api.core.config import get_settings
+    from school_api.db.session import get_engine, get_sessionmaker
+    from tests.conftest import ADMIN_URL, APP_ROLE
+
+    assert cli.main(["grant-app-role", "--role", "bad;name"]) == 1
+    assert cli.main(["grant-app-role", "--role", "no_such_role_xyz"]) == 1
+    # Run as the schema owner, like the migrate container does.
+    monkeypatch.setenv("SCHOOL_DATABASE_URL", ADMIN_URL)
+    for cached in (get_settings, get_engine, get_sessionmaker):
+        cached.cache_clear()
+    try:
+        assert cli.main(["grant-app-role", "--role", APP_ROLE]) == 0
+        # The superuser that owns the test database is refused: RLS would not apply to it.
+        owner = ADMIN_URL.split("://", 1)[1].split(":", 1)[0]
+        assert cli.main(["grant-app-role", "--role", owner]) == 1
+    finally:
+        get_engine().dispose()
+        monkeypatch.undo()
+        for cached in (get_settings, get_engine, get_sessionmaker):
+            cached.cache_clear()
+
+
 def test_bootstrap_admin_stores_the_address_login_will_look_up(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
+from zoneinfo import available_timezones
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 from school_api.core.security import MIN_PASSWORD_LENGTH
 from school_api.modules.tenancy.models import SLUG_PATTERN
@@ -48,11 +49,86 @@ class TenantPage(BaseModel):
     offset: int
 
 
+# --- Phase C ------------------------------------------------------------------------------
+
+Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
+TenantRole = Literal[
+    "organization_owner",
+    "organization_admin",
+    "school_admin",
+    "principal",
+    "vice_principal",
+    "teacher",
+    "student",
+    "parent_guardian",
+    "counselor",
+    "content_manager",
+    "auditor",
+]
+
+
+class TenantAccessOut(BaseModel):
+    """What the caller may do in this tenant; the UI uses it only to decide what to show."""
+
+    tenant: "TenantOut"
+    roles: list[str]
+    permissions: list[str]
+    school_ids: list[uuid.UUID]
+    # Schools where the caller may add or change members; null = every school in the tenant.
+    # Derived from the effective permission scope, not from which memberships carry a school.
+    member_school_ids: list[uuid.UUID] | None
+    via_support_grant: bool
+
+
+class SchoolCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Name
+    code: Slug
+    timezone: Annotated[str, StringConstraints(min_length=3, max_length=64)] = "Asia/Tehran"
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_zone(cls, v: str) -> str:
+        if v not in available_timezones():
+            raise ValueError("unknown IANA time zone")
+        return v
+
+
+class SchoolOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    code: str
+    timezone: str
+    status: str
+    created_at: datetime
+
+
+class MemberCreate(BaseModel):
+    """Add a person to the tenant. Creates the user if the email is new."""
+
+    model_config = ConfigDict(extra="forbid")
+    email: Annotated[EmailStr, Field(max_length=320)]
+    display_name: Name
+    role: TenantRole
+    school_id: uuid.UUID | None = None
+    initial_password: Annotated[
+        str | None, Field(default=None, min_length=MIN_PASSWORD_LENGTH, max_length=1024)
+    ] = None
+
+
+class MemberStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["active", "suspended"]
+
+
 class MemberOut(BaseModel):
+    membership_id: uuid.UUID
     user_id: uuid.UUID
     email: str
     display_name: str
     role: str
+    school_id: uuid.UUID | None
     status: str
 
 
@@ -61,3 +137,53 @@ class MemberPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class MemberCreated(BaseModel):
+    member: MemberOut
+    user_created: bool
+
+
+class GuardianRelationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    guardian_user_id: uuid.UUID
+    student_user_id: uuid.UUID
+    relationship: Literal["mother", "father", "legal_guardian", "other"]
+
+
+class GuardianRelationOut(BaseModel):
+    id: uuid.UUID
+    guardian_user_id: uuid.UUID
+    guardian_name: str
+    student_user_id: uuid.UUID
+    student_name: str
+    relationship: str
+    status: str
+    created_at: datetime
+
+
+class ChildOut(BaseModel):
+    """What a guardian sees about a child at this stage: identity and school only."""
+
+    student_user_id: uuid.UUID
+    display_name: str
+    relationship: str
+    school_ids: list[uuid.UUID]
+
+
+class SupportGrantCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    support_user_email: Annotated[EmailStr, Field(max_length=320)]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
+    duration_hours: Annotated[int, Field(ge=1, le=720)]
+
+
+class SupportGrantOut(BaseModel):
+    id: uuid.UUID
+    support_user_id: uuid.UUID
+    support_user_email: str
+    reason: str
+    created_at: datetime
+    expires_at: datetime
+    revoked_at: datetime | None
+    active: bool

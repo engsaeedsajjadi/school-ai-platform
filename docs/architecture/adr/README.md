@@ -14,3 +14,5 @@
 | [0007](0007-frontend-toolchain-versions.md) | نسخه TypeScript و ESLint | Accepted |
 | [0008](0008-errors-logging-correlation.md) | error envelope، لاگ و correlation id | Accepted |
 | [0009](0009-platform-operators-no-implicit-tenant-access.md) | اپراتور پلتفرم بدون دسترسی ضمنی به داده tenant | Accepted |
+| [0010](0010-mfa-totp.md) | ورود دومرحله‌ای TOTP و رمزنگاری راز | Accepted |
+| [0011](0011-time-bound-support-access.md) | دسترسی زمان‌دار پشتیبانی با اجازه tenant | Accepted |

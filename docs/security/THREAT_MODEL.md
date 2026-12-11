@@ -1,6 +1,6 @@
-# Threat Model (نسخه اولیه)
+# Threat Model
 
-تاریخ: 2026-12-10 — روش: STRIDE روی جریان‌های موجود، به‌علاوه تهدیدهای شناخته‌شده فازهای بعد.
+تاریخ: 2026-12-10 (به‌روزرسانی فاز C) — روش: STRIDE روی جریان‌های موجود، به‌علاوه تهدیدهای شناخته‌شده فازهای بعد.
 وضعیت هر کنترل: **پیاده و تست‌شده** / **پیاده** / **برنامه‌ریزی‌شده (فاز)**.
 
 ## 1. دارایی‌ها
@@ -29,16 +29,16 @@ Operator ──CLI (school-api)──> PostgreSQL
 | S1 | حدس رمز / credential stuffing | Argon2id؛ ۵ شکست/حساب و ۳۰/IP در ۱۵ دقیقه؛ پیام خطای یکسان؛ زمان پاسخ یکسان برای حساب ناموجود | پیاده و تست‌شده |
 | S2 | سرقت refresh token | HttpOnly + SameSite=Strict + Path محدود؛ rotation؛ reuse ← revoke کل session + audit | پیاده و تست‌شده |
 | S3 | جعل JWT | HS256 با secret ≥ ۳۲ نویسه از env؛ بررسی iss/aud/exp/typ؛ session زنده در DB | پیاده و تست‌شده |
-| S4 | تصاحب حساب مدیر | MFA برای مدیران؛ هشدار ورود از دستگاه جدید | برنامه‌ریزی‌شده (C) |
-| S5 | قفل کردن عمدی حساب مدیر با تلاش‌های ناموفق | backoff تدریجی/CAPTCHA/MFA به‌جای قفل سخت | برنامه‌ریزی‌شده (C)؛ ریسک باز |
+| S4 | تصاحب حساب مدیر | TOTP (RFC 6238) با راز رمزشده AES-256-GCM؛ جلوگیری از replay؛ محدودیت تلاش؛ سیاست `mfa_required_for_admins` (در production اجباری) | پیاده و تست‌شده؛ هشدار دستگاه جدید و کدهای بازیابی: باز |
+| S5 | قفل کردن عمدی حساب مدیر با تلاش‌های ناموفق | قفل ۱۵ دقیقه‌ای فعلی؛ MFA تصاحب را سخت می‌کند ولی قفل را نه. backoff تدریجی/CAPTCHA | ریسک باز (تصمیم مالک محصول) |
 | S6 | جعل IP در `X-Forwarded-For` برای دور زدن محدودیت IP، یا یک سطل IP مشترک برای همه کاربران پشت web | پراکسی لبه (Caddy) سرآیند را با نشانی اتصال بازنویسی می‌کند و مقدار کاربر را دور می‌ریزد؛ Next.js آن را عبور می‌دهد (بدون افزودن)؛ uvicorn فقط به `FORWARDED_ALLOW_IPS` (شبکه compose) اعتماد می‌کند؛ web منتشر نمی‌شود؛ محدودیت حساب مستقل از IP | پیاده؛ رفتار Caddy و Next با سرور echo آزموده شد |
 | T1 | دستکاری audit log | trigger دیتابیس UPDATE/DELETE/TRUNCATE را رد می‌کند | پیاده و تست‌شده |
 | T2 | دستکاری `tenant_id` در درخواست | tenant از body پذیرفته نمی‌شود (`extra=forbid`)؛ path فقط با membership معتبر | پیاده و تست‌شده |
 | T3 | migration مخرب/ناقص | `alembic check` و round-trip downgrade/upgrade در تست؛ مدل = migration | پیاده و تست‌شده |
 | R1 | انکار عملیات حساس | audit برای login (موفق/ناموفق)، logout، reuse، ایجاد tenant، اعطای نقش، رد دسترسی؛ همراه correlation id | پیاده و تست‌شده |
 | I1 | نشت داده بین tenantها (IDOR) | `require_tenant_permission` مرکزی؛ 404 یکسان؛ تست منفی برای هر endpoint | پیاده و تست‌شده |
-| I2 | باگ query که فیلتر tenant را جا بیندازد | PostgreSQL RLS به‌عنوان لایه دوم | برنامه‌ریزی‌شده (C)؛ ریسک باز |
-| I3 | دسترسی اپراتور پلتفرم به داده مدرسه | بدون دسترسی ضمنی (ADR-0009)؛ support access زمان‌دار | پیاده و تست‌شده / زمان‌دار: C |
+| I2 | باگ query که فیلتر tenant را جا بیندازد | PostgreSQL RLS (ENABLE + FORCE) روی schools، memberships، guardian_student_relations، support_access_grants؛ API با نقش غیر superuser و بدون BYPASSRLS؛ `app.tenant_id` با `set_config(..., true)` فقط در همان تراکنش | پیاده و تست‌شده؛ جدول‌های tenants/users/audit هنوز RLS ندارند |
+| I3 | دسترسی اپراتور پلتفرم به داده مدرسه | بدون دسترسی ضمنی (ADR-0009)؛ support grant صریح، زمان‌دار (حداکثر ۷۲ ساعت)، فقط‌خواندنی، قابل لغو، هر استفاده audit (ADR-0011) | پیاده و تست‌شده |
 | I4 | نشت رمز در لاگ یا پاسخ خطا | validation مقدار ورودی را بازتاب نمی‌دهد؛ access log بدون body؛ audit بدون رمز | پیاده و تست‌شده |
 | I5 | افشای اطلاعات زیرساخت در health | فقط ok/fail برای هر مؤلفه، بدون hostname و متن خطا | پیاده |
 | I6 | PII کودک به AI provider خارجی | policy engine، redaction، تأیید صریح tenant | برنامه‌ریزی‌شده (H) |
@@ -49,9 +49,13 @@ Operator ──CLI (school-api)──> PostgreSQL
 | D3 | DoS عمومی، اتصال هم‌زمان کلاس زنده | rate limit سراسری در لبه، تست بار | برنامه‌ریزی‌شده (F، I) |
 | E1 | ارتقای نقش (مالک tenant ← پلتفرم) | permissionهای پلتفرم فقط از `users.platform_role` با check constraint | پیاده و تست‌شده |
 | E2 | انتقال نقش بین tenantها | permission فقط از نقش‌های همان tenant محاسبه می‌شود | پیاده و تست‌شده |
+| E5 | مدیر مدرسه نقش بالاتر یا مدرسه دیگر را اعطا کند | `GRANTABLE_ROLES` + scope مدرسه؛ CHECK دیتابیس برای نقش/مدرسه | پیاده و تست‌شده |
+| E6 | مدیر خودش را تعلیق یا مالک را حذف کند | تغییر membership خود ممنوع؛ owner فقط توسط owner | پیاده و تست‌شده |
+| I9 | ولی داده کودکی که به او مربوط نیست را ببیند | `my-children` فقط از رابطه فعال همان ولی؛ لغو رابطه فوری | پیاده و تست‌شده |
+| I10 | افشای راز TOTP از دیتابیس یا backup | رمزنگاری AES-256-GCM با AAD شناسه کاربر؛ کلید فقط در env/secret manager؛ نبود کلید ← 503 (fail closed) | پیاده و تست‌شده؛ چرخش کلید: باز |
 | E3 | ساخت super admin دوم از مسیر bootstrap | CLI در صورت وجود super admin امتناع می‌کند | پیاده و تست‌شده |
-| E4 | super admin کاربر موجود (مثلاً دانش‌آموز) را مالک tenant جدید کند | فقط دسترسی به همان tenant جدید را می‌دهد؛ audit می‌شود؛ تأیید ایمیل مالک | audit پیاده؛ تأیید: C |
-| X1 | XSS که token را بدزدد | React escaping؛ access token فقط در حافظه؛ refresh غیرقابل‌خواندن؛ CSP برای وب | ۲ مورد اول پیاده؛ CSP وب: C |
+| E4 | super admin یا مدیر tenant کاربر موجود را عضو کند | فقط دسترسی به همان tenant را می‌دهد؛ رمز کاربر موجود تغییر نمی‌کند؛ audit می‌شود؛ تأیید ایمیل کاربر | audit پیاده؛ تأیید ایمیل: باز (provider ایمیل انتخاب نشده) |
+| X1 | XSS که token را بدزدد | React escaping؛ access token فقط در حافظه؛ refresh غیرقابل‌خواندن؛ CSP برای وب | ۲ مورد اول پیاده؛ CSP سخت‌گیر وب: باز (نیاز به nonce در Next.js) |
 | X2 | CSRF روی refresh | SameSite=Strict + هدر `X-Requested-With` + نبود CORS | پیاده و تست‌شده |
 | X3 | clickjacking | `X-Frame-Options: DENY` روی وب و API | پیاده |
 | SC1 | dependency آلوده یا مجوز ناسازگار | lockfile، `--frozen`، pip-audit، pnpm audit، license gate | پیاده (CI) |

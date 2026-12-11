@@ -1,64 +1,21 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import Link from "next/link";
 
+import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
 import { HealthCard } from "@/components/HealthCard";
+import { MfaCard } from "@/components/MfaCard";
 import { TenantAdmin } from "@/components/TenantAdmin";
-import { Button, Card } from "@/components/ui";
+import { Card } from "@/components/ui";
+import type { Membership } from "@/lib/api";
 import { roleLabels } from "@/lib/messages";
 
 export default function HomePage() {
-  const { status, user, signOut, retry } = useAuth();
-  const router = useRouter();
-  const [leaving, setLeaving] = useState(false);
-
-  useEffect(() => {
-    if (status === "anonymous") router.replace("/login");
-  }, [status, router]);
-
-  if (status === "unavailable") {
-    return (
-      <main className="grid min-h-dvh place-items-center px-4">
-        <div className="flex max-w-sm flex-col items-center gap-4 text-center" role="alert">
-          <p className="text-sm">ارتباط با سرور برقرار نشد. ممکن است نشست شما هنوز معتبر باشد؛ دوباره تلاش کنید.</p>
-          <Button onClick={retry}>تلاش دوباره</Button>
-        </div>
-      </main>
-    );
-  }
-
-  if (status !== "authenticated") {
-    return (
-      <main className="grid min-h-dvh place-items-center" role="status">
-        <p className="text-sm text-text-muted">در حال بارگذاری…</p>
-      </main>
-    );
-  }
-
-  const canManageTenants = user.permissions.includes("platform.tenants.create");
-
+  const { updateUser } = useAuth();
   return (
-    <div className="min-h-dvh">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <div>
-            <p className="text-xs font-semibold text-accent">پلتفرم هوشمند مدرسه</p>
-            <p className="text-sm font-bold">{user.display_name}</p>
-          </div>
-          <Button
-            variant="ghost"
-            busy={leaving}
-            onClick={async () => {
-              setLeaving(true);
-              await signOut();
-            }}
-          >
-            خروج
-          </Button>
-        </div>
-      </header>
+    <AppShell>
+      {(user) => (
       <main className="mx-auto grid max-w-5xl gap-5 px-4 py-6 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-5">
           <h1 className="text-xl font-extrabold">پیشخوان</h1>
@@ -74,24 +31,38 @@ export default function HomePage() {
               <p className="text-sm text-text-muted">شما هنوز عضو هیچ مدرسه یا سازمانی نیستید.</p>
             ) : (
               <ul className="flex flex-col gap-2">
-                {user.memberships.map((m) => (
-                  <li
-                    key={`${m.tenant_id}:${m.role}`}
-                    className="flex items-center justify-between rounded-[var(--radius-md)] bg-surface-muted px-3 py-2 text-sm"
-                  >
-                    <span className="font-medium">{m.tenant_name}</span>
-                    <span className="text-text-muted">{roleLabels[m.role] ?? m.role}</span>
+                {groupByTenant(user.memberships).map((g) => (
+                  <li key={g.tenantId}>
+                    <Link
+                      href={`/t/${g.tenantId}`}
+                      className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-surface-muted px-3 py-2 text-sm hover:bg-border"
+                    >
+                      <span className="font-medium">{g.tenantName}</span>
+                      <span className="text-text-muted">{g.roles.map((r) => roleLabels[r] ?? r).join("، ")}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
-          {canManageTenants ? <TenantAdmin /> : null}
+          <MfaCard user={user} onUserChange={updateUser} />
+          {user.permissions.includes("platform.tenants.create") ? <TenantAdmin /> : null}
         </div>
         <aside>
           <HealthCard />
         </aside>
       </main>
-    </div>
+      )}
+    </AppShell>
   );
+}
+
+function groupByTenant(memberships: Membership[]) {
+  const groups = new Map<string, { tenantId: string; tenantName: string; roles: string[] }>();
+  for (const m of memberships) {
+    const g = groups.get(m.tenant_id) ?? { tenantId: m.tenant_id, tenantName: m.tenant_name, roles: [] };
+    if (!g.roles.includes(m.role)) g.roles.push(m.role);
+    groups.set(m.tenant_id, g);
+  }
+  return [...groups.values()];
 }

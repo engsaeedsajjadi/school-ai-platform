@@ -22,6 +22,8 @@ env:
   SCHOOL_JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-000
   SCHOOL_ENVIRONMENT: test
   SCHOOL_COOKIE_SECURE: "false"
+  # base64 of the ASCII text "ci-only-encryption-key-32-bytes!": a public test value.
+  SCHOOL_DATA_ENCRYPTION_KEY: Y2ktb25seS1lbmNyeXB0aW9uLWtleS0zMi1ieXRlcyE=  # gitleaks:allow
 
 jobs:
   api:
@@ -118,14 +120,25 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
-      - name: Migrate and create the platform admin
+      - name: Create the runtime role, migrate, grant, create the platform admin
         working-directory: apps/api
+        env:
+          PGHOST: localhost
+          PGPASSWORD: school_ci
+          POSTGRES_USER: school
+          POSTGRES_DB: school_test
+          SCHOOL_APP_DB_USER: school_app
+          SCHOOL_APP_DB_PASSWORD: school_app_ci_only
         run: |
+          sh ../../deploy/postgres/init/10-app-role.sh
           uv sync --frozen --no-dev
           uv run --no-dev alembic upgrade head
+          uv run --no-dev school-api grant-app-role --role school_app
           SCHOOL_BOOTSTRAP_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" uv run --no-dev school-api bootstrap-admin --email "$E2E_ADMIN_EMAIL" --display-name "E2E Admin"
-      - name: Start API
+      - name: Start API (as the non-superuser runtime role, so RLS applies)
         working-directory: apps/api
+        env:
+          SCHOOL_DATABASE_URL: postgresql+psycopg://school_app:school_app_ci_only@localhost:5432/school_test
         run: |
           nohup uv run --no-dev uvicorn school_api.asgi:app --port 8000 > /tmp/api.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8000/api/v1/platform/health/ready && break; sleep 1; done
