@@ -10,11 +10,13 @@
 ```bash
 cp .env.example .env
 # SCHOOL_JWT_SECRET و POSTGRES_PASSWORD را پر کنید، مثلاً: openssl rand -base64 48
-docker compose up --build -d          # postgres، valkey، migrate، api، web
+docker compose up --build -d          # postgres، valkey، migrate، api، web، edge (Caddy)
 docker compose exec -e SCHOOL_BOOTSTRAP_ADMIN_PASSWORD='<رمز ≥ 12 نویسه>' api \
   school-api bootstrap-admin --email admin@example.com --display-name "مدیر پلتفرم"
 ```
-سپس http://localhost:3000 را باز کنید. همه پورت‌ها فقط روی `127.0.0.1` باز می‌شوند.
+سپس http://localhost:8080 را باز کنید. مرورگر فقط از پراکسی لبه (Caddy) وارد می‌شود؛ web منتشر نمی‌شود. همه پورت‌ها فقط روی `127.0.0.1` باز می‌شوند (`EDGE_BIND`، `EDGE_HTTP_PORT`).
+
+در production متغیر `SITE_ADDRESS` را نام دامنه بگذارید (مثلاً `school.example.ir`) و `EDGE_BIND=0.0.0.0`، `EDGE_HTTP_PORT=80`، `EDGE_HTTPS_PORT=443`؛ Caddy گواهی TLS را خودکار می‌گیرد و تمدید می‌کند. پراکسی لبه `X-Forwarded-For` را با نشانی واقعی کاربر بازنویسی می‌کند (مقدار ارسالی کاربر دور ریخته می‌شود)، web آن را به API می‌رساند و API فقط از داخل شبکه compose به آن اعتماد می‌کند؛ پس محدودیت ورود هر کاربر جدا شمرده می‌شود و قابل جعل نیست. web به‌تنهایی این سرآیند را نمی‌سازد و مقدار کاربر را عبور می‌دهد، پس web را هرگز بدون پراکسی لبه منتشر نکنید.
 
 > وضعیت: فایل Compose با `docker compose config` اعتبارسنجی شده، ولی در محیطی که این مرحله ساخته شد Docker daemon نبود و `up --build` اجرا نشده است. اولین اجرای واقعی را در `docs/EXECUTION_STATUS.md` ثبت کنید.
 

@@ -48,7 +48,7 @@ scripts/    ابزارهای CI (license gate)
 ## شروع سریع
 ```bash
 cp .env.example .env   # secretها را پر کنید
-docker compose up --build -d
+docker compose up --build -d   # سپس http://localhost:8080
 ```
 جزئیات و روش توسعه بدون Docker: [LOCAL_SETUP](docs/operations/LOCAL_SETUP.md).
 
