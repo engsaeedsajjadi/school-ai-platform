@@ -35,7 +35,7 @@ REVIEWED = {
 IGNORED_PACKAGES = {"school-api", "pip-licenses", "prettytable", "wcwidth"}
 ALIASES = {
     "MIT License": "MIT", "Apache Software License": "Apache-2.0",
-    "Apache License 2.0": "Apache-2.0", "BSD License": "BSD-3-Clause",
+    "Apache License 2.0": "Apache-2.0", "Apache 2.0": "Apache-2.0", "BSD License": "BSD-3-Clause",
     "The Unlicense (Unlicense)": "Unlicense", "ISC License (ISCL)": "ISC",
     # defusedxml: the PSF License Agreement, an allowed permissive license.
     "PSFL": "PSF-2.0", "Python Software Foundation License": "PSF-2.0",
@@ -43,10 +43,19 @@ ALIASES = {
 
 
 def _ids(expr: str) -> list[list[str]]:
-    """Split 'A OR B' alternatives and '; '-separated classifier lists into SPDX ids."""
+    """Split 'A OR B' alternatives into lists of SPDX ids that must all be allowed: 'A AND B'
+    terms and '; '-separated classifier lists (pip-licenses' mixed format)."""
     alternatives = re.split(r"\s+OR\s+", expr.strip("() "))
-    return [[ALIASES.get(p.strip(), p.strip()) for p in alt.split(";") if p.strip()]
+    return [[_id(p) for p in re.split(r";|\s+AND\s+", alt) if p.strip("() ")]
             for alt in alternatives]
+
+
+def _id(term: str) -> str:
+    term = term.strip()
+    if term in ALIASES:
+        return ALIASES[term]
+    bare = term.strip("() ")
+    return ALIASES.get(bare, bare)
 
 
 def ok(name: str, expr: str) -> bool:
