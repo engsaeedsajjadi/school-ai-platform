@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # Assignment files (phase 6): per file, and files per send.
     assignment_max_upload_mb: int = Field(default=25, ge=1, le=500)
     assignment_max_files: int = Field(default=10, ge=1, le=50)
+    # Answers that reach the API this long after an exam attempt's deadline still count
+    # (they left the device in time); later ones are refused.
+    exam_grace_seconds: int = Field(default=30, ge=0, le=300)
 
     log_level: str = "INFO"
 

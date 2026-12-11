@@ -22,6 +22,17 @@ from school_api.modules.assignments.models import (
     SubmissionVersion,
 )
 from school_api.modules.audit.models import AuditEvent
+from school_api.modules.exams.models import (
+    Exam,
+    ExamAnswer,
+    ExamAttempt,
+    ExamQuestion,
+    ExamScoreEvent,
+    Question,
+    QuestionBank,
+    QuestionCategory,
+    QuestionImage,
+)
 from school_api.modules.grading.models import (
     Grade,
     GradeCriterionScore,
@@ -84,6 +95,11 @@ __all__ = [
     "Course",
     "CurriculumUnit",
     "Enrollment",
+    "Exam",
+    "ExamAnswer",
+    "ExamAttempt",
+    "ExamQuestion",
+    "ExamScoreEvent",
     "Field",
     "Grade",
     "GradeCriterionScore",
@@ -97,6 +113,10 @@ __all__ = [
     "LearningPathItem",
     "Membership",
     "Organization",
+    "Question",
+    "QuestionBank",
+    "QuestionCategory",
+    "QuestionImage",
     "Region",
     "Rubric",
     "RubricCriterion",

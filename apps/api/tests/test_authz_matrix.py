@@ -88,7 +88,7 @@ def test_tenant_endpoints_by_role(role: str, client: TestClient, db: Session) ->
     assert client.get(f"{base}/sync/changes", headers=h).status_code == 200
     # Phase 6: assignments and rubrics need an assessment permission; one's own assignments
     # are open to every member (what they see comes from their classes).
-    for path in ("/assignments", "/rubrics", "/assignment-report"):
+    for path in ("/assignments", "/rubrics", "/assignment-report", "/exams", "/question-banks"):
         assert client.get(f"{sbase}{path}", headers=h).status_code == (
             200 if role in ASSESSMENT_ACCESS else 403
         ), (role, path)
@@ -99,5 +99,6 @@ def test_tenant_endpoints_by_role(role: str, client: TestClient, db: Session) ->
     )
     assert rubric.status_code == (201 if role in ASSESSMENT_ACCESS else 403), rubric.text
     assert client.get(f"{base}/my-assignments", headers=h).status_code == 200
+    assert client.get(f"{base}/my-exams", headers=h).status_code == 200
     for path in ("/api/v1/platform/tenants",):
         assert client.get(path, headers=h).status_code == 403
