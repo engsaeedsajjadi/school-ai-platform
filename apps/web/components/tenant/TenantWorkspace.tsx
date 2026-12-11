@@ -30,6 +30,8 @@ import { assignableSchools, validateMember, validateSchool, validateSupportGrant
 import { AcademicsSection } from "./AcademicsSection";
 import { AssignmentsSection } from "./AssignmentsSection";
 import { ExamsSection } from "./ExamsSection";
+import { LiveSection } from "./LiveSection";
+import { MyLiveSection } from "./MyLiveSection";
 import { ContentSection } from "./ContentSection";
 import { MyAssignmentsSection } from "./MyAssignmentsSection";
 import { MyExamsSection } from "./MyExamsSection";
@@ -141,6 +143,10 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       {can("assessment.manage") || can("assessment.author") ? (
         <AssignmentsSection tenantId={tenantId} schools={schoolList} canManage={can("assessment.manage")} />
       ) : null}
+      {can("live.manage") || can("live.host") ? (
+        <LiveSection tenantId={tenantId} schools={schoolList} canManage={can("live.manage")} />
+      ) : null}
+      {a.roles.some((r) => r === "teacher" || r === "student") ? <MyLiveSection tenantId={tenantId} /> : null}
       {can("assessment.manage") || can("assessment.author") ? (
         <ExamsSection tenantId={tenantId} schools={schoolList} canManage={can("assessment.manage")} />
       ) : null}
