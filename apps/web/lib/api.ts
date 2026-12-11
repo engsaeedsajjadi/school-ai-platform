@@ -172,6 +172,39 @@ export type ConsentRecord = {
   created_at: string;
 };
 
+export type ReportCounts = {
+  students: number;
+  teachers: number;
+  classrooms: number;
+  enrollments: number;
+  unenrolled_students: number;
+  classrooms_without_teacher: number;
+  guardians_verified: number;
+  guardians_pending: number;
+};
+
+export type ReportOverview = {
+  generated_at: string;
+  tenant_wide: boolean;
+  totals: ReportCounts;
+  regions: {
+    region_id: string;
+    name: string;
+    kind: RegionKind;
+    parent_id: string | null;
+    school_count: number;
+    counts: ReportCounts;
+  }[];
+  schools: {
+    school_id: string;
+    name: string;
+    code: string;
+    region_id: string | null;
+    has_active_year: boolean;
+    counts: ReportCounts;
+  }[];
+};
+
 export type Child = {
   student_user_id: string;
   display_name: string;
@@ -529,6 +562,7 @@ export const api = {
       body: JSON.stringify(input),
     }),
   consentHistory: (tenantId: string) => request<ConsentRecord[]>(`${t(tenantId)}/consents`),
+  reportOverview: (tenantId: string) => request<ReportOverview>(`${t(tenantId)}/reports/overview`),
   personProfile: (tenantId: string, userId: string) =>
     request<PersonProfile>(`${t(tenantId)}/people/${encodeURIComponent(userId)}/profile`),
   saveStudentProfile: (tenantId: string, userId: string, input: StudentProfile) =>

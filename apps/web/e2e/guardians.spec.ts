@@ -113,4 +113,14 @@ test("a guardian sees the child only after verification, then records consent", 
   const history = page.getByRole("region", { name: "سابقه رضایت‌های اولیا" });
   await expect(history.getByRole("table")).toContainText("ضبط کلاس آنلاین");
   await expect(history.getByRole("table")).toContainText("رضایت داده شده");
+
+  // The management report counts the student and the verified guardian, without names.
+  const report = page.getByRole("region", { name: "گزارش‌های مدیریتی" });
+  const schoolRow = report.getByRole("table", { name: "گزارش مدارس" }).getByRole("row", { name: /دبستان آزمایشی/ });
+  await expect(schoolRow).toBeVisible();
+  await expect(schoolRow.getByRole("cell").nth(1)).toHaveText("۱"); // students
+  await expect(schoolRow.getByRole("cell").nth(7)).toHaveText("۱"); // verified guardians
+  await expect(report).not.toContainText("دانش‌آموز آزمایشی");
+  const reportWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(reportWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
 });

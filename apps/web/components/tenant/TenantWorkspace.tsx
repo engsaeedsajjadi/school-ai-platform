@@ -30,6 +30,7 @@ import { AcademicsSection } from "./AcademicsSection";
 import { ChildrenSection, ConsentHistorySection, GuardiansSection } from "./GuardiansSection";
 import { ImportsSection } from "./ImportsSection";
 import { ProfilePanel } from "./ProfilePanel";
+import { ReportsSection } from "./ReportsSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
@@ -73,6 +74,7 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
         </Alert>
       ) : null}
       {can("guardian.children.read") ? <ChildrenSection tenantId={tenantId} /> : null}
+      {can("reports.read") ? <ReportsSection tenantId={tenantId} /> : null}
       <SchoolsSection
         tenantId={tenantId}
         schools={schools}

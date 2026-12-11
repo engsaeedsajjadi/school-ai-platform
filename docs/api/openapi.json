@@ -424,6 +424,53 @@
         "title": "ConsentStateOut",
         "type": "object"
       },
+      "Counts": {
+        "description": "Aggregates only: no names, no identifiers of people.",
+        "properties": {
+          "classrooms": {
+            "default": 0,
+            "title": "Classrooms",
+            "type": "integer"
+          },
+          "classrooms_without_teacher": {
+            "default": 0,
+            "title": "Classrooms Without Teacher",
+            "type": "integer"
+          },
+          "enrollments": {
+            "default": 0,
+            "title": "Enrollments",
+            "type": "integer"
+          },
+          "guardians_pending": {
+            "default": 0,
+            "title": "Guardians Pending",
+            "type": "integer"
+          },
+          "guardians_verified": {
+            "default": 0,
+            "title": "Guardians Verified",
+            "type": "integer"
+          },
+          "students": {
+            "default": 0,
+            "title": "Students",
+            "type": "integer"
+          },
+          "teachers": {
+            "default": 0,
+            "title": "Teachers",
+            "type": "integer"
+          },
+          "unenrolled_students": {
+            "default": 0,
+            "title": "Unenrolled Students",
+            "type": "integer"
+          }
+        },
+        "title": "Counts",
+        "type": "object"
+      },
       "EnrollmentCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1479,6 +1526,45 @@
         "title": "MyClassOut",
         "type": "object"
       },
+      "Overview": {
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/RegionReport"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "schools": {
+            "items": {
+              "$ref": "#/components/schemas/SchoolReport"
+            },
+            "title": "Schools",
+            "type": "array"
+          },
+          "tenant_wide": {
+            "title": "Tenant Wide",
+            "type": "boolean"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Counts"
+          }
+        },
+        "required": [
+          "generated_at",
+          "tenant_wide",
+          "totals",
+          "regions",
+          "schools"
+        ],
+        "title": "Overview",
+        "type": "object"
+      },
       "PasswordChange": {
         "additionalProperties": false,
         "properties": {
@@ -1700,6 +1786,52 @@
         "title": "RegionOut",
         "type": "object"
       },
+      "RegionReport": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "region_id": {
+            "format": "uuid",
+            "title": "Region Id",
+            "type": "string"
+          },
+          "school_count": {
+            "title": "School Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "region_id",
+          "name",
+          "kind",
+          "parent_id",
+          "school_count",
+          "counts"
+        ],
+        "title": "RegionReport",
+        "type": "object"
+      },
       "SchoolCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1814,6 +1946,52 @@
           "region_id"
         ],
         "title": "SchoolRegionUpdate",
+        "type": "object"
+      },
+      "SchoolReport": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "has_active_year": {
+            "title": "Has Active Year",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "region_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Id"
+          },
+          "school_id": {
+            "format": "uuid",
+            "title": "School Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "school_id",
+          "name",
+          "code",
+          "region_id",
+          "has_active_year",
+          "counts"
+        ],
+        "title": "SchoolReport",
         "type": "object"
       },
       "StudentProfileIn": {
@@ -6775,6 +6953,95 @@
         "summary": "Create Region",
         "tags": [
           "tenants"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/reports/overview": {
+      "get": {
+        "description": "Aggregate counts for each school, region and the tenant, limited to the caller's scope.",
+        "operationId": "overview_api_v1_tenants__tenant_id__reports_overview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Overview",
+        "tags": [
+          "reports"
         ]
       }
     },
