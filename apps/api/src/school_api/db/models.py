@@ -15,6 +15,17 @@ from school_api.modules.audit.models import AuditEvent
 from school_api.modules.identity.models import AuthSession, User
 from school_api.modules.imports.models import ImportBatch, ImportRow
 from school_api.modules.jobs.models import BackgroundJob
+from school_api.modules.lms.models import (
+    Content,
+    ContentAudience,
+    ContentDownload,
+    ContentNote,
+    ContentProgress,
+    ContentVersion,
+    LearningPath,
+    LearningPathItem,
+    SyncOperation,
+)
 from school_api.modules.planning.models import (
     Course,
     CurriculumUnit,
@@ -42,6 +53,12 @@ __all__ = [
     "Base",
     "Classroom",
     "ConsentRecord",
+    "Content",
+    "ContentAudience",
+    "ContentDownload",
+    "ContentNote",
+    "ContentProgress",
+    "ContentVersion",
     "Course",
     "CurriculumUnit",
     "Enrollment",
@@ -51,6 +68,8 @@ __all__ = [
     "Holiday",
     "ImportBatch",
     "ImportRow",
+    "LearningPath",
+    "LearningPathItem",
     "Membership",
     "Organization",
     "Region",
@@ -60,6 +79,7 @@ __all__ = [
     "StudentProfile",
     "Subject",
     "SupportAccessGrant",
+    "SyncOperation",
     "TeacherAssignment",
     "TeacherProfile",
     "Tenant",

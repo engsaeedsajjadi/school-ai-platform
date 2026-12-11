@@ -28,6 +28,7 @@ import {
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
 import { AcademicsSection } from "./AcademicsSection";
+import { ContentSection } from "./ContentSection";
 import { ChildrenSection, ConsentHistorySection, GuardiansSection } from "./GuardiansSection";
 import { ImportsSection } from "./ImportsSection";
 import { MyTimetableSection, PlanningSection } from "./PlanningSection";
@@ -92,6 +93,19 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       {a.roles.some((r) => r === "teacher" || r === "student") ? (
         <MyTimetableSection tenantId={tenantId} schools={schoolList} />
       ) : null}
+      {a.roles.some((r) => r === "teacher" || r === "student") ? (
+        <Card title={tr("یادگیری من", "My learning")}>
+          <p className="text-sm">
+            {tr(
+              "محتوای کلاس‌ها، مسیرهای یادگیری و یادداشت‌های شما؛ با ذخیره برای آفلاین، بدون اینترنت هم در دسترس است.",
+              "Your classes' content, learning paths and notes; keep items offline to use them without internet.",
+            )}{" "}
+            <a href={`/learn?tenant=${encodeURIComponent(tenantId)}`} className="text-accent underline">
+              {tr("رفتن به یادگیری من", "Go to my learning")}
+            </a>
+          </p>
+        </Card>
+      ) : null}
       {can("tenant.regions.manage") || (regions.kind === "ok" && regions.data.length > 0 && can("tenant.members.manage")) ? (
         <RegionsSection
           tenantId={tenantId}
@@ -116,6 +130,9 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       ) : null}
       {can("academics.read") ? (
         <PlanningSection tenantId={tenantId} schools={schoolList} canManage={can("academics.planning.manage")} />
+      ) : null}
+      {can("lms.content.manage") || can("lms.content.author") ? (
+        <ContentSection tenantId={tenantId} schools={schoolList} canManage={can("lms.content.manage")} />
       ) : null}
       {can("tenant.members.read") ? (
         <MembersSection

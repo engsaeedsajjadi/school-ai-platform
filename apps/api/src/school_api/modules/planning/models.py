@@ -209,6 +209,10 @@ class CurriculumUnit(SchoolOwned, Base):
             deferrable=True,
             initially="DEFERRED",
         ),
+        # Lets learning content point at a unit of its own course (migration 0009).
+        UniqueConstraint(
+            "tenant_id", "school_id", "course_id", "id", name="uq_curriculum_units_scope_course_id"
+        ),
         CheckConstraint("position >= 1", name="position_positive"),
         CheckConstraint(
             "planned_sessions IS NULL OR planned_sessions BETWEEN 1 AND 200",

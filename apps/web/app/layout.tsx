@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { AuthProvider } from "@/components/AuthProvider";
 import { PreferencesProvider } from "@/components/PreferencesProvider";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import { bootScript } from "@/lib/i18n";
 
 import "./globals.css";
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-dvh antialiased">
         <AuthProvider>
           <PreferencesProvider>{children}</PreferencesProvider>
+          <ServiceWorker />
         </AuthProvider>
       </body>
     </html>

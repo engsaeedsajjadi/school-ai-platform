@@ -19,3 +19,5 @@
 | [0012](0012-background-jobs-postgres-queue.md) | کارهای پس‌زمینه با صف PostgreSQL | Accepted |
 | [0013](0013-ui-kit-i18n-and-theming.md) | کیت رابط، دوزبانگی fa/en و حالت روشن/تیره | Accepted |
 | [0014](0014-timetable-conflicts-in-the-database.md) | تداخل برنامه هفتگی در خود پایگاه داده رد می‌شود | Accepted |
+| [0015](0015-object-storage-seaweedfs.md) | ذخیره فایل محتوا در object storage سازگار با S3 (SeaweedFS) | Accepted |
+| [0016](0016-offline-sync.md) | یادگیری آفلاین، همگام‌سازی idempotent و حل تعارض | Accepted |

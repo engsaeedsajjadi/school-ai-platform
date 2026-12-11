@@ -24,6 +24,12 @@ env:
   SCHOOL_COOKIE_SECURE: "false"
   # base64 of the ASCII text "ci-only-encryption-key-32-bytes!": a public test value.
   SCHOOL_DATA_ENCRYPTION_KEY: Y2ktb25seS1lbmNyeXB0aW9uLWtleS0zMi1ieXRlcyE=  # gitleaks:allow
+  # Throwaway S3-compatible store (SeaweedFS, ADR-0015) started by the jobs below.
+  SEAWEEDFS_IMAGE: chrislusf/seaweedfs:4.57
+  SCHOOL_STORAGE_ENDPOINT_URL: http://localhost:8333
+  SCHOOL_STORAGE_BUCKET: school-content
+  SCHOOL_STORAGE_ACCESS_KEY: ci-only-access-key  # gitleaks:allow
+  SCHOOL_STORAGE_SECRET_KEY: ci-only-secret-key-not-used-anywhere-else  # gitleaks:allow
 
 jobs:
   api:
@@ -51,6 +57,9 @@ jobs:
         working-directory: apps/api
     steps:
       - uses: actions/checkout@v7
+      - name: Start object storage (SeaweedFS S3 API)
+        working-directory: .
+        run: sh scripts/ci-start-seaweedfs.sh
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
@@ -61,6 +70,9 @@ jobs:
       - run: uv run mypy tests
       - run: uv run alembic upgrade head && uv run alembic check
       - run: uv run pytest
+        env:
+          # Storage tests fail instead of skipping when the store is missing.
+          SCHOOL_TEST_REQUIRE_STORAGE: "1"
 
   web:
     name: Web (lint, types, unit tests, build)
@@ -110,6 +122,8 @@ jobs:
       E2E_ADMIN_PASSWORD: e2e-admin-password-ci-only
     steps:
       - uses: actions/checkout@v7
+      - name: Start object storage (SeaweedFS S3 API)
+        run: sh scripts/ci-start-seaweedfs.sh
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
@@ -134,6 +148,7 @@ jobs:
           uv sync --frozen --no-dev
           uv run --no-dev alembic upgrade head
           uv run --no-dev school-api grant-app-role --role school_app
+          uv run --no-dev school-api storage-init
           SCHOOL_BOOTSTRAP_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" uv run --no-dev school-api bootstrap-admin --email "$E2E_ADMIN_EMAIL" --display-name "E2E Admin"
       - name: Start API (as the non-superuser runtime role, so RLS applies)
         working-directory: apps/api

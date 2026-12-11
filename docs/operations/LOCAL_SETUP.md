@@ -47,7 +47,11 @@ export SCHOOL_REDIS_URL=redis://localhost:6379/0
 export SCHOOL_JWT_SECRET=<32+ random chars>
 export SCHOOL_COOKIE_SECURE=false SCHOOL_ENVIRONMENT=development
 export SCHOOL_DATA_ENCRYPTION_KEY=<openssl rand -base64 32>
+# فایل‌های محتوا (فاز 5، ADR-0015): هر سرویس سازگار با S3؛ در Compose سرویس objectstore (SeaweedFS)
+export SCHOOL_STORAGE_ENDPOINT_URL=http://localhost:8333 SCHOOL_STORAGE_BUCKET=school-content
+export SCHOOL_STORAGE_ACCESS_KEY=<کلید> SCHOOL_STORAGE_SECRET_KEY=<راز>
 uv run alembic upgrade head
+uv run school-api storage-init   # ساخت bucket خصوصی
 # برای اجرای API با RLS واقعی: نقش school_app را بسازید، grant-app-role را اجرا کنید و
 # SCHOOL_DATABASE_URL را برای uvicorn به آن نقش تغییر دهید (مثل docker-compose.yml).
 SCHOOL_BOOTSTRAP_ADMIN_PASSWORD='<رمز>' uv run school-api bootstrap-admin --email admin@example.com --display-name "مدیر پلتفرم"
@@ -69,7 +73,10 @@ cd apps/api
 # (NOSUPERUSER، NOBYPASSRLS) را می‌سازند و API را با آن اجرا می‌کنند تا RLS آزموده شود.
 SCHOOL_TEST_ADMIN_DATABASE_URL=postgresql+psycopg://<user>:<pass>@localhost:5432/school_test \
 SCHOOL_REDIS_URL=redis://localhost:6379/15 \
+SCHOOL_STORAGE_ENDPOINT_URL=http://localhost:8333 SCHOOL_STORAGE_BUCKET=school-test \
+SCHOOL_STORAGE_ACCESS_KEY=<کلید> SCHOOL_STORAGE_SECRET_KEY=<راز> \
   uv run pytest
+# بدون SCHOOL_STORAGE_* تست‌های فایل skip می‌شوند؛ با SCHOOL_TEST_REQUIRE_STORAGE=1 (مثل CI) شکست می‌خورند.
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run mypy tests
 
 # Web
@@ -93,6 +100,7 @@ E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD='<رمز>' pnpm --filter @s
 | `uv run alembic downgrade -1` | برگشت یک migration (فقط پس از backup) |
 | `uv run school-api bootstrap-admin` | ساخت اولین مدیر پلتفرم؛ رمز از `SCHOOL_BOOTSTRAP_ADMIN_PASSWORD` یا prompt |
 | `uv run school-api grant-app-role --role school_app` | دادن دسترسی جدول‌ها به نقش runtime (با آدرس مالک schema اجرا شود؛ superuser/BYPASSRLS را رد می‌کند) |
+| `uv run school-api storage-init` | ساخت bucket خصوصی فایل‌ها (در Compose: سرویس `migrate`) |
 | `uv run school-api seed-dev` | داده نمونه ساختگی؛ فقط development/test؛ رمز از `SCHOOL_SEED_PASSWORD` |
 | `uv run school-api openapi > ../../docs/api/openapi.json` | به‌روزرسانی قرارداد API (تست، هم‌خوانی را بررسی می‌کند) |
 
@@ -111,6 +119,11 @@ E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD='<رمز>' pnpm --filter @s
 | `SCHOOL_MFA_REQUIRED_FOR_ADMINS` | false | در production باید true باشد |
 | `SCHOOL_MFA_CHALLENGE_TTL_SECONDS` / `SCHOOL_MFA_MAX_FAILURES` | 300 / 5 | مرحله دوم ورود |
 | `SCHOOL_SUPPORT_GRANT_MAX_HOURS` | 72 | سقف مدت دسترسی پشتیبانی |
+| `SCHOOL_STORAGE_ENDPOINT_URL` / `_REGION` / `_BUCKET` | — / us-east-1 / — | object storage سازگار با S3؛ بدون آن، endpointهای فایل 503 می‌دهند |
+| `SCHOOL_STORAGE_ACCESS_KEY` / `SCHOOL_STORAGE_SECRET_KEY` | — | از secret manager؛ هرگز در repo |
+| `SCHOOL_CONTENT_MAX_UPLOAD_MB` | 500 | سقف حجم هر فایل |
+| `SCHOOL_FILE_URL_TTL_SECONDS` | 3600 | عمر token دانلود فایل |
+| `SCHOOL_OFFLINE_TTL_DAYS` | 14 | اعتبار فایل ذخیره‌شده برای آفلاین روی دستگاه |
 | `FORWARDED_ALLOW_IPS` | 127.0.0.1 | فقط آدرس reverse proxy/وب |
 
 متغیر وب: `API_INTERNAL_URL` (هنگام **build**، پیش‌فرض `http://localhost:8000`).

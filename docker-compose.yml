@@ -11,6 +11,12 @@ x-api-env: &api-env
   SCHOOL_ENVIRONMENT: ${SCHOOL_ENVIRONMENT:-development}
   SCHOOL_COOKIE_SECURE: ${SCHOOL_COOKIE_SECURE:-false}
   SCHOOL_LOG_LEVEL: ${SCHOOL_LOG_LEVEL:-INFO}
+  # Learning content files (ADR-0015): any S3 API; SeaweedFS below for local and on-prem.
+  SCHOOL_STORAGE_ENDPOINT_URL: ${SCHOOL_STORAGE_ENDPOINT_URL:-http://objectstore:8333}
+  SCHOOL_STORAGE_BUCKET: ${SCHOOL_STORAGE_BUCKET:-school-content}
+  SCHOOL_STORAGE_ACCESS_KEY: ${SCHOOL_STORAGE_ACCESS_KEY:?set SCHOOL_STORAGE_ACCESS_KEY in .env}
+  SCHOOL_STORAGE_SECRET_KEY: ${SCHOOL_STORAGE_SECRET_KEY:?set SCHOOL_STORAGE_SECRET_KEY in .env}
+  SCHOOL_CONTENT_MAX_UPLOAD_MB: ${SCHOOL_CONTENT_MAX_UPLOAD_MB:-500}
 
 services:
   postgres:
@@ -47,19 +53,47 @@ services:
       timeout: 3s
       retries: 20
 
+  # S3-compatible object storage (SeaweedFS, Apache-2.0; ADR-0015). Private: only the API and
+  # worker reach it; browsers get files through the API's signed URLs.
+  objectstore:
+    image: chrislusf/seaweedfs:4.57
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"school","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    environment:
+      S3_ACCESS_KEY: ${SCHOOL_STORAGE_ACCESS_KEY:?set SCHOOL_STORAGE_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${SCHOOL_STORAGE_SECRET_KEY:?set SCHOOL_STORAGE_SECRET_KEY in .env}
+    volumes:
+      - objectdata:/data
+    expose:
+      - "8333"
+    healthcheck:
+      # Any HTTP answer (403 for an anonymous request) means the S3 API is up.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q 403 || wget -q -O /dev/null http://127.0.0.1:8333/"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   migrate:
     build: ./apps/api
     # Migrations run as the schema owner; then the runtime role gets table access.
     command:
       - sh
       - -c
-      - alembic upgrade head && school-api grant-app-role --role "$$SCHOOL_APP_DB_USER"
+      - >-
+        alembic upgrade head && school-api grant-app-role --role "$$SCHOOL_APP_DB_USER"
+        && school-api storage-init
     environment:
       <<: *api-env
       SCHOOL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       SCHOOL_APP_DB_USER: ${SCHOOL_APP_DB_USER:-school_app}
     depends_on:
       postgres:
+        condition: service_healthy
+      objectstore:
         condition: service_healthy
     restart: "no"
 
@@ -121,6 +155,7 @@ services:
       - "${EDGE_BIND:-127.0.0.1}:${EDGE_HTTPS_PORT:-8443}:443"
 
 volumes:
+  objectdata:
   pgdata:
   valkeydata:
   caddydata:

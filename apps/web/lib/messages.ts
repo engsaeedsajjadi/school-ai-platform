@@ -9,6 +9,12 @@ const byCode = localized({
   not_found: "مورد درخواستی پیدا نشد.",
   conflict: "این شناسه قبلاً ثبت شده است.",
   schedule_conflict: "این زنگ با زنگ دیگری از همین برنامه تداخل دارد.",
+  content_in_use: "دانش‌آموزان روی این محتوا پیشرفت ثبت کرده‌اند؛ به‌جای حذف، آن را بایگانی کنید.",
+  unsupported_file_type: "نوع این فایل برای این نوع محتوا پذیرفته نیست.",
+  content_too_large: "حجم فایل از سقف مجاز بارگذاری بیشتر است.",
+  storage_unavailable: "فضای ذخیره فایل در دسترس نیست. با مدیر سامانه تماس بگیرید.",
+  download_not_allowed: "این محتوا برای استفاده آفلاین قابل ذخیره نیست.",
+  download_failed: "دریافت فایل انجام نشد.",
   validation_error: "اطلاعات واردشده معتبر نیست.",
   csrf_check_failed: "درخواست نامعتبر بود. صفحه را دوباره بارگذاری کنید.",
   invalid_code: "کد تأیید درست نیست یا قبلاً استفاده شده است.",
@@ -32,6 +38,12 @@ const byCode = localized({
   not_found: "The requested item was not found.",
   conflict: "This identifier is already registered.",
   schedule_conflict: "This period overlaps another period of the same schedule.",
+  content_in_use: "Learners have progress on this item; archive it instead of deleting it.",
+  unsupported_file_type: "This file type is not accepted for this kind of content.",
+  content_too_large: "The file is larger than the upload limit.",
+  storage_unavailable: "File storage is not available. Contact your system administrator.",
+  download_not_allowed: "This item cannot be kept for offline use.",
+  download_failed: "The file could not be downloaded.",
   validation_error: "The information entered is not valid.",
   csrf_check_failed: "The request was not valid. Reload the page.",
   invalid_code: "The verification code is wrong or has already been used.",
@@ -327,4 +339,14 @@ export const conflictKindLabels = localized(
 export const holidayKindLabels = localized(
   { official: "رسمی", school: "مدرسه" },
   { official: "Official", school: "School" },
+);
+
+export const contentKindLabels = localized(
+  { video: "ویدئو", audio: "صوت", pdf: "PDF", slide: "اسلاید", handout: "جزوه", image: "تصویر", lesson: "درسنامه" },
+  { video: "Video", audio: "Audio", pdf: "PDF", slide: "Slides", handout: "Handout", image: "Image", lesson: "Lesson" },
+);
+
+export const contentStatusLabels = localized(
+  { draft: "پیش‌نویس", published: "منتشرشده", archived: "بایگانی" },
+  { draft: "Draft", published: "Published", archived: "Archived" },
 );

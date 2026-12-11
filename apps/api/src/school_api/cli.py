@@ -144,6 +144,7 @@ def run_worker(once: bool = False) -> int:
 
     from school_api.modules.imports import service as _imports  # noqa: F401  # registers handlers
     from school_api.modules.jobs import service as jobs
+    from school_api.modules.lms import service as _lms  # noqa: F401  # registers handlers
 
     make_session = get_sessionmaker()
     if once:
@@ -153,6 +154,21 @@ def run_worker(once: bool = False) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
     jobs.run_forever(make_session, stop)
+    return 0
+
+
+def storage_init() -> int:
+    """Create the content bucket if it does not exist (idempotent; run at deploy time)."""
+    from school_api.core.config import get_settings
+    from school_api.core.storage import StorageUnavailableError, get_store
+
+    try:
+        store = get_store(get_settings())
+        store.ensure_bucket()
+    except StorageUnavailableError:
+        print("Object storage is not configured or not reachable.", file=sys.stderr)
+        return 1
+    print(f"Bucket {store.bucket} is ready.")
     return 0
 
 
@@ -166,6 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("grant-app-role", help="Grant the runtime DB role access (run as owner)")
     g.add_argument("--role", required=True)
     sub.add_parser("seed-dev", help="Create fake demo data (development/test only)")
+    sub.add_parser("storage-init", help="Create the content bucket if it is missing")
     w = sub.add_parser("worker", help="Run background jobs (imports) until stopped")
     w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
     args = parser.parse_args(argv)
@@ -175,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
         return bootstrap_admin(args.email, args.display_name)
     if args.command == "grant-app-role":
         return grant_app_role(args.role)
+    if args.command == "storage-init":
+        return storage_init()
     if args.command == "seed-dev":
         return seed_dev()
     if args.command == "openapi":

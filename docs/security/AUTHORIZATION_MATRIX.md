@@ -40,6 +40,12 @@
 | `GET /schools/{sid}/calendar` | `tenant.read` + عضویت در همان مدرسه (یا `academics.read` در آن)؛ دانش‌آموز و ولی هم می‌بینند؛ حداکثر ۹۲ روز | 401 | **404** | 404 |
 | `GET /tenants/{id}/my-timetable` | `tenant.read`؛ فقط زنگ‌های برنامه **فعال** که کاربر معلم آن است یا در کلاسش ثبت‌نام فعال دارد؛ برنامه نیمسالی فقط در بازه نیمسال | 401 | **404** | — |
 | `GET /tenants/{id}/my-classes` | `tenant.read`؛ فقط کلاس‌هایی که کاربر درس می‌دهد یا در آن ثبت‌نام فعال دارد (سال غیر بایگانی) | 401 | **404** | — |
+| `GET /schools/{sid}/contents`، `…/contents/{cid}`، `…/versions`، `…/progress-report`، `GET …/learning-paths` | `lms.content.manage` + مدرسه در scope، **یا** `lms.content.author` (معلم: فقط محتوا و مسیرهای خود) | 401 | **404** | 403 |
+| `POST/PATCH/DELETE …/contents`، `POST …/contents/{cid}/versions` (بارگذاری)، `POST/PATCH/DELETE …/learning-paths` | `lms.content.manage` + scope، **یا** `lms.content.author` فقط برای کلاس‌های تخصیص‌یافته به همان معلم و فقط موارد خودش (موارد دیگران: 404) | 401 | **404** | 403 + audit |
+| `GET /tenants/{id}/learning/contents`، `…/{cid}`، `/learning/paths`، `/learning-progress` | `tenant.read`؛ فقط محتوای **منتشرشده**، داخل بازه دسترسی، برای کلاسی که کاربر در آن ثبت‌نام فعال دارد یا معلم آن است | 401 | **404** | 404 |
+| `POST /learning/contents/{cid}/download` | همان قاعده دیدن؛ `purpose=offline` فقط اگر محتوا `downloadable` باشد (وگرنه `403 download_not_allowed`)؛ هر token ثبت می‌شود | 401 | **404** | 404 / 403 |
+| `POST /learning/contents/{cid}/progress`، `POST /sync`، `GET /sync/changes` | `tenant.read`؛ هر عملیات جداگانه با قاعده دیدن سنجیده می‌شود (خارج از دسترس: `rejected`)؛ فقط داده **خود** کاربر | 401 | **404** | — |
+| `GET /api/v1/files/{token}` | token امضاشده (audience `school-ai-platform-files`، یک ساعت) برای همان نسخه فایل، tenant و کاربر؛ بدون token یا منقضی: 404 | 404 | 404 | — |
 
 ## نقش ← permission
 
@@ -143,3 +149,16 @@
 - tenant فقط از path و membership معتبر؛ RLS برای هر جدول tenant-owned در همان migration.
 - Cache، object storage، صف jobها، WebSocket، گزارش‌ها و context هوش مصنوعی هم tenant context معتبر می‌گیرند (بند 15.16 و 21.3 نسخه ۲).
 - برای هر endpoint جدید: تست cross-tenant، تست نقش بدون permission، و تست scope (مدرسه/منطقه/کلاس دیگر).
+
+## نقش ← permissionهای محتوا (فاز 5)
+
+CM = `lms.content.manage`، CA = `lms.content.author` (D-34). دیدن و یادگیری محتوا به permission جدا نیاز ندارد و با ثبت‌نام یا تخصیص سنجیده می‌شود (D-35).
+
+| نقش | CM | CA |
+|---|---|---|
+| organization_owner، organization_admin | ✓ (کل tenant) | ✗ |
+| school_admin، principal، academic_deputy | ✓ (مدرسه خود) | ✗ |
+| content_manager | ✓ (scope خود؛ به‌علاوه `tenant.read` و `academics.read`) | ✗ |
+| teacher | ✗ | ✓ (فقط کلاس‌های خود و موارد خود) |
+| regional_admin، auditor، counselor، student، parent_guardian | ✗ | ✗ |
+
