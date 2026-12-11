@@ -22,3 +22,4 @@
 | [0015](0015-object-storage-seaweedfs.md) | ذخیره فایل محتوا در object storage سازگار با S3 (SeaweedFS) | Accepted |
 | [0016](0016-offline-sync.md) | یادگیری آفلاین، همگام‌سازی idempotent و حل تعارض | Accepted |
 | [0017](0017-assessment-grades-and-submissions.md) | تکلیف، ارسال نسخه‌دار و نمره‌ای که همیشه یک انسان ثبت می‌کند | Accepted |
+| [0018](0018-exams-attempts-and-results.md) | آزمون، پاسخ‌نامه با مهلت سروری، ذخیره نسخه‌دار پاسخ و نتیجه‌ای که معلم آزاد می‌کند | Accepted |

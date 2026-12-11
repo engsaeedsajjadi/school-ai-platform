@@ -8,7 +8,7 @@
 - **تاریخچه حذف نمی‌شود**: ثبت‌نام با `status` و `ended_at` بسته می‌شود؛ `audit_events` فقط قابل افزودن است (trigger).
 - زمان‌ها `timestamptz` در UTC؛ تاریخ‌های تقویمی (شروع/پایان سال و نیمسال) نوع `date` میلادی‌اند و فقط در UI شمسی نمایش داده می‌شوند.
 
-## ERD (فاز 3a، 4، 5 و 6a)
+## ERD (فاز 3a، 4، 5، 6a و 6b)
 
 ```mermaid
 erDiagram
@@ -75,6 +75,16 @@ erDiagram
     assignments ||--o{ grades : "per student"
     grades ||--o{ grade_criterion_scores : ""
     grades ||--o{ grade_events : "append-only"
+    question_banks ||--o{ question_categories : has
+    question_banks ||--o{ questions : has
+    question_banks ||--o{ question_images : has
+    question_categories |o--o{ questions : groups
+    teacher_assignments ||--o{ exams : "set by"
+    exams ||--o{ exam_questions : "snapshot copies"
+    questions |o--o{ exam_questions : "copied from"
+    exams ||--o{ exam_attempts : "per student"
+    exam_attempts ||--o{ exam_answers : "one per question"
+    exam_attempts ||--o{ exam_score_events : "append-only"
 ```
 
 ## قیدهای مهم
@@ -108,9 +118,16 @@ erDiagram
 | `rubric_criteria` | یکتا `(rubric_id, position)`؛ `max_points > 0` | |
 | `grades` | یکتا `(assignment_id, student_user_id)`؛ `graded_by_user_id NOT NULL`؛ `0 <= score <= max_score`؛ `source IN ('assignment')` | نمره انسانی، D-44 |
 | `grade_events` | trigger `grade_events_append_only` هر UPDATE/DELETE را رد می‌کند | تاریخچه نمره |
+| `question_banks` | یکتا `(school_id, title)` | D-46 |
+| `questions` | `kind` و `difficulty` در فهرست مجاز؛ `points > 0`؛ سؤال تصویری بدون `image_id` رد می‌شود؛ index GIN روی `tags` | ADR-0018 |
+| `exams` | FK ترکیبی به تخصیص مثل `assignments`؛ `closes_at > opens_at`؛ مدت ۱ تا ۶۰۰ دقیقه؛ دفعات ۱ تا ۱۰ | ADR-0018 |
+| `exam_questions` | یکتا `(exam_id, position)` با DEFERRABLE (جابه‌جایی ترتیب در یک تراکنش) و `(exam_id, question_id)` | رونوشت سؤال |
+| `exam_attempts` | یکتا `(exam_id, student_user_id, number)`؛ index یکتای جزئی `uq_exam_attempts_one_open`: حداکثر یک attempt `in_progress` برای هر دانش‌آموز | شروع هم‌زمان |
+| `exam_answers` | یکتا `(attempt_id, exam_question_id)`؛ `revision` برای ذخیره نسخه‌دار؛ `manual_points` فقط با `graded_by_user_id` | ADR-0018 |
+| `exam_score_events` | trigger `exam_score_events_append_only` هر UPDATE/DELETE/TRUNCATE را رد می‌کند | تاریخچه نمره آزمون |
 
 ## RLS
-جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`.
+جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`.
 
 ## Migration
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).
