@@ -11,6 +11,13 @@ const byCode = localized({
   schedule_conflict: "این زنگ با زنگ دیگری از همین برنامه تداخل دارد.",
   content_in_use: "دانش‌آموزان روی این محتوا پیشرفت ثبت کرده‌اند؛ به‌جای حذف، آن را بایگانی کنید.",
   unsupported_file_type: "نوع این فایل برای این نوع محتوا پذیرفته نیست.",
+  deadline_passed: "مهلت ارسال این تکلیف گذشته است.",
+  already_graded: "این کار نمره گرفته است و دیگر تغییر نمی‌کند.",
+  assignment_closed: "این تکلیف بسته شده است.",
+  assignment_in_progress: "برای این تکلیف کار ارسال شده است؛ به‌جای حذف، آن را ببندید. گروه‌ها هم دیگر تغییر نمی‌کنند.",
+  grades_exist: "این تکلیف نمره‌دهی شده است؛ نمره کل و روبریک آن دیگر تغییر نمی‌کند.",
+  rubric_in_use: "کاری از این روبریک استفاده می‌کند؛ برای تغییر معیارها یک روبریک تازه بسازید.",
+  not_in_group: "شما هنوز در گروهی برای این تکلیف نیستید. با معلم تماس بگیرید.",
   content_too_large: "حجم فایل از سقف مجاز بارگذاری بیشتر است.",
   storage_unavailable: "فضای ذخیره فایل در دسترس نیست. با مدیر سامانه تماس بگیرید.",
   download_not_allowed: "این محتوا برای استفاده آفلاین قابل ذخیره نیست.",
@@ -40,6 +47,13 @@ const byCode = localized({
   schedule_conflict: "This period overlaps another period of the same schedule.",
   content_in_use: "Learners have progress on this item; archive it instead of deleting it.",
   unsupported_file_type: "This file type is not accepted for this kind of content.",
+  deadline_passed: "The time for sending this work has passed.",
+  already_graded: "This work is graded and can no longer change.",
+  assignment_closed: "This assignment is closed.",
+  assignment_in_progress: "Work was already sent for this assignment; close it instead of deleting it. Groups can no longer change.",
+  grades_exist: "This assignment is graded; its maximum score and rubric can no longer change.",
+  rubric_in_use: "Work uses this rubric; make a new rubric to change its criteria.",
+  not_in_group: "You are not in a group for this work yet. Contact your teacher.",
   content_too_large: "The file is larger than the upload limit.",
   storage_unavailable: "File storage is not available. Contact your system administrator.",
   download_not_allowed: "This item cannot be kept for offline use.",
@@ -349,4 +363,14 @@ export const contentKindLabels = localized(
 export const contentStatusLabels = localized(
   { draft: "پیش‌نویس", published: "منتشرشده", archived: "بایگانی" },
   { draft: "Draft", published: "Published", archived: "Archived" },
+);
+
+export const workStatusLabels = localized(
+  { not_submitted: "ارسال نشده", submitted: "ارسال شده", returned: "برگشت برای اصلاح", graded: "نمره داده شده" },
+  { not_submitted: "Not sent", submitted: "Sent", returned: "Returned for correction", graded: "Graded" },
+);
+
+export const assignmentStatusLabels = localized(
+  { draft: "پیش‌نویس", published: "منتشرشده", closed: "بسته" },
+  { draft: "Draft", published: "Published", closed: "Closed" },
 );

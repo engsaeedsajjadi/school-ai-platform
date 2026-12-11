@@ -1003,6 +1003,242 @@ export const lms = {
     request<Changes>(`${t(tid)}/sync/changes${q({ cursor: cursor ?? undefined })}`),
 };
 
+// --- Assessment: assignments, rubrics, grades (phase 6) ---------------------------------------
+
+/** Scores travel as strings with two decimals ("17.50"). */
+export type AssignmentKind = "individual" | "group";
+export type AssignmentAudience = "class" | "selected";
+export type AssignmentStatus = "draft" | "published" | "closed";
+export type WorkStatus = "not_submitted" | "submitted" | "returned" | "graded";
+export type Person = { user_id: string; display_name: string };
+export type StoredFile = { id: string; file_name: string; mime_type: string; size_bytes: number };
+export type Criterion = { id: string; position: number; title: string; description: string | null; max_points: string };
+export type Rubric = {
+  id: string;
+  school_id: string;
+  title: string;
+  description: string | null;
+  archived: boolean;
+  created_by_user_id: string | null;
+  in_use: boolean;
+  max_points: string;
+  criteria: Criterion[];
+  row_version: number;
+};
+export type RubricInput = {
+  title: string;
+  description?: string | null;
+  criteria: { title: string; description?: string | null; max_points: number }[];
+};
+export type WorkCounts = { recipients: number; submitted: number; late: number; missing: number; graded: number };
+export type Assignment = {
+  id: string;
+  school_id: string;
+  teacher_assignment_id: string;
+  classroom_id: string;
+  classroom_name: string;
+  subject_id: string;
+  subject_name: string;
+  teacher_user_id: string;
+  teacher_name: string;
+  title: string;
+  instructions: string | null;
+  kind: AssignmentKind;
+  audience: AssignmentAudience;
+  status: AssignmentStatus;
+  due_at: string;
+  accept_late: boolean;
+  late_until: string | null;
+  max_score: string;
+  rubric_id: string | null;
+  published_at: string | null;
+  created_by_user_id: string | null;
+  attachments: StoredFile[];
+  students: { student_user_id: string; display_name: string; note: string | null }[];
+  groups: { id: string; name: string; members: Person[] }[];
+  counts: WorkCounts;
+  row_version: number;
+};
+export type AssignmentInput = {
+  teacher_assignment_id: string;
+  title: string;
+  instructions: string | null;
+  kind: AssignmentKind;
+  audience: AssignmentAudience;
+  due_at: string;
+  accept_late: boolean;
+  late_until: string | null;
+  max_score: number | null;
+  rubric_id: string | null;
+  students: { student_user_id: string; note: string | null }[];
+  groups: { name: string; student_user_ids: string[] }[];
+};
+export type SubmissionVersion = {
+  id: string;
+  version: number;
+  body: string | null;
+  submitted_by_user_id: string;
+  submitted_by_name: string;
+  created_at: string;
+  late: boolean;
+  files: StoredFile[];
+};
+export type WorkRow = {
+  submission_id: string | null;
+  student_user_id: string | null;
+  group_id: string | null;
+  name: string;
+  members: Person[];
+  status: WorkStatus;
+  late: boolean;
+  versions: number;
+  last_submitted_at: string | null;
+  score: string | null;
+};
+export type CriterionScore = { criterion_id: string; points: string; comment: string | null };
+export type Grade = {
+  id: string;
+  student_user_id: string;
+  score: string;
+  max_score: string;
+  feedback: string | null;
+  graded_by_user_id: string;
+  graded_at: string;
+  criteria: CriterionScore[];
+  row_version: number;
+};
+export type GradeEvent = {
+  id: string;
+  grade_id: string;
+  changed_by_user_id: string;
+  created_at: string;
+  old_score: string | null;
+  new_score: string;
+  old_feedback: string | null;
+  new_feedback: string | null;
+  reason: string | null;
+};
+export type Submission = {
+  id: string;
+  assignment_id: string;
+  student_user_id: string | null;
+  group_id: string | null;
+  name: string;
+  members: Person[];
+  status: WorkStatus;
+  late: boolean;
+  current_version: number;
+  first_submitted_at: string;
+  last_submitted_at: string;
+  returned_note: string | null;
+  returned_at: string | null;
+  resubmit_until: string | null;
+  versions: SubmissionVersion[];
+  grades: Grade[];
+  row_version: number;
+};
+export type GradeInput = {
+  score?: number | null;
+  criteria?: { criterion_id: string; points: number; comment?: string | null }[];
+  feedback?: string | null;
+  reason?: string | null;
+};
+export type AssignmentReportRow = {
+  id: string;
+  title: string;
+  classroom_name: string;
+  subject_name: string;
+  teacher_name: string;
+  status: AssignmentStatus;
+  due_at: string;
+  counts: WorkCounts;
+};
+export type MyAssignmentRow = {
+  id: string;
+  title: string;
+  classroom_name: string;
+  subject_name: string;
+  teacher_name: string;
+  kind: AssignmentKind;
+  status: AssignmentStatus;
+  due_at: string;
+  accept_late: boolean;
+  late_until: string | null;
+  max_score: string;
+  work_status: WorkStatus;
+  late: boolean;
+  score: string | null;
+  can_submit: boolean;
+};
+export type MyAssignment = MyAssignmentRow & {
+  instructions: string | null;
+  note: string | null;
+  attachments: StoredFile[];
+  rubric: Criterion[];
+  group: { id: string; name: string; members: Person[] } | null;
+  submission: {
+    id: string;
+    status: WorkStatus;
+    late: boolean;
+    returned_note: string | null;
+    returned_at: string | null;
+    resubmit_until: string | null;
+    versions: SubmissionVersion[];
+    row_version: number;
+  } | null;
+  grade: Grade | null;
+  submit_until: string | null;
+};
+export type FileLink = { url: string; expires_at: string; file: StoredFile };
+
+const A = (tid: string, sid: string, id?: string) =>
+  `${s(tid, sid)}/assignments${id ? `/${encodeURIComponent(id)}` : ""}`;
+
+export const assessment = {
+  listRubrics: (tid: string, sid: string) => request<Rubric[]>(`${s(tid, sid)}/rubrics`),
+  createRubric: (tid: string, sid: string, input: RubricInput) => post<Rubric>(`${s(tid, sid)}/rubrics`, input),
+  updateRubric: (tid: string, sid: string, id: string, patch: Partial<RubricInput> & { archived?: boolean }) =>
+    request<Rubric>(`${s(tid, sid)}/rubrics/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteRubric: (tid: string, sid: string, id: string) =>
+    request<void>(`${s(tid, sid)}/rubrics/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  list: (tid: string, sid: string) => request<Assignment[]>(A(tid, sid)),
+  create: (tid: string, sid: string, input: AssignmentInput) => post<Assignment>(A(tid, sid), input),
+  update: (tid: string, sid: string, id: string, patch: Partial<AssignmentInput> & { row_version?: number }) =>
+    request<Assignment>(A(tid, sid, id), { method: "PATCH", body: JSON.stringify(patch) }),
+  remove: (tid: string, sid: string, id: string) => request<void>(A(tid, sid, id), { method: "DELETE" }),
+  publish: (tid: string, sid: string, id: string) => post<Assignment>(`${A(tid, sid, id)}/publish`),
+  close: (tid: string, sid: string, id: string) => post<Assignment>(`${A(tid, sid, id)}/close`),
+  addAttachment: (tid: string, sid: string, id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<StoredFile>(`${A(tid, sid, id)}/attachments`, { method: "POST", body: form });
+  },
+  removeAttachment: (tid: string, sid: string, id: string, fileId: string) =>
+    request<void>(`${A(tid, sid, id)}/attachments/${encodeURIComponent(fileId)}`, { method: "DELETE" }),
+  work: (tid: string, sid: string, id: string) => request<WorkRow[]>(`${A(tid, sid, id)}/work`),
+  submission: (tid: string, sid: string, id: string, subId: string) =>
+    request<Submission>(`${A(tid, sid, id)}/submissions/${encodeURIComponent(subId)}`),
+  returnWork: (tid: string, sid: string, id: string, subId: string, input: { note: string; resubmit_until: string | null }) =>
+    post<Submission>(`${A(tid, sid, id)}/submissions/${encodeURIComponent(subId)}/return`, input),
+  grade: (tid: string, sid: string, id: string, subId: string, input: GradeInput) =>
+    post<Submission>(`${A(tid, sid, id)}/submissions/${encodeURIComponent(subId)}/grade`, input),
+  gradeHistory: (tid: string, sid: string, id: string, subId: string) =>
+    request<GradeEvent[]>(`${A(tid, sid, id)}/submissions/${encodeURIComponent(subId)}/grade-history`),
+  report: (tid: string, sid: string) => request<AssignmentReportRow[]>(`${s(tid, sid)}/assignment-report`),
+  mine: (tid: string) => request<MyAssignmentRow[]>(`${t(tid)}/my-assignments`),
+  myOne: (tid: string, id: string) => request<MyAssignment>(`${t(tid)}/my-assignments/${encodeURIComponent(id)}`),
+  /** opId stays the same across retries of one send, so a resend is never stored twice. */
+  submit: (tid: string, id: string, opId: string, body: string, files: File[]) => {
+    const form = new FormData();
+    form.append("client_op_id", opId);
+    if (body.trim()) form.append("body", body);
+    for (const f of files) form.append("files", f);
+    return request<MyAssignment>(`${t(tid)}/my-assignments/${encodeURIComponent(id)}/submissions`, { method: "POST", body: form });
+  },
+  fileLink: (tid: string, fileId: string, kind: "attachment" | "submission") =>
+    post<FileLink>(`${t(tid)}/assignment-files/${encodeURIComponent(fileId)}/link`, { kind }),
+};
+
 function s(tenantId: string, schoolId: string): string {
   return `${t(tenantId)}/schools/${encodeURIComponent(schoolId)}`;
 }
