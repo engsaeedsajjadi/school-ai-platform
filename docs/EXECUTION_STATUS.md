@@ -1,8 +1,70 @@
 # وضعیت اجرا (Execution Status)
 
-آخرین به‌روزرسانی: 2026-12-11 (UTC)
+آخرین به‌روزرسانی: 2026-12-12 (UTC)
 Branch فاز جاری: `feat/phase-7-live-classroom` (روی `feat/phase-6b-exams`، PR #8 هنوز باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز جاری: **7 — کلاس زنده**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+فاز 7 (کلاس زنده) VERIFIED در PR #9؛ فاز جاری: **8 — اعلان‌ها و پنل والدین**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 7 — کلاس زنده (Live Classroom)
+
+**وضعیت: VERIFIED** (محیط توسعه Claude، 2026-12-12، روی LiveKit واقعی؛ CI روی PR #9). ادغام با مالک مخزن. موارد Blocked در پایین.
+
+### آنچه ساخته شد
+| بخش (دستور فاز 7) | محتوا |
+|---|---|
+| 7.1 زیرساخت | adapter با interface `LiveProvider` (`modules/live/provider.py`)؛ LiveKit Cloud و self-hosted با همان تنظیمات (`LIVEKIT_URL`، `LIVEKIT_PUBLIC_URL`، `LIVEKIT_API_KEY`، `LIVEKIT_API_SECRET`، `LIVEKIT_TOKEN_TTL`)؛ timeout و retry فقط برای خطای گذرا؛ خطای provider ← `503 live_unavailable`؛ `GET /platform/health/media`؛ secret کوتاه‌تر از ۳۲ نویسه در production رد می‌شود. |
+| 7.2 جلسات | ساخت روی تخصیص معلم (کلاس + درس + معلم، پس به مدرسه و پایه وصل است)؛ کل کلاس یا دانش‌آموزان انتخابی؛ زمان‌بندی (حداکثر ۱۲ ساعت)؛ شروع، پایان، لغو، ویرایش با `row_version`؛ ورود میزبان ۱۵ دقیقه زودتر، دانش‌آموز پس از شروع؛ سقف شرکت‌کننده؛ roster فقط از ثبت‌نام فعال. |
+| 7.3 token | فقط سرور صادر می‌کند؛ عمر پیش‌فرض ۱۰ دقیقه؛ room و identity کاملاً opaque (بدون نام، ایمیل، شناسه کاربر)؛ دانش‌آموز `roomAdmin`، `roomRecord` و ارسال data ندارد و اشتراک صفحه فقط با اجازه معلم؛ اخراج = قطع فوری از LiveKit + رد token قدیمی (`intruder_removed`). |
+| 7.4 webhook و حضور | SDK رسمی (امضای JWT، SHA-256 بدنه، نوع محتوا، سقف بدنه)؛ dedup با `id` رویداد در `live_session_events` (append-only)؛ حضور **برای هر اتصال** (sid) ساخته می‌شود، پس قطع و وصل دوباره و چند زبانه زمان را دو بار نمی‌شمارد؛ وضعیت حاضر، غایب (شامل کسی که هرگز وارد نشد)، اخراج‌شده؛ audit برای همه. |
+| 7.5 تعامل | چت با محدودیت نرخ و `client_msg_id`، پیام معلم و اعلان، پنهان کردن و «پاسخ داده شد»؛ پرسش از معلم؛ نظرسنجی تک یا چندگزینه‌ای با سیاست نمایش نتیجه و رأی قابل تغییر؛ دست بالا با صف؛ کنترل میکروفون و دوربین (mute از سرور)؛ اشتراک صفحه؛ تخته سفید نسخه‌دار (خط، پاک‌کن، پاک کردن، برگرداندن)؛ اتاق‌های گروهی که هنگام باز شدن ساخته و هنگام بستن حذف می‌شوند و انتقال خودکار؛ مدیریت شرکت‌کنندگان؛ کیفیت اتصال گزارش و ذخیره می‌شود؛ اتصال دوباره خودکار با backoff. همه در PostgreSQL؛ data channel فقط اعلان «تغییر کرد» از سرور است. |
+| 7.6 ضبط | پیش‌فرض خاموش در سه سطح (سامانه، کلاس، رضایت)؛ رضایت معلم با نسخه متن سیاست و رضایت `class_recording` ولی تأییدشده هر دانش‌آموز؛ برداشتن رضایت معلم ضبط در حال اجرا را متوقف می‌کند؛ Egress فایل را مستقیم در bucket خصوصی می‌نویسد؛ لینک کوتاه‌عمر فقط برای کادر؛ نگهداری ۹۰ روز و `school-api purge-recordings`. |
+| 7.7 رابط کاربری | کادر و معلم: «کلاس‌های زنده» (برنامه‌ریزی، فهرست، شروع، پایان، لغو، شرکت‌کنندگان و مجوزها، افزودن دانش‌آموز، گزارش حضور، ضبط). دانش‌آموز: «کلاس‌های زنده من». صفحه کلاس `/t/{tenant}/live/{session}`: انتظار، شروع و ورود، صدا و تصویر، اشتراک صفحه، چت و پرسش، نظرسنجی، دست بالا، تخته، اتاق‌های گروهی، شرکت‌کنندگان، رضایت ضبط، وضعیت اتصال؛ فارسی و انگلیسی، RTL، روشن و تیره، موبایل. |
+| داده | migration `0012_phase_7_live_classroom`: ۱۲ جدول با RLS اجباری و FKهای ترکیبی tenant/school. |
+| مجوز | `live.manage` (مدیر سازمان و مدرسه، معاون آموزشی) و `live.host` (معلم، فقط تخصیص‌های خود) ← [AUTHORIZATION_MATRIX](security/AUTHORIZATION_MATRIX.md). |
+| عملیات | [operations/LIVE_CLASSROOM.md](operations/LIVE_CLASSROOM.md): متغیرها، تنظیم و چرخش secret، webhook، self-hosted، Egress، نگهداری، سلامت، عیب‌یابی. |
+
+### Endpointهای جدید (زیر `/api/v1`)
+- کادر و میزبان: `/tenants/{t}/schools/{s}/live-sessions` (GET، POST)، `…/{id}` (GET، PATCH)، `…/{id}/start|end|cancel`، `…/{id}/participants` (GET، POST)، `…/participants/{p}` (PATCH)، `…/participants/{p}/mute|remove|restore`، `…/{id}/attendance`، `…/{id}/recording-readiness`، `…/{id}/recordings` (GET، POST)، `…/recordings/{r}/stop|link`، `…/recordings/{r}` (DELETE).
+- شرکت‌کننده: `/tenants/{t}/my-live-sessions`، `/tenants/{t}/live-sessions/{id}/join|state|quality|messages|polls|hands|whiteboard|breakouts|recording-consent` و زیرمسیرهای `messages/{m}/hide|answered`، `polls/{p}/open|close|vote`.
+- provider: `POST /live/webhooks/livekit`. سلامت: `GET /platform/health/media`.
+
+### فایل‌ها
+- جدید: `apps/api/src/school_api/modules/live/` (`attendance.py`، `models.py`، `provider.py`، `router.py`، `schemas.py`، `service.py`)، `apps/api/migrations/versions/0012_phase_7_live_classroom.py`، `apps/api/tests/test_live.py`، `test_live_unit.py`، `test_live_livekit.py`، `apps/web/lib/live.ts`، `apps/web/components/live/LiveRoom.tsx`، `LivePanels.tsx`، `apps/web/components/tenant/LiveSection.tsx`، `MyLiveSection.tsx`، `apps/web/app/t/[tenantId]/live/[sessionId]/page.tsx`، `apps/web/tests/live.test.tsx`، `apps/web/e2e/live.spec.ts`، `scripts/ci-start-livekit.sh`، `scripts/ci-start-livekit-egress.sh`، `docs/operations/LIVE_CLASSROOM.md`.
+- تغییر: `core/config.py`، `core/authz.py`، `db/models.py`، `main.py`، `cli.py`، `modules/platform/router.py`، `tests/conftest.py`، `tests/test_rls.py`، `apps/web/lib/messages.ts`، `TenantWorkspace.tsx`، `next.config.ts`، `package.json`، `.github/workflows/ci.yml`، `scripts/check_licenses.py`، `docs/api/openapi.json`، ADR-0019، DATABASE، AUTHORIZATION_MATRIX، DECISION_LOG.
+- وابستگی جدید: `livekit-api` 2.0.1 و (فقط تست) `livekit` (Python)؛ `livekit-client` 2.26.3 (وب). مجوزها Apache-2.0؛ license gate و `pnpm audit` و `pip-audit` تمیز.
+
+### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
+| بررسی | نتیجه |
+|---|---|
+| pytest روی PostgreSQL 18 واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، **LiveKit server v1.14.0 و LiveKit Egress v1.12.0 واقعی** | **۳۰۴ از ۳۰۴ پاس** (۴۵ تست جدید: ۲ محافظ RLS، ۲۶ یکپارچه، ۱۴ واحد، ۳ پذیرش روی LiveKit واقعی)، ۰ ناموفق، ۰ skip |
+| پذیرش روی LiveKit واقعی | معلم و دانش‌آموز با token این API با WebRTC واقعی وصل می‌شوند و صدای هم را می‌گیرند؛ webhookهای امضاشده سرور حضور را می‌سازند؛ اشتراک صفحه دانش‌آموز را خود سرور رد می‌کند؛ data جعلی از مرورگر به دیگران نمی‌رسد؛ mute از سرور؛ اخراج و رد token قدیمی؛ پایان کلاس اتاق را حذف می‌کند؛ token جعلی رد می‌شود؛ **ضبط واقعی**: بدون رضایت رد، با رضایت شروع، active، stop، complete از webhook، فایل MP4 در SeaweedFS و فقط با لینک کادر. |
+| ruff، ruff format، mypy (src و tests) | تمیز |
+| alembic upgrade، check، downgrade 0011، upgrade | موفق؛ بدون تفاوت |
+| Vitest | ۹۷ از ۹۷ پاس در ۱۷ فایل (۱۰ جدید، با axe) |
+| ESLint، tsc، `next build` | تمیز |
+| Playwright روی stack واقعی (API با نقش `school_app`، worker، `next start`، LiveKit واقعی، دو مرورگر با دستگاه رسانه ساختگی Chrome) | **۲۴ از ۲۴ پاس** (دسکتاپ و موبایل): معلم برنامه‌ریزی، شروع و ورود می‌کند و میکروفون و دوربین را روشن می‌کند؛ دانش‌آموز از «کلاس‌های زنده من» وارد می‌شود و تصویر و صدای معلم را دریافت می‌کند؛ دکمه اشتراک صفحه برای دانش‌آموز بسته است؛ پرسش، پاسخ داده شد، نظرسنجی زنده و رأی، دست بالا؛ اخراج و رد ورود دوباره؛ پایان کلاس و گزارش حضور. |
+| license gate، pip-audit، pnpm audit | تمیز |
+
+### اشکال‌های واقعی که فقط با سرویس واقعی پیدا شدند
+1. **ضبط هرگز شروع نمی‌شد**: ضبط‌کننده Egress با identity ناشناس وارد اتاق می‌شود و قاعده اخراج نفوذی آن را در کمتر از یک ثانیه بیرون می‌کرد. اکنون فقط ضبط‌کننده‌ای که `kind=EGRESS` دارد (که فقط با secret سرور امضا می‌شود) **و** شناسه‌اش همان ضبط در حال اجرای همین کلاس است می‌ماند و در حضور شمرده نمی‌شود (تست واحد و تست واقعی).
+2. **دوربین و میکروفون در مرورگر کار نمی‌کرد**: `Permissions-Policy` مال سند است و ورود به کلاس با جابه‌جایی سمت کاربر، policy بسته صفحه قبلی را نگه می‌داشت. پیوندهای ورود اکنون بارگذاری کامل صفحه انجام می‌دهند و پیام خطای دستگاه دقیق شد.
+
+### معیارهای پذیرش
+| معیار | نتیجه |
+|---|---|
+| ورود مجاز و غیرمجاز (کلاس دیگر، tenant دیگر، پیش از شروع، پس از پایان یا لغو، اخراج‌شده) | PASS |
+| token با مجوزهای درست برای هر نقش؛ token جعلی و منقضی رد | PASS |
+| webhook نامعتبر (امضا، hash، نوع، اندازه) رد | PASS |
+| dedup رویدادها؛ حضور یک‌باره با قطع و وصل و چند اتصال | PASS |
+| tenant isolation (RLS اجباری روی ۱۲ جدول، تست cross-tenant) | PASS |
+| ضبط فقط با رضایت و مجوز؛ Egress واقعی | PASS |
+| E2E معلم و دانش‌آموز روی LiveKit واقعی | PASS |
+| **معیار اتمام**: کلاس واقعی ساخته و اجرا شود و دو کاربر با نقش متفاوت از LiveKit وصل شوند | PASS |
+
+### Blocked و محدودیت‌ها
+- **BLOCKED (نیاز به مالک)**: اتصال به LiveKit تولیدی (Cloud یا سرور خود با TLS و دامنه). کد، تنظیمات و راهنما آماده‌اند؛ کلیدها باید در secret manager محیط اجرا گذاشته شوند (هرگز در repository یا گفتگو).
+- آزمون بار کلاس‌های هم‌زمان (بند 7.5 برنامه) به فاز 13 منتقل شد تا با زیرساخت واقعی سنجیده شود؛ ظرفیت با یک سرور توسعه عدد معناداری نمی‌دهد.
+- UI انتخاب دستگاه (کدام دوربین) ساخته نشد؛ مرورگر دستگاه پیش‌فرض را می‌دهد.
+- Egress هر ضبط اتاق حدود ۳ هسته CPU می‌خواهد؛ در CI با `room_composite_cpu_cost: 1` اجرا می‌شود.
 
 ## مرحله صفر — بررسی مستقل فاز 6b (2026-12-11)
 
@@ -405,7 +467,7 @@ Not Done (صریح):
 | 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | DONE (ادغام در main) | `feat/phase-4-academic-planning` / PR #5 | برنامه فرزند برای ولی (فاز 8)، موارد D-31 |
 | 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، object storage + لینک امضاشده، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | DONE (ادغام در main) | `feat/phase-5-lms-offline` / PR #6 | تمرین تعاملی و آزمون (فاز 6)، نمای ولی (فاز 8)، transcode/HLS و اسکن ویروس (فاز 13) |
 | 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | VERIFIED (6a ادغام شد؛ 6b در PR #8، منتظر ادغام) | `feat/phase-6a-assignments` / PR #7، `feat/phase-6b-exams` / PR #8 | D-41 تا D-52، ADR-0017 و ADR-0018 |
-| 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | IN_PROGRESS | `feat/phase-7-live-classroom` | |
+| 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | VERIFIED (منتظر ادغام) | `feat/phase-7-live-classroom` / PR #9 | اتصال LiveKit تولیدی (مالک)، آزمون بار (فاز 13)، انتخاب دستگاه در UI |
 | 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | NOT STARTED | | |
 | 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | NOT STARTED | | |
 | 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | NOT STARTED | | |
