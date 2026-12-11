@@ -486,6 +486,92 @@ export type MyClass = {
   subject_name: string | null;
 };
 
+// --- Planning (phase 4) ---------------------------------------------------------------------
+
+export type ScheduleStatus = "draft" | "active" | "archived";
+export type Schedule = {
+  id: string;
+  school_id: string;
+  academic_year_id: string;
+  term_id: string | null;
+  name: string;
+  status: ScheduleStatus;
+};
+/** weekday: 0 = شنبه (Saturday) ... 6 = جمعه (Friday). Times are "HH:MM" school time. */
+export type ScheduleEntry = {
+  id: string;
+  schedule_id: string;
+  teacher_assignment_id: string;
+  weekday: number;
+  starts_at: string;
+  ends_at: string;
+  room: string | null;
+  classroom_id: string;
+  classroom_name: string;
+  subject_id: string;
+  subject_name: string;
+  teacher_user_id: string;
+  teacher_name: string;
+};
+export type EntryInput = {
+  teacher_assignment_id: string;
+  weekday: number;
+  starts_at: string;
+  ends_at: string;
+  room: string | null;
+};
+export type ScheduleConflict = { kind: "classroom" | "teacher" | "room"; entry: ScheduleEntry };
+export type MyTimetableEntry = ScheduleEntry & { role: "teacher" | "student"; school_id: string; schedule_name: string };
+export type Holiday = {
+  id: string;
+  school_id: string | null;
+  name: string;
+  kind: "official" | "school";
+  starts_on: string;
+  ends_on: string;
+};
+export type HolidayInput = { name: string; kind: Holiday["kind"]; starts_on: string; ends_on: string };
+export type CalendarDay = {
+  date: string;
+  weekday: number;
+  weekend: boolean;
+  holidays: string[];
+  term_name: string | null;
+  school_day: boolean;
+};
+export type Course = {
+  id: string;
+  school_id: string;
+  academic_year_id: string;
+  subject_id: string;
+  grade_level_id: string;
+  title: string;
+  description: string | null;
+};
+export type CourseInput = {
+  academic_year_id: string;
+  subject_id: string;
+  grade_level_id: string;
+  title: string;
+  description: string | null;
+};
+export type CurriculumUnit = {
+  id: string;
+  course_id: string;
+  position: number;
+  title: string;
+  objectives: string | null;
+  planned_sessions: number | null;
+};
+export type UnitInput = { title: string; objectives: string | null; planned_sessions: number | null };
+
+/** The conflicts a refused timetable slot carries (409 schedule_conflict), or []. */
+export function scheduleConflicts(err: unknown): ScheduleConflict[] {
+  if (!(err instanceof ApiError) || err.code !== "schedule_conflict") return [];
+  const details = err.details as { conflicts?: ScheduleConflict[] } | null;
+  return details?.conflicts ?? [];
+}
+
 function post<T>(path: string, body?: unknown): Promise<T> {
   return request<T>(path, { method: "POST", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
@@ -653,6 +739,52 @@ export const academics = {
     request<School>(`${t(tid)}/schools/${encodeURIComponent(schoolId)}/region`, {
       method: "PATCH",
       body: JSON.stringify({ region_id: regionId }),
+    }),
+};
+
+export const planning = {
+  listSchedules: (tid: string, sid: string, yearId?: string) =>
+    request<Schedule[]>(`${s(tid, sid)}/schedules${yearId ? `?academic_year_id=${encodeURIComponent(yearId)}` : ""}`),
+  createSchedule: (tid: string, sid: string, input: { academic_year_id: string; term_id: string | null; name: string }) =>
+    post<Schedule>(`${s(tid, sid)}/schedules`, input),
+  setScheduleStatus: (tid: string, sid: string, id: string, status: ScheduleStatus) =>
+    request<Schedule>(`${s(tid, sid)}/schedules/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  deleteSchedule: (tid: string, sid: string, id: string) =>
+    request<void>(`${s(tid, sid)}/schedules/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  listEntries: (tid: string, sid: string, scheduleId: string) =>
+    request<ScheduleEntry[]>(`${s(tid, sid)}/schedules/${encodeURIComponent(scheduleId)}/entries`),
+  createEntry: (tid: string, sid: string, scheduleId: string, input: EntryInput) =>
+    post<ScheduleEntry>(`${s(tid, sid)}/schedules/${encodeURIComponent(scheduleId)}/entries`, input),
+  deleteEntry: (tid: string, sid: string, scheduleId: string, entryId: string) =>
+    request<void>(`${s(tid, sid)}/schedules/${encodeURIComponent(scheduleId)}/entries/${encodeURIComponent(entryId)}`, {
+      method: "DELETE",
+    }),
+  myTimetable: (tid: string) => request<MyTimetableEntry[]>(`${t(tid)}/my-timetable`),
+  listHolidays: (tid: string, sid: string) => request<Holiday[]>(`${s(tid, sid)}/holidays`),
+  createHoliday: (tid: string, sid: string, input: HolidayInput) => post<Holiday>(`${s(tid, sid)}/holidays`, input),
+  deleteHoliday: (tid: string, sid: string, id: string) =>
+    request<void>(`${s(tid, sid)}/holidays/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  calendar: (tid: string, sid: string, from: string, to: string) =>
+    request<CalendarDay[]>(`${s(tid, sid)}/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  listCourses: (tid: string, sid: string) => request<Course[]>(`${s(tid, sid)}/courses`),
+  createCourse: (tid: string, sid: string, input: CourseInput) => post<Course>(`${s(tid, sid)}/courses`, input),
+  deleteCourse: (tid: string, sid: string, id: string) =>
+    request<void>(`${s(tid, sid)}/courses/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  listUnits: (tid: string, sid: string, courseId: string) =>
+    request<CurriculumUnit[]>(`${s(tid, sid)}/courses/${encodeURIComponent(courseId)}/units`),
+  createUnit: (tid: string, sid: string, courseId: string, input: UnitInput) =>
+    post<CurriculumUnit>(`${s(tid, sid)}/courses/${encodeURIComponent(courseId)}/units`, input),
+  deleteUnit: (tid: string, sid: string, courseId: string, unitId: string) =>
+    request<void>(`${s(tid, sid)}/courses/${encodeURIComponent(courseId)}/units/${encodeURIComponent(unitId)}`, {
+      method: "DELETE",
+    }),
+  reorderUnits: (tid: string, sid: string, courseId: string, unitIds: string[]) =>
+    request<CurriculumUnit[]>(`${s(tid, sid)}/courses/${encodeURIComponent(courseId)}/units/order`, {
+      method: "PUT",
+      body: JSON.stringify({ unit_ids: unitIds }),
     }),
 };
 

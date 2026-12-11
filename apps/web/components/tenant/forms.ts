@@ -83,3 +83,56 @@ export function assignableSchools(access: Pick<TenantAccess, "member_school_ids"
   const scope = access.member_school_ids;
   return scope === null ? schools : schools.filter((s) => scope.includes(s.id));
 }
+
+/** "7:30", "07:30" or "۷:۳۰" -> "07:30"; null unless a real 24-hour time. "24:00" ends a day. */
+export function parseClock(text: string): string | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(toLatinDigits(text.trim()));
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (min > 59 || h > 24 || (h === 24 && min !== 0)) return null;
+  return `${String(h).padStart(2, "0")}:${m[2]}`;
+}
+
+export type EntryForm = { teacher_assignment_id: string; weekday: string; starts_at: string; ends_at: string; room: string };
+
+export function validateEntry(v: EntryForm): {
+  errors: Errors<EntryForm>;
+  value: { teacher_assignment_id: string; weekday: number; starts_at: string; ends_at: string; room: string | null } | null;
+} {
+  const e: Errors<EntryForm> = {};
+  if (!v.teacher_assignment_id) e.teacher_assignment_id = tr("کلاس و درس را انتخاب کنید.", "Choose the class and subject.");
+  const weekday = Number(v.weekday);
+  if (v.weekday === "" || !Number.isInteger(weekday) || weekday < 0 || weekday > 6)
+    e.weekday = tr("روز هفته را انتخاب کنید.", "Choose the weekday.");
+  const start = parseClock(v.starts_at);
+  const end = parseClock(v.ends_at);
+  const timeHint = tr("ساعت را به شکل ۰۷:۳۰ وارد کنید.", "Enter the time as 07:30.");
+  if (!start) e.starts_at = timeHint;
+  if (!end) e.ends_at = timeHint;
+  if (start && end && end <= start) e.ends_at = tr("ساعت پایان باید بعد از ساعت شروع باشد.", "The end time must be after the start time.");
+  const room = v.room.trim();
+  if (room.length > 50) e.room = tr("نام مکان حداکثر ۵۰ نویسه است.", "The room name has at most 50 characters.");
+  if (Object.keys(e).length || !start || !end) return { errors: e, value: null };
+  return {
+    errors: e,
+    value: { teacher_assignment_id: v.teacher_assignment_id, weekday, starts_at: start, ends_at: end, room: room || null },
+  };
+}
+
+/** A holiday may be a single day, so the end may equal the start. */
+export function validateHoliday(v: DatedForm): {
+  errors: Errors<DatedForm>;
+  value: { name: string; starts_on: string; ends_on: string } | null;
+} {
+  const e: Errors<DatedForm> = {};
+  if (!v.name.trim()) e.name = tr("نام را وارد کنید.", "Enter the name.");
+  const start = parseJalaliDate(v.starts_on);
+  const end = v.ends_on.trim() ? parseJalaliDate(v.ends_on) : start;
+  const hint = tr("تاریخ شمسی را به شکل ۱۴۰۵/۰۷/۰۱ وارد کنید.", "Enter a Jalali date such as 1405/07/01.");
+  if (!start) e.starts_on = hint;
+  if (!end) e.ends_on = hint;
+  if (start && end && end < start) e.ends_on = tr("تاریخ پایان نباید قبل از تاریخ شروع باشد.", "The end date cannot be before the start date.");
+  if (Object.keys(e).length || !start || !end) return { errors: e, value: null };
+  return { errors: e, value: { name: v.name.trim(), starts_on: start, ends_on: end } };
+}
