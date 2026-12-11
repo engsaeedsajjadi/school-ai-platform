@@ -122,6 +122,8 @@ E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD='<رمز>' pnpm --filter @s
 | `SCHOOL_STORAGE_ENDPOINT_URL` / `_REGION` / `_BUCKET` | — / us-east-1 / — | object storage سازگار با S3؛ بدون آن، endpointهای فایل 503 می‌دهند |
 | `SCHOOL_STORAGE_ACCESS_KEY` / `SCHOOL_STORAGE_SECRET_KEY` | — | از secret manager؛ هرگز در repo |
 | `SCHOOL_CONTENT_MAX_UPLOAD_MB` | 500 | سقف حجم هر فایل |
+| `SCHOOL_ASSIGNMENT_MAX_UPLOAD_MB` | 25 | سقف حجم هر فایل پیوست یا ارسال تکلیف |
+| `SCHOOL_ASSIGNMENT_MAX_FILES` | 10 | بیشترین تعداد فایل در هر ارسال یا پیوست تکلیف |
 | `SCHOOL_FILE_URL_TTL_SECONDS` | 3600 | عمر token دانلود فایل |
 | `SCHOOL_OFFLINE_TTL_DAYS` | 14 | اعتبار فایل ذخیره‌شده برای آفلاین روی دستگاه |
 | `FORWARDED_ALLOW_IPS` | 127.0.0.1 | فقط آدرس reverse proxy/وب |

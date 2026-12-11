@@ -162,3 +162,16 @@ CM = `lms.content.manage`، CA = `lms.content.author` (D-34). دیدن و یاد
 | teacher | ✗ | ✓ (فقط کلاس‌های خود و موارد خود) |
 | regional_admin، auditor، counselor، student، parent_guardian | ✗ | ✗ |
 
+## نقش ← permissionهای ارزشیابی (فاز 6a)
+
+AM = `assessment.manage`، AA = `assessment.author` (D-43). دانش‌آموز برای «تکالیف من» permission جدا نمی‌خواهد؛ دیده شدن با ثبت‌نام فعال در کلاس و مخاطب تکلیف سنجیده می‌شود.
+
+| نقش | AM | AA |
+|---|---|---|
+| organization_owner، organization_admin | ✓ (کل tenant) | ✗ |
+| school_admin، principal، academic_deputy | ✓ (مدرسه خود) | ✗ |
+| teacher | ✗ | ✓ (فقط تخصیص‌های خود؛ روبریک‌های خود را ویرایش می‌کند) |
+| content_manager، regional_admin، auditor، counselor، student، parent_guardian | ✗ | ✗ |
+
+قواعد: معلم کلاس دیگر، tenant دیگر و نقش بدون مجوز ← 404/403 (تست شده)؛ دانش‌آموز کار دیگری را نمی‌بیند و لینک فایل دیگران صادر نمی‌شود؛ تغییر نمره دلیل می‌خواهد و در audit (`grade.set`، `grade.changed`) و `grade_events` می‌ماند.
+

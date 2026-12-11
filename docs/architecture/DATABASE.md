@@ -8,7 +8,7 @@
 - **تاریخچه حذف نمی‌شود**: ثبت‌نام با `status` و `ended_at` بسته می‌شود؛ `audit_events` فقط قابل افزودن است (trigger).
 - زمان‌ها `timestamptz` در UTC؛ تاریخ‌های تقویمی (شروع/پایان سال و نیمسال) نوع `date` میلادی‌اند و فقط در UI شمسی نمایش داده می‌شوند.
 
-## ERD (فاز 3a، 4 و 5)
+## ERD (فاز 3a، 4، 5 و 6a)
 
 ```mermaid
 erDiagram
@@ -62,6 +62,19 @@ erDiagram
     contents ||--o{ content_progress : ""
     users ||--o{ content_notes : "learner"
     users ||--o{ sync_operations : "device ops"
+    teacher_assignments ||--o{ assignments : "set by"
+    rubrics ||--o{ rubric_criteria : "ordered"
+    rubrics ||--o{ assignments : "graded with"
+    assignments ||--o{ assignment_students : "chosen + note"
+    assignments ||--o{ assignment_groups : has
+    assignment_groups ||--o{ assignment_group_members : ""
+    assignments ||--o{ assignment_attachments : files
+    assignments ||--o{ submissions : "per student or group"
+    submissions ||--o{ submission_versions : "immutable"
+    submission_versions ||--o{ submission_files : ""
+    assignments ||--o{ grades : "per student"
+    grades ||--o{ grade_criterion_scores : ""
+    grades ||--o{ grade_events : "append-only"
 ```
 
 ## قیدهای مهم
@@ -88,9 +101,16 @@ erDiagram
 | `content_progress`، `content_notes` | یکتا `(content_id, user_id)`؛ درصد ۰ تا ۱۰۰؛ یادداشت با `row_version` برای تشخیص تعارض | ADR-0016 |
 | `sync_operations` | کلید اصلی `(tenant_id, user_id, op_id)`؛ نتیجه هر عملیات ذخیره می‌شود | idempotency، ADR-0016 |
 | `learning_path_items` | کلید `(path_id, content_id)` و یکتا `(path_id, position)` DEFERRABLE | |
+| `assignments` | FK ترکیبی `(tenant, school, teacher_assignment_id, classroom_id, teacher_user_id)`؛ `kind`، `audience` و `status` در فهرست مجاز؛ `late_until > due_at`؛ `max_score > 0` | ADR-0017 |
+| `assignment_group_members` | یکتا `(assignment_id, student_user_id)`: هر دانش‌آموز حداکثر یک گروه در هر تکلیف | D-42 |
+| `submissions` | دقیقاً یکی از `student_user_id` و `group_id` (`one_owner`)؛ یکتا برای هر دانش‌آموز یا گروه در هر تکلیف | |
+| `submission_versions` | یکتا `(submission_id, version)`؛ یکتا `(submitted_by_user_id, client_op_id)` | ارسال idempotent، ADR-0017 |
+| `rubric_criteria` | یکتا `(rubric_id, position)`؛ `max_points > 0` | |
+| `grades` | یکتا `(assignment_id, student_user_id)`؛ `graded_by_user_id NOT NULL`؛ `0 <= score <= max_score`؛ `source IN ('assignment')` | نمره انسانی، D-44 |
+| `grade_events` | trigger `grade_events_append_only` هر UPDATE/DELETE را رد می‌کند | تاریخچه نمره |
 
 ## RLS
-جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003).
+جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`.
 
 ## Migration
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).

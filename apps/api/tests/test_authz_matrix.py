@@ -28,6 +28,8 @@ REGIONS_MANAGE = {"organization_owner", "organization_admin"}
 # Phase 5: content of the whole school; teachers author for their own classes.
 CONTENT_MANAGE = ACADEMICS_MANAGE | {"content_manager"}
 CONTENT_ACCESS = CONTENT_MANAGE | {"teacher"}
+# Phase 6: assessment of the whole school; teachers set and grade work for their own classes.
+ASSESSMENT_ACCESS = ACADEMICS_MANAGE | {"teacher"}
 
 
 @pytest.mark.parametrize("role", TENANT_ROLES)
@@ -84,5 +86,18 @@ def test_tenant_endpoints_by_role(role: str, client: TestClient, db: Session) ->
     assert content.status_code == expected, (role, content.text)
     assert client.get(f"{base}/learning/contents", headers=h).status_code == 200
     assert client.get(f"{base}/sync/changes", headers=h).status_code == 200
+    # Phase 6: assignments and rubrics need an assessment permission; one's own assignments
+    # are open to every member (what they see comes from their classes).
+    for path in ("/assignments", "/rubrics", "/assignment-report"):
+        assert client.get(f"{sbase}{path}", headers=h).status_code == (
+            200 if role in ASSESSMENT_ACCESS else 403
+        ), (role, path)
+    rubric = client.post(
+        f"{sbase}/rubrics",
+        headers=h,
+        json={"title": "روبریک", "criteria": [{"title": "درستی", "max_points": 5}]},
+    )
+    assert rubric.status_code == (201 if role in ASSESSMENT_ACCESS else 403), rubric.text
+    assert client.get(f"{base}/my-assignments", headers=h).status_code == 200
     for path in ("/api/v1/platform/tenants",):
         assert client.get(path, headers=h).status_code == 403

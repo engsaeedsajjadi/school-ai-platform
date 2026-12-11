@@ -58,6 +58,9 @@ from school_api.modules.tenancy.models import (
 API_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-battery-staple"
 TABLES = (
+    "grade_events, grade_criterion_scores, grades, submission_files, submission_versions, "
+    "submissions, assignment_attachments, assignment_group_members, assignment_groups, "
+    "assignment_students, assignments, rubric_criteria, rubrics, "
     "sync_operations, content_notes, content_progress, content_downloads, learning_path_items, "
     "learning_paths, content_audiences, content_versions, contents, "
     "curriculum_units, courses, holidays, schedule_entries, schedules, "
@@ -113,7 +116,7 @@ def _clean_state() -> Iterator[None]:
     yield
     with admin_engine.begin() as conn:
         # The append-only trigger is lifted only for test cleanup, by the table owner.
-        append_only = ("audit_events", "consent_records")
+        append_only = ("audit_events", "consent_records", "grade_events")
         for table in append_only:
             conn.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER {table}_no_truncate"))
         conn.execute(text(f"TRUNCATE {TABLES} CASCADE"))

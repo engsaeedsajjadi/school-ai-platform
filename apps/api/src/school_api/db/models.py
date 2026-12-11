@@ -11,7 +11,24 @@ from school_api.modules.academics.models import (
     TeacherAssignment,
     Term,
 )
+from school_api.modules.assignments.models import (
+    Assignment,
+    AssignmentAttachment,
+    AssignmentGroup,
+    AssignmentGroupMember,
+    AssignmentStudent,
+    Submission,
+    SubmissionFile,
+    SubmissionVersion,
+)
 from school_api.modules.audit.models import AuditEvent
+from school_api.modules.grading.models import (
+    Grade,
+    GradeCriterionScore,
+    GradeEvent,
+    Rubric,
+    RubricCriterion,
+)
 from school_api.modules.identity.models import AuthSession, User
 from school_api.modules.imports.models import ImportBatch, ImportRow
 from school_api.modules.jobs.models import BackgroundJob
@@ -47,6 +64,11 @@ from school_api.modules.tenancy.models import (
 
 __all__ = [
     "AcademicYear",
+    "Assignment",
+    "AssignmentAttachment",
+    "AssignmentGroup",
+    "AssignmentGroupMember",
+    "AssignmentStudent",
     "AuditEvent",
     "AuthSession",
     "BackgroundJob",
@@ -63,6 +85,9 @@ __all__ = [
     "CurriculumUnit",
     "Enrollment",
     "Field",
+    "Grade",
+    "GradeCriterionScore",
+    "GradeEvent",
     "GradeLevel",
     "GuardianStudentRelation",
     "Holiday",
@@ -73,11 +98,16 @@ __all__ = [
     "Membership",
     "Organization",
     "Region",
+    "Rubric",
+    "RubricCriterion",
     "Schedule",
     "ScheduleEntry",
     "School",
     "StudentProfile",
     "Subject",
+    "Submission",
+    "SubmissionFile",
+    "SubmissionVersion",
     "SupportAccessGrant",
     "SyncOperation",
     "TeacherAssignment",

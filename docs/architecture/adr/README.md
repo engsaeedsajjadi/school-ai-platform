@@ -21,3 +21,4 @@
 | [0014](0014-timetable-conflicts-in-the-database.md) | تداخل برنامه هفتگی در خود پایگاه داده رد می‌شود | Accepted |
 | [0015](0015-object-storage-seaweedfs.md) | ذخیره فایل محتوا در object storage سازگار با S3 (SeaweedFS) | Accepted |
 | [0016](0016-offline-sync.md) | یادگیری آفلاین، همگام‌سازی idempotent و حل تعارض | Accepted |
+| [0017](0017-assessment-grades-and-submissions.md) | تکلیف، ارسال نسخه‌دار و نمره‌ای که همیشه یک انسان ثبت می‌کند | Accepted |

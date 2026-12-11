@@ -606,7 +606,12 @@ def test_access_endpoint_reports_roles_and_scope(
     token = login(client, "teacher@a.example.com")
     r = client.get(tenant_url(world.tenant_a.id, "/access"), headers=auth(token)).json()
     assert r["roles"] == ["teacher"]
-    assert r["permissions"] == ["academics.read", "lms.content.author", "tenant.read"]
+    assert r["permissions"] == [
+        "academics.read",
+        "assessment.author",
+        "lms.content.author",
+        "tenant.read",
+    ]
     assert r["region_ids"] == []
     assert r["school_ids"] == [str(main_school(db, world.tenant_a).id)]
     assert r["member_school_ids"] == []  # a teacher manages no members anywhere
