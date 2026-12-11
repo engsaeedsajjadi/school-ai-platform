@@ -102,9 +102,9 @@ function MyAssignmentDetail({
           </p>
           {a.instructions ? <p className="whitespace-pre-wrap text-sm">{a.instructions}</p> : null}
           {a.note ? (
-            <Alert tone="success">
+            <p className="rounded-[var(--radius-md)] border border-border bg-surface p-3 text-sm">
               {tr("یادداشت معلم برای شما:", "Your teacher's note for you:")} {a.note}
-            </Alert>
+            </p>
           ) : null}
           {a.attachments.length > 0 ? (
             <Section title={tr("پیوست‌های معلم", "Teacher's files")}>
