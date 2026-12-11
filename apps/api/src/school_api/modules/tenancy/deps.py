@@ -132,6 +132,15 @@ def require_tenant_permission(permission: Permission):  # type: ignore[no-untype
             and permission in ADMIN_PERMISSIONS
             and not principal.mfa_verified
         ):
+            audit.record(
+                db,
+                "authz.denied",
+                "denied",
+                actor_user_id=principal.user.id,
+                tenant_id=tenant_id,
+                details={"permission": permission.value, "reason": "mfa_required"},
+            )
+            db.commit()
             raise AppError(403, "mfa_required", "Multi-factor authentication is required")
         tenant = db.get(Tenant, tenant_id)
         if tenant is None:  # pragma: no cover - load_assignments already joined on it
