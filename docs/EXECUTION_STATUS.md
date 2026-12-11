@@ -1,8 +1,51 @@
 # وضعیت اجرا (Execution Status)
 
-آخرین به‌روزرسانی: 2026-12-10 (UTC)
-Branch فاز جاری: `feat/phase-3-school-management` (روی `feat/phase-c-identity-tenancy`، PR #2، که خودش روی PR #1 است)
-فاز جاری: **3 — School Management، بخش 3a** (D-22). بخش 3b (import اکسل، تأیید ولی و رضایت‌ها، پروفایل‌ها، گزارش‌ها، i18n/Dark) PR بعدی است. نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+آخرین به‌روزرسانی: 2026-12-11 (UTC)
+Branch فاز جاری: `feat/phase-3b-school-management` (PR #4، روی PR #3 ← #2 ← #1)
+فاز جاری: **3 — School Management** با 3a (PR #3) و 3b (PR #4) کامل شد و آماده بازبینی است. فاز بعد: 4 (LMS). نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 3b — آنچه ساخته شد
+
+| بخش | محتوا |
+|---|---|
+| تأیید ولی و رضایت‌ها (D-17، D-26) | رابطه ولی–دانش‌آموز `pending` → تأیید کادر با روش (مدارک حضوری، سوابق، نامه رسمی) → `active`؛ ولی تا تأیید هیچ داده‌ای نمی‌بیند. `consent_records` append-only (trigger) برای پردازش داده، ضبط کلاس، دستیار AI و انتشار تصویر، با نسخه متن سیاست؛ سابقه برای کادر (`tenant.consents.read`). |
+| صف کار پس‌زمینه (ADR-0012) | `background_jobs` روی PostgreSQL با SKIP LOCKED، outbox در همان تراکنش، retry با backoff، بازپس‌گیری job مرده، job زمان‌دار (`run_after`)، `school-api worker` و سرویس Compose. |
+| import اکسل | قالب نمونه، بارگذاری (۲MB، ضد zip-bomb، `defusedxml`)، اعتبارسنجی پس‌زمینه با شماره ردیف واقعی، تکراری‌ها، تأیید و ثبت، رمز موقت فقط یک‌بار برای بارگذارنده (CSV رمزنگاری‌شده، حذف خودکار پس از ۲۴ ساعت حتی بدون دریافت)، اجبار تغییر رمز در اولین ورود. |
+| پروفایل‌ها | پروفایل دانش‌آموز (شماره دانش‌آموزی، تاریخ تولد شمسی) و معلم (کد پرسنلی، تخصص، مدرک)؛ نام و موبایل توسط خود کاربر؛ فقط نقش‌های داخل scope بیننده نمایش داده می‌شوند. |
+| گزارش‌های چندسطحی | `GET /reports/overview` (`reports.read`): برای هر مدرسه، منطقه (جمع زیرشاخه) و کل سازمان: دانش‌آموز، معلم، کلاس فعال، ثبت‌نام، بدون کلاس، کلاس بدون معلم، ولی تأییدشده/در انتظار. فقط شمارش، بدون PII؛ منطقه فقط وقتی که همه زیرشاخه‌اش در scope باشد. |
+| زبان و تم (ADR-0013) | همه صفحه‌ها فارسی (RTL) و انگلیسی (LTR)؛ تاریخ شمسی در فارسی و میلادی در انگلیسی؛ حالت سیستم/روشن/تیره؛ ترجیح روی حساب (`users.locale`، `users.theme`) و دستگاه، بدون چشمک. |
+| رفع یافته‌های بازبینی | PR #1: پراکسی لبه Caddy برای IP واقعی کاربر (جعل `X-Forwarded-For` و سطل مشترک محدودیت ورود)، تداخل ایمیل مالک. PR #2: نقش برای حساب غیرفعال، ثبت رد MFA در audit، رقابت ساخت حساب، صفحه‌بندی مستأجرها. PR #3: MFA برای نوشتن آموزشی، درس پایه‌دار فقط برای همان پایه. PR #4: دامنه مدرسه در import، حذف رمزهای منقضی، دامنه پروفایل، شماره ردیف. |
+
+Migrationها: `0004` (تأیید ولی و رضایت)، `0005` (jobها و import)، `0006` (پروفایل‌ها)، `0007` (ترجیح زبان و تم)، همه با RLS و downgrade.
+
+## فاز 3b — نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-11)
+
+| فرمان | نتیجه |
+|---|---|
+| `ruff check` / `ruff format --check` / `mypy` strict | پاس |
+| `pytest` روی PostgreSQL 16 + Redis 7، API با نقش غیر superuser | **187 passed** (3a: 131) |
+| `alembic upgrade head` / `check` / `downgrade 0005` / `upgrade head` | پاس |
+| `pnpm lint` / `typecheck` | پاس |
+| `pnpm test` (Vitest + axe-core) | **62 passed** (3a: 49) |
+| Playwright روی stack واقعی (API با `school_app`، worker، دیتابیس تازه)، دسکتاپ و موبایل | **14 passed**: ورود، ساخت مستأجر، فضای مدرسه، ساختار آموزشی، import اکسل تا اولین ورود و تغییر رمز، تأیید ولی و رضایت و گزارش، زبان و تم بین دو دستگاه با axe در حالت تیره |
+| `pip-audit` / `pnpm audit` / gitleaks (تاریخچه کامل) / گیت مجوزها | بدون آسیب‌پذیری / بدون آسیب‌پذیری / بدون نشت / پاس |
+| وابستگی‌های جدید | `openpyxl` 3.1.5 (MIT)، `defusedxml` 0.7.1 (PSF-2.0)، `python-multipart` 0.0.34 (Apache-2.0)؛ image `caddy:2.11.9-alpine` (Apache-2.0). |
+| Caddy و Next.js (رفتار `X-Forwarded-For`) | با سرور echo آزموده شد: Next بدون پراکسی سرآیندی نمی‌سازد و مقدار کاربر را عبور می‌دهد؛ Caddy مقدار جعلی را با نشانی اتصال جایگزین می‌کند. `docker compose up` در این محیط اجرا نشد (Docker daemon نیست). |
+
+## فاز 3b — Done / Not Done
+
+Done (با شواهد بالا): همه موارد بند «Not Done در 3a».
+
+Not Done / محدودیت‌ها:
+- **کد ملی** ذخیره نمی‌شود (حداقل‌سازی داده): شماره دانش‌آموزی و کد پرسنلی کافی است. اگر الزام قانونی باشد، با رمزنگاری فیلد و تصمیم مالک محصول اضافه می‌شود.
+- فایل نمونه اکسل و CSV رمزهای موقت فقط سرتیتر فارسی دارند (ستون‌های انگلیسی در ورودی پذیرفته می‌شوند).
+- گزارش‌ها فعلاً فقط شمارش جاری‌اند؛ روند زمانی، خروجی PDF/Excel و نمودار در فاز گزارش‌ها/تحلیل.
+- ویرایش/بایگانی سال، کلاس، درس، پایه و منطقه هنوز نیست (از 3a).
+
+## فاز 3b — ریسک‌ها و تصمیم‌های باز
+1. **LICENSE** پروژه (D-20) و **انتشار متن کامل سند نسخه ۲** در repo عمومی: تصمیم مالک محصول.
+2. **نظارت منطقه‌ای بین سازمان‌ها** (D-03) و **قفل هدفمند حساب** (S5).
+3. استقرار: پراکسی لبه باید تنها ورودی باشد؛ web هرگز مستقیم منتشر نشود (LOCAL_SETUP).
 
 ## فاز 3a — آنچه ساخته شد
 
@@ -187,7 +230,7 @@ Not Done (صریح):
 | 0 — Audit & Planning | audit، dependency matrix، threat model، ADR، execution status | TESTED | `feat/foundation-health-auth-tenant` / #1 | Repository Map و سندهای SRS/ARCHITECTURE (فاز 3 به بعد، D-11) |
 | 1 — Foundation | monorepo، web، API، PostgreSQL، Redis/Valkey، Compose، Alembic، logging، health، CI | TESTED (CI سبز) | #1 | Worker، MinIO و Monitoring در Compose هنگام نیاز (فاز 3، 5، 13)؛ shared types در فاز 11 (D-10) |
 | 2 — Identity & Multi-Tenancy | users، organizations، memberships، roles، permissions، session، tenant context، RLS، audit | TESTED | `feat/phase-c-identity-tenancy` / #2 | نقش‌های `regional_admin` و `academic_deputy` (D-02)، فیلد تلفن (D-08) ← فاز 3 |
-| 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | IN PROGRESS (3a: TESTED محلی) | `feat/phase-3-school-management` / PR بعد از #2 | **3b**: Excel import، تأیید ولی و consent، پروفایل‌ها، گزارش‌های چندسطحی، i18n و Light/Dark (D-22) |
+| 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | TESTED محلی (3a و 3b) | PR #3 (3a)، PR #4 (3b) | — |
 | 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | NOT STARTED | | |
 | 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، MinIO + signed URL، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | NOT STARTED | | |
 | 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | NOT STARTED | | |
