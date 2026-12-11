@@ -1,0 +1,31 @@
+from fastapi import APIRouter, FastAPI
+
+from school_api.core.config import get_settings
+from school_api.core.errors import error_responses, install_error_handlers
+from school_api.core.logging import configure_logging
+from school_api.core.middleware import RequestContextMiddleware
+from school_api.modules.identity.router import router as auth_router
+from school_api.modules.platform.router import router as health_router
+from school_api.modules.tenancy.router import platform_router, tenant_router
+
+API_PREFIX = "/api/v1"
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    docs = settings.environment in ("development", "test")
+    app = FastAPI(
+        title="School AI Platform API",
+        version=settings.app_version,
+        openapi_url=f"{API_PREFIX}/openapi.json" if docs else None,
+        docs_url=f"{API_PREFIX}/docs" if docs else None,
+        redoc_url=None,
+    )
+    install_error_handlers(app)
+    api = APIRouter(prefix=API_PREFIX, responses=error_responses(422, 500))
+    for r in (health_router, auth_router, platform_router, tenant_router):
+        api.include_router(r)
+    app.include_router(api)
+    app.add_middleware(RequestContextMiddleware)
+    return app

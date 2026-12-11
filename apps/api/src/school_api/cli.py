@@ -1,0 +1,99 @@
+"""Operator commands. Passwords are read from the environment or an interactive prompt only."""
+
+import argparse
+import getpass
+import json
+import os
+import sys
+
+from pydantic import EmailStr, TypeAdapter, ValidationError
+from sqlalchemy import select, text
+
+from school_api.core.security import MIN_PASSWORD_LENGTH, hash_password
+from school_api.db.session import get_sessionmaker
+from school_api.modules.audit import service as audit
+from school_api.modules.identity.models import User
+from school_api.modules.identity.service import normalize_email
+
+_EMAIL: TypeAdapter[EmailStr] = TypeAdapter(EmailStr)
+PASSWORD_ENV = "SCHOOL_BOOTSTRAP_ADMIN_PASSWORD"  # noqa: S105  # env var name, not a value
+
+
+def _read_password() -> str:
+    pw = os.environ.get(PASSWORD_ENV)
+    if pw is None:
+        if not sys.stdin.isatty():
+            raise SystemExit(f"Set {PASSWORD_ENV} or run interactively.")
+        pw = getpass.getpass("Password: ")
+        if pw != getpass.getpass("Repeat password: "):
+            raise SystemExit("Passwords do not match.")
+    if len(pw) < MIN_PASSWORD_LENGTH:
+        raise SystemExit(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
+    return pw
+
+
+# Fixed key for pg_advisory_xact_lock; any constant works as long as it is not reused.
+_BOOTSTRAP_LOCK_KEY = 0x5C4001_B007
+
+
+def bootstrap_admin(email: str, display_name: str) -> int:
+    """Create the first platform super admin. Refuses if one already exists."""
+    try:
+        # Same rule (and normalisation) as the login endpoint, so the stored address is the
+        # one a sign-in will look up.
+        email = str(_EMAIL.validate_python(email))
+    except ValidationError:
+        print("Invalid email address.")
+        return 1
+    with get_sessionmaker()() as db:
+        # Serialise concurrent bootstraps: the check-then-insert below is only atomic while
+        # this transaction-scoped lock is held, so two runs cannot both see "no admin yet".
+        db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _BOOTSTRAP_LOCK_KEY})
+        existing = db.scalar(select(User.id).where(User.platform_role == "platform_super_admin"))
+        if existing is not None:
+            print("A platform super admin already exists; refusing to create another.")
+            return 1
+        if db.scalar(select(User.id).where(User.email == normalize_email(email))) is not None:
+            print("A user with this email already exists.")
+            return 1
+        user = User(
+            email=normalize_email(email),
+            display_name=display_name,
+            password_hash=hash_password(_read_password()),
+            platform_role="platform_super_admin",
+        )
+        db.add(user)
+        db.flush()
+        audit.record(
+            db, "platform.bootstrap_admin", "success", target_type="user", target_id=user.id
+        )
+        db.commit()
+        print(f"Created platform super admin {user.id}")
+        return 0
+
+
+def openapi_document() -> str:
+    """The committed API contract (docs/api/openapi.json); a test keeps it in sync."""
+    from school_api.main import create_app
+
+    return json.dumps(create_app().openapi(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="school-api")
+    sub = parser.add_subparsers(dest="command", required=True)
+    b = sub.add_parser("bootstrap-admin", help="Create the first platform super admin")
+    b.add_argument("--email", required=True)
+    b.add_argument("--display-name", required=True)
+    sub.add_parser("openapi", help="Print the OpenAPI document")
+    args = parser.parse_args(argv)
+    if args.command == "bootstrap-admin":
+        return bootstrap_admin(args.email, args.display_name)
+    if args.command == "openapi":
+        sys.stdout.write(openapi_document())
+        return 0
+    return 2  # pragma: no cover
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,66 @@
+[project]
+name = "school-api"
+version = "0.1.0"
+description = "School AI Platform core API (modular monolith)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "fastapi==0.166.0",
+  "uvicorn[standard]==0.56.0",
+  "sqlalchemy==2.1.10",
+  "alembic==1.20.1",
+  "psycopg[binary]==3.3.10",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.4",
+  "email-validator==2.4.0",
+  "argon2-cffi==25.1.0",
+  "pyjwt==2.15.1",
+  "redis==8.2.0",
+]
+
+[project.scripts]
+school-api = "school_api.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest==9.2.0",
+  "httpx2==2.18.1",
+  "ruff==0.17.7",
+  "mypy==2.4.1",
+  "pip-licenses==6.0.1",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/school_api"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF", "ASYNC"]
+ignore = ["B008"]  # FastAPI Depends() in defaults is the framework idiom
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"migrations/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+packages = ["school_api"]
+
+[[tool.mypy.overrides]]
+module = ["argon2.*"]
+ignore_missing_imports = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error::DeprecationWarning:school_api.*"]

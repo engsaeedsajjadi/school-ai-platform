@@ -2,13 +2,26 @@
 
 پلتفرم یکپارچه آموزش هوشمند برای مدارس و سازمان‌ها؛ با پشتیبانی از کلاس زنده، آموزش آفلاین، مدیریت مدرسه، یادگیری تطبیقی و استقرار ابری یا درون‌سازمانی.
 
-> وضعیت اولیه: مخزن در زمان بررسی خالی بود. این commit مستندات تصمیم‌گیری و دستورالعمل توسعه را اضافه می‌کند؛ هنوز کد خارجی در پروژه ادغام نشده است.
+> وضعیت: پایه (foundation) و اولین vertical slice ساخته شده است: سلامت سامانه، ورود/session و ایجاد tenant، از UI فارسی تا PostgreSQL. جزئیات، نتایج واقعی تست و کارهای باقی‌مانده در [وضعیت اجرا](docs/EXECUTION_STATUS.md). هیچ کد خارجی وارد پروژه نشده است.
 
 ## اسناد اصلی
 - [ممیزی مخازن متن‌باز و تصمیم ادغام](docs/research/OPEN_SOURCE_AUDIT.md)
 - [تصمیمات معماری و طراحی فنی](docs/architecture/TECHNICAL_DECISIONS.md)
 - [نقشه راه توسعه و معیارهای پذیرش](docs/roadmap/IMPLEMENTATION_PLAN.md)
 - [پرامپت جامع Claude Code](docs/CLAUDE_CODE_MASTER_PROMPT.md)
+- [وضعیت اجرا و برنامه مرحله‌ای](docs/EXECUTION_STATUS.md)
+- [ماتریس نسخه‌ها](docs/architecture/VERSION_MATRIX.md) و [ADRها](docs/architecture/adr/README.md)
+- [Threat model](docs/security/THREAT_MODEL.md)، [Authorization matrix](docs/security/AUTHORIZATION_MATRIX.md)، [سیاست مجوز](docs/security/LICENSE_POLICY.md)
+- [قرارداد API](docs/api/README.md)
+- [راه‌اندازی محلی و تست](docs/operations/LOCAL_SETUP.md)
+
+## ساختار
+```
+apps/api    Core API (FastAPI, SQLAlchemy 2, Alembic)  — uv
+apps/web    وب فارسی RTL (Next.js)                       — pnpm workspace
+docs/       معماری، ADR، امنیت، API، عملیات
+scripts/    ابزارهای CI (license gate)
+```
 
 ## تصمیم فنی
 - توسعه ترکیبی: هسته محصول اختصاصی، استفاده کنترل‌شده از اجزای متن‌باز.
@@ -32,5 +45,12 @@
 7. رابط فارسی‌محور، RTL، responsive و سازگار با تاریخ شمسی باشد؛ زمان در backend به UTC ذخیره شود.
 8. برای هر فاز، تست و معیار پذیرش قابل‌اجرا ارائه شود.
 
-## شروع
+## شروع سریع
+```bash
+cp .env.example .env   # secretها را پر کنید
+docker compose up --build -d   # سپس http://localhost:8080
+```
+جزئیات و روش توسعه بدون Docker: [LOCAL_SETUP](docs/operations/LOCAL_SETUP.md).
+
+## کار با Claude Code
 فایل docs/CLAUDE_CODE_MASTER_PROMPT.md را در Claude Code به‌عنوان دستور اصلی پروژه ارائه کن. از Claude بخواه ابتدا repository audit را انجام دهد و سپس مرحله‌ای، با commitهای کوچک و تست‌شده پیش برود.

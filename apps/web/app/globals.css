@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "@fontsource-variable/vazirmatn";
+
+/* Design tokens. Components use these names only, never raw colors. */
+:root {
+  --color-bg: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #efede6;
+  --color-border: #dcd8cc;
+  --color-text: #1d2422;
+  --color-text-muted: #56605c;
+  --color-primary: #0f5f58;
+  --color-primary-strong: #0a4540;
+  --color-on-primary: #ffffff;
+  --color-accent: #b4532a;
+  --color-success: #1f7a43;
+  --color-danger: #b3261e;
+  --color-danger-bg: #fbeceb;
+  --color-focus: #2f6fdf;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-card: 0 1px 2px rgb(20 30 28 / 6%), 0 4px 16px rgb(20 30 28 / 6%);
+  --motion-fast: 120ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #111614;
+    --color-surface: #1a211f;
+    --color-surface-muted: #222b28;
+    --color-border: #33403c;
+    --color-text: #e8ece9;
+    --color-text-muted: #a3aeaa;
+    --color-primary: #5cc0b4;
+    --color-primary-strong: #82d6cb;
+    --color-on-primary: #08211e;
+    --color-accent: #e5895f;
+    --color-success: #6fcf97;
+    --color-danger: #f2a19b;
+    --color-danger-bg: #3a1d1b;
+    --color-focus: #8ab4ff;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
+  }
+}
+
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-muted: var(--color-surface-muted);
+  --color-border: var(--color-border);
+  --color-text: var(--color-text);
+  --color-text-muted: var(--color-text-muted);
+  --color-primary: var(--color-primary);
+  --color-primary-strong: var(--color-primary-strong);
+  --color-on-primary: var(--color-on-primary);
+  --color-accent: var(--color-accent);
+  --color-success: var(--color-success);
+  --color-danger: var(--color-danger);
+  --color-danger-bg: var(--color-danger-bg);
+  --font-sans: "Vazirmatn Variable", Tahoma, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01";
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

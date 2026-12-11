@@ -1,0 +1,148 @@
+"""Integration tests run against real PostgreSQL and Redis (see docs/operations/LOCAL_SETUP.md)."""
+
+import os
+import uuid
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault(
+    "SCHOOL_DATABASE_URL",
+    "postgresql+psycopg://school:school_dev_only@localhost:5432/school_test",
+)
+os.environ.setdefault("SCHOOL_REDIS_URL", "redis://localhost:6379/15")
+os.environ.setdefault("SCHOOL_JWT_SECRET", "test-only-secret-not-for-production-000000")
+os.environ.setdefault("SCHOOL_ENVIRONMENT", "test")
+os.environ.setdefault("SCHOOL_COOKIE_SECURE", "false")
+
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from school_api.core.redis import get_redis
+from school_api.core.security import hash_password
+from school_api.db.session import get_engine, get_sessionmaker
+from school_api.main import create_app
+from school_api.modules.identity.models import User
+from school_api.modules.tenancy.models import Membership, Organization, Tenant
+
+API_DIR = Path(__file__).resolve().parents[1]
+PASSWORD = "correct-horse-battery-staple"
+TABLES = "memberships, auth_sessions, audit_events, tenants, organizations, users"
+
+
+def alembic_config() -> Config:
+    cfg = Config(str(API_DIR / "alembic.ini"))
+    cfg.attributes["database_url"] = os.environ["SCHOOL_DATABASE_URL"]
+    return cfg
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _migrated_db() -> Iterator[None]:
+    cfg = alembic_config()
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+    yield
+    get_engine().dispose()
+
+
+@pytest.fixture(autouse=True)
+def _clean_state() -> Iterator[None]:
+    yield
+    with get_engine().begin() as conn:
+        # The append-only trigger is lifted only for test cleanup, by the table owner.
+        conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_no_truncate"))
+        conn.execute(text(f"TRUNCATE {TABLES} CASCADE"))
+        conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_no_truncate"))
+    get_redis().flushdb()
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    with TestClient(create_app()) as c:
+        yield c
+
+
+@pytest.fixture
+def db() -> Iterator[Session]:
+    with get_sessionmaker()() as s:
+        yield s
+
+
+@dataclass
+class World:
+    """Two isolated tenants with users in several roles, plus a platform admin."""
+
+    platform_admin: User
+    tenant_a: Tenant
+    tenant_b: Tenant
+    owner_a: User
+    teacher_a: User
+    student_a: User
+    owner_b: User
+    outsider: User
+
+
+def make_user(
+    db: Session, email: str, platform_role: str | None = None, active: bool = True
+) -> User:
+    u = User(
+        email=email,
+        display_name=email.split("@")[0],
+        password_hash=hash_password(PASSWORD),
+        platform_role=platform_role,
+        is_active=active,
+    )
+    db.add(u)
+    db.flush()
+    return u
+
+
+def make_tenant(db: Session, slug: str) -> Tenant:
+    org = Organization(name=f"Org {slug}")
+    db.add(org)
+    db.flush()
+    t = Tenant(organization_id=org.id, name=f"Tenant {slug}", slug=slug)
+    db.add(t)
+    db.flush()
+    return t
+
+
+def grant(db: Session, user: User, tenant: Tenant, role: str) -> None:
+    db.add(Membership(tenant_id=tenant.id, user_id=user.id, role=role))
+    db.flush()
+
+
+@pytest.fixture
+def world(db: Session) -> World:
+    admin = make_user(db, "admin@platform.example.com", platform_role="platform_super_admin")
+    ta, tb = make_tenant(db, "school-a"), make_tenant(db, "school-b")
+    owner_a = make_user(db, "owner@a.example.com")
+    teacher_a = make_user(db, "teacher@a.example.com")
+    student_a = make_user(db, "student@a.example.com")
+    owner_b = make_user(db, "owner@b.example.com")
+    outsider = make_user(db, "nobody@x.example.com")
+    grant(db, owner_a, ta, "organization_owner")
+    grant(db, teacher_a, ta, "teacher")
+    grant(db, student_a, ta, "student")
+    grant(db, owner_b, tb, "organization_owner")
+    db.commit()
+    return World(admin, ta, tb, owner_a, teacher_a, student_a, owner_b, outsider)
+
+
+def login(client: TestClient, email: str, password: str = PASSWORD) -> str:
+    r = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert r.status_code == 200, r.text
+    return str(r.json()["access_token"])
+
+
+def auth(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def random_uuid() -> str:
+    return str(uuid.uuid4())
