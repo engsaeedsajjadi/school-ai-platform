@@ -295,3 +295,113 @@ def test_a_forged_token_cannot_join(livekit: str, rtc: Rtc) -> None:
     with pytest.raises(Exception) as refused:
         rtc.run(peer.connect(livekit, forged), timeout=15)
     assert not isinstance(refused.value, TimeoutError), "refused, not just slow"
+
+
+EGRESS_HEALTH = "http://127.0.0.1:9091/"
+
+
+@pytest.fixture
+def egress(livekit: str) -> str:
+    """A LiveKit Egress beside the server (scripts/ci-start-livekit-egress.sh)."""
+    try:
+        with urllib.request.urlopen(EGRESS_HEALTH, timeout=3):
+            pass
+    except (urllib.error.URLError, OSError):
+        reason = "LiveKit Egress not reachable (scripts/ci-start-livekit-egress.sh)"
+        if os.environ.get("SCHOOL_TEST_REQUIRE_EGRESS"):
+            pytest.fail(reason)
+        pytest.skip(reason)
+    return livekit
+
+
+def test_a_consented_class_is_recorded_to_object_storage_by_real_egress(
+    egress: str, client: TestClient, hw: Hw, rtc: Rtc, db: Any
+) -> None:
+    from school_api.modules.tenancy.service import CONSENT_POLICY_VERSION
+    from tests.test_live import guardian_grants_recording
+
+    settings = get_settings()
+    if not (settings.storage_bucket and settings.storage_access_key):
+        pytest.skip("object storage not configured")
+    app: Any = client.app
+    app.dependency_overrides[get_settings] = lambda: settings.model_copy(
+        update={"live_recording_enabled": True}
+    )
+    try:
+        now = datetime.now(UTC)
+        r = client.post(
+            hw.s("/live-sessions"),
+            json={
+                "teacher_assignment_id": hw.ta,
+                "title": "کلاس ضبط‌شده",
+                "scheduled_start_at": (now + timedelta(minutes=1)).isoformat(),
+                "scheduled_end_at": (now + timedelta(minutes=61)).isoformat(),
+                "recording_allowed": True,
+                "student_user_ids": [hw.student_id],
+            },
+            headers=hw.teacher,
+        )
+        assert r.status_code == 201, r.text
+        sid = r.json()["id"]
+        assert client.post(hw.s(f"/live-sessions/{sid}/start"), headers=hw.teacher).is_success
+        t = client.post(hw.t(f"/live-sessions/{sid}/join"), headers=hw.teacher).json()
+        teacher = rtc.run(new_peer())
+        rtc.run(teacher.connect(t["url"], t["token"]))
+        rtc.run(teacher.publish_mic())
+
+        # 1. Without everyone's consent nothing is recorded.
+        r = client.post(hw.s(f"/live-sessions/{sid}/recordings"), headers=hw.teacher)
+        assert r.status_code == 409, r.text
+        consent = {"decision": "granted", "policy_version": CONSENT_POLICY_VERSION}
+        r = client.post(
+            hw.t(f"/live-sessions/{sid}/recording-consent"), json=consent, headers=hw.teacher
+        )
+        assert r.status_code == 201, r.text
+        guardian_grants_recording(db, hw)
+
+        # 2. With it, Egress records the room; its signed webhooks drive the status.
+        r = client.post(hw.s(f"/live-sessions/{sid}/recordings"), headers=hw.teacher)
+        assert r.status_code == 201, r.text
+        rec_id = r.json()["id"]
+
+        def status() -> dict[str, Any]:
+            rows = client.get(hw.s(f"/live-sessions/{sid}/recordings"), headers=hw.teacher).json()
+            return next(x for x in rows if x["id"] == rec_id)
+
+        wait_for(lambda: status()["status"] == "active", timeout=90, what="egress active")
+        time.sleep(6)
+        r = client.post(hw.s(f"/live-sessions/{sid}/recordings/{rec_id}/stop"), headers=hw.teacher)
+        assert r.status_code == 200, r.text
+        wait_for(lambda: status()["status"] == "complete", timeout=120, what="egress complete")
+        done = status()
+        assert done["size_bytes"] > 0 and done["duration_seconds"] >= 1
+        assert done["retain_until"] is not None
+
+        # 3. The file is in object storage and only reachable by a short-lived link.
+        link = client.get(
+            hw.s(f"/live-sessions/{sid}/recordings/{rec_id}/link"), headers=hw.teacher
+        )
+        assert link.status_code == 200, link.text
+        assert (
+            client.get(
+                hw.s(f"/live-sessions/{sid}/recordings/{rec_id}/link"), headers=hw.student
+            ).status_code
+            == 403
+        )
+        got = client.get(link.json()["url"], headers={"Range": "bytes=0-63"})
+        assert got.status_code in (200, 206), got.status_code
+        assert got.content[4:8] == b"ftyp", "an MP4 file"
+
+        assert client.post(hw.s(f"/live-sessions/{sid}/end"), headers=hw.teacher).is_success
+        wait_for(lambda: "disconnected" in teacher.events, what="teacher disconnected")
+
+        # Let the server's last webhooks (leave, room finished) land before the tables are
+        # emptied for the next test.
+        def anyone_connected() -> bool:
+            rows = client.get(hw.s(f"/live-sessions/{sid}/participants"), headers=hw.teacher)
+            return any(p["connected"] for p in rows.json())
+
+        wait_for(lambda: not anyone_connected(), what="leave webhooks")
+        time.sleep(2)
+    finally:
+        app.dependency_overrides.pop(get_settings, None)

@@ -71,9 +71,12 @@ jobs:
             echo "LIVEKIT_API_KEY=$key"
             echo "LIVEKIT_API_SECRET=$secret"
           } >> "$GITHUB_ENV"
-          LIVEKIT_API_KEY="$key" LIVEKIT_API_SECRET="$secret" \
-            LIVEKIT_WEBHOOK_URL=http://127.0.0.1:8765/api/v1/live/webhooks/livekit \
+          export LIVEKIT_API_KEY="$key" LIVEKIT_API_SECRET="$secret"
+          export LIVEKIT_REDIS_ADDRESS=127.0.0.1:6379
+          LIVEKIT_WEBHOOK_URL=http://127.0.0.1:8765/api/v1/live/webhooks/livekit \
             sh scripts/ci-start-livekit.sh
+          # Class recording: Egress records the room and uploads the MP4 to SeaweedFS.
+          sh scripts/ci-start-livekit-egress.sh
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
@@ -88,6 +91,7 @@ jobs:
           # Storage and LiveKit tests fail instead of skipping when the service is missing.
           SCHOOL_TEST_REQUIRE_STORAGE: "1"
           SCHOOL_TEST_REQUIRE_LIVEKIT: "1"
+          SCHOOL_TEST_REQUIRE_EGRESS: "1"
 
   web:
     name: Web (lint, types, unit tests, build)

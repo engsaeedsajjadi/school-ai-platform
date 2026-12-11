@@ -6,6 +6,9 @@
 #   LIVEKIT_WEBHOOK_URL                  optional, where the server posts room events
 #   LIVEKIT_IMAGE                        optional, defaults to the pinned server image
 #   LIVEKIT_NODE_IP                      optional, the address media is offered on
+#   LIVEKIT_REDIS_ADDRESS                optional host:port; needed when Egress (recording)
+#                                        runs beside it (scripts/ci-start-livekit-egress.sh)
+#   LIVEKIT_REDIS_DB                     optional, defaults to 12
 set -eu
 : "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY}"
 : "${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET}"
@@ -27,6 +30,11 @@ chmod 755 "$dir"
   echo "  $LIVEKIT_API_KEY: $LIVEKIT_API_SECRET"
   echo "room:"
   echo "  auto_create: false"
+  if [ -n "${LIVEKIT_REDIS_ADDRESS:-}" ]; then
+    echo "redis:"
+    echo "  address: $LIVEKIT_REDIS_ADDRESS"
+    echo "  db: ${LIVEKIT_REDIS_DB:-12}"
+  fi
   if [ -n "${LIVEKIT_WEBHOOK_URL:-}" ]; then
     echo "webhook:"
     echo "  api_key: $LIVEKIT_API_KEY"
