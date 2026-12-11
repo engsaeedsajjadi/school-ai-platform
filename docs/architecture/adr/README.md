@@ -23,3 +23,4 @@
 | [0016](0016-offline-sync.md) | یادگیری آفلاین، همگام‌سازی idempotent و حل تعارض | Accepted |
 | [0017](0017-assessment-grades-and-submissions.md) | تکلیف، ارسال نسخه‌دار و نمره‌ای که همیشه یک انسان ثبت می‌کند | Accepted |
 | [0018](0018-exams-attempts-and-results.md) | آزمون، پاسخ‌نامه با مهلت سروری، ذخیره نسخه‌دار پاسخ و نتیجه‌ای که معلم آزاد می‌کند | Accepted |
+| [0019](0019-livekit-live-classroom.md) | کلاس زنده با LiveKit و جداسازی کنترل‌پلین از مدیا | Accepted |

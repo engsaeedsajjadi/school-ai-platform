@@ -25,6 +25,18 @@ const byCode = localized({
   bank_in_use: "این بانک سؤال دارد؛ به‌جای حذف، آن را بایگانی کنید.",
   exam_published: "این آزمون منتشر شده است؛ سؤال‌ها و زمان‌بندی آن دیگر تغییر نمی‌کند و پایان آن فقط دیرتر می‌شود.",
   exam_in_progress: "دانش‌آموزان این آزمون را شروع کرده‌اند؛ به‌جای حذف، آن را ببندید.",
+  live_unavailable: "سرویس کلاس زنده روی سرور پیکربندی نشده یا در دسترس نیست.",
+  live_removed: "معلم شما را از این کلاس خارج کرده است.",
+  live_not_started: "کلاس هنوز شروع نشده است.",
+  live_too_early: "هنوز زمان ورود به این کلاس نرسیده است.",
+  live_session_closed: "این کلاس به پایان رسیده یا لغو شده است.",
+  live_session_not_cancellable: "کلاسی که شروع شده یا پایان یافته لغو نمی‌شود.",
+  live_chat_disabled: "گفتگوی این کلاس بسته است.",
+  breakouts_open: "اتاق‌های گروهی هنوز باز هستند؛ ابتدا آن‌ها را ببندید.",
+  poll_closed: "این نظرسنجی بسته شده است.",
+  poll_not_draft: "این نظرسنجی قبلاً باز شده است.",
+  recording_not_ready: "ضبط کلاس هنوز ممکن نیست؛ شرایط ضبط را بررسی کنید.",
+  recording_running: "ضبط این کلاس در جریان است.",
   not_enough_questions: "سؤال کافی با این شرایط در بانک نیست.",
   attempt_limit: "به سقف دفعات مجاز این آزمون رسیده‌اید.",
   exam_not_open: "این آزمون اکنون باز نیست.",
@@ -69,6 +81,18 @@ const byCode = localized({
   bank_in_use: "This bank has questions; archive it instead of deleting it.",
   exam_published: "This exam is published; its questions and timing can no longer change, and its end can only move later.",
   exam_in_progress: "Students have started this exam; close it instead of deleting it.",
+  live_unavailable: "The live class service is not configured on the server or is unavailable.",
+  live_removed: "Your teacher removed you from this class.",
+  live_not_started: "The class has not started yet.",
+  live_too_early: "It is not time to join this class yet.",
+  live_session_closed: "This class has ended or was cancelled.",
+  live_session_not_cancellable: "A class that has started or ended cannot be cancelled.",
+  live_chat_disabled: "Chat is closed in this class.",
+  breakouts_open: "Breakout rooms are still open; close them first.",
+  poll_closed: "This poll is closed.",
+  poll_not_draft: "This poll was already opened.",
+  recording_not_ready: "The class cannot be recorded yet; check the recording conditions.",
+  recording_running: "This class is already being recorded.",
   not_enough_questions: "The bank does not have enough questions that match.",
   attempt_limit: "You have used all the attempts allowed for this exam.",
   exam_not_open: "This exam is not open now.",
@@ -437,4 +461,51 @@ export const resultsPolicyLabels = localized(
 export const examStateLabels = localized(
   { upcoming: "هنوز شروع نشده", open: "باز", closed: "پایان‌یافته" },
   { upcoming: "Not open yet", open: "Open", closed: "Over" },
+);
+
+export const liveStatusLabels = localized(
+  { scheduled: "برنامه‌ریزی‌شده", live: "در حال برگزاری", ended: "پایان‌یافته", cancelled: "لغوشده" },
+  { scheduled: "Scheduled", live: "Live", ended: "Ended", cancelled: "Cancelled" },
+);
+
+export const liveRoleLabels = localized(
+  { host: "معلم", moderator: "دستیار", student: "دانش‌آموز" },
+  { host: "Teacher", moderator: "Moderator", student: "Student" },
+);
+
+export const liveQualityLabels = localized(
+  { excellent: "عالی", good: "خوب", poor: "ضعیف", lost: "قطع" },
+  { excellent: "Excellent", good: "Good", poor: "Poor", lost: "Lost" },
+);
+
+export const attendanceStatusLabels = localized(
+  { present: "حاضر", absent: "غایب", removed: "اخراج‌شده" },
+  { present: "Present", absent: "Absent", removed: "Removed" },
+);
+
+export const recordingStatusLabels = localized(
+  { starting: "در حال شروع", active: "در حال ضبط", ending: "در حال پایان", complete: "کامل", failed: "ناموفق", deleted: "حذف‌شده" },
+  { starting: "Starting", active: "Recording", ending: "Stopping", complete: "Complete", failed: "Failed", deleted: "Deleted" },
+);
+
+/** Why recording cannot start yet (RecordingReadiness.reasons). */
+export const recordingReasonLabels = localized(
+  {
+    disabled: "ضبط کلاس روی این سرور غیرفعال است.",
+    storage: "فضای ذخیره فایل پیکربندی نشده است.",
+    provider: "سرویس کلاس زنده در دسترس نیست.",
+    not_allowed: "ضبط برای این کلاس مجاز نشده است.",
+    not_live: "کلاس هنوز در حال برگزاری نیست.",
+    host_consent: "معلم هنوز با ضبط موافقت نکرده است.",
+    student_consent: "برای همه دانش‌آموزان رضایت ضبط ثبت نشده است.",
+  },
+  {
+    disabled: "Recording is turned off on this server.",
+    storage: "File storage is not configured.",
+    provider: "The live class service is unavailable.",
+    not_allowed: "Recording is not allowed for this class.",
+    not_live: "The class is not live yet.",
+    host_consent: "The teacher has not agreed to recording yet.",
+    student_consent: "Consent to recording is missing for some students.",
+  },
 );

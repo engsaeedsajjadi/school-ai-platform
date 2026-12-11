@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["development", "test", "staging", "production"]
@@ -63,6 +63,54 @@ class Settings(BaseSettings):
     # (they left the device in time); later ones are refused.
     exam_grace_seconds: int = Field(default=30, ge=0, le=300)
 
+    # Live classes (phase 7, ADR-0019). LiveKit carries the media; this API is the control
+    # plane and the only issuer of LiveKit tokens. Unset URL/key/secret = joining a class
+    # answers 503 live_unavailable (scheduling still works). Each also reads the plain
+    # LIVEKIT_* name that LiveKit's own tools use.
+    livekit_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SCHOOL_LIVEKIT_URL", "LIVEKIT_URL", "livekit_url"),
+        description="Server API URL (http(s):// or ws(s)://), LiveKit Cloud or self-hosted",
+    )
+    # The URL browsers and apps connect to, when it differs from the API's (private network).
+    livekit_public_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "SCHOOL_LIVEKIT_PUBLIC_URL", "LIVEKIT_PUBLIC_URL", "livekit_public_url"
+        ),
+    )
+    livekit_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "SCHOOL_LIVEKIT_API_KEY", "LIVEKIT_API_KEY", "livekit_api_key"
+        ),
+    )
+    livekit_api_secret: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "SCHOOL_LIVEKIT_API_SECRET", "LIVEKIT_API_SECRET", "livekit_api_secret"
+        ),
+    )
+    # Lifetime of a join token. A token only admits; LiveKit keeps a joined participant in
+    # the room after it expires, and a reconnect asks this API for a fresh one.
+    livekit_token_ttl_seconds: int = Field(
+        default=600,
+        ge=60,
+        le=3600,
+        validation_alias=AliasChoices(
+            "SCHOOL_LIVEKIT_TOKEN_TTL", "LIVEKIT_TOKEN_TTL", "livekit_token_ttl_seconds"
+        ),
+    )
+    livekit_request_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
+    livekit_max_retries: int = Field(default=2, ge=0, le=5)
+    livekit_webhook_max_body_bytes: int = Field(default=64 * 1024, ge=1024, le=1024 * 1024)
+    # Hosts may open the room this long before the scheduled start.
+    live_join_early_minutes: int = Field(default=15, ge=0, le=120)
+    live_chat_max_per_minute: int = Field(default=20, ge=1, le=120)
+    # Recording needs this, object storage, LiveKit Egress, and consent (ADR-0019).
+    live_recording_enabled: bool = False
+    live_recording_retention_days: int = Field(default=90, ge=1, le=3650)
+
     log_level: str = "INFO"
 
     @model_validator(mode="after")
@@ -74,7 +122,18 @@ class Settings(BaseSettings):
                 raise ValueError("SCHOOL_MFA_REQUIRED_FOR_ADMINS must be true in production")
             if self.data_encryption_key is None:
                 raise ValueError("SCHOOL_DATA_ENCRYPTION_KEY is required in production")
+            if (
+                self.livekit_api_secret is not None
+                and len(self.livekit_api_secret.get_secret_value()) < 32
+            ):
+                raise ValueError("LIVEKIT_API_SECRET must be at least 32 characters in production")
+        if (self.livekit_api_key is None) != (self.livekit_api_secret is None):
+            raise ValueError("Set both LIVEKIT_API_KEY and LIVEKIT_API_SECRET, or neither")
         return self
+
+    @property
+    def livekit_configured(self) -> bool:
+        return bool(self.livekit_url and self.livekit_api_key and self.livekit_api_secret)
 
 
 @lru_cache

@@ -43,6 +43,20 @@ from school_api.modules.grading.models import (
 from school_api.modules.identity.models import AuthSession, User
 from school_api.modules.imports.models import ImportBatch, ImportRow
 from school_api.modules.jobs.models import BackgroundJob
+from school_api.modules.live.models import (
+    LiveHandRaise,
+    LiveMessage,
+    LiveParticipant,
+    LivePoll,
+    LivePollOption,
+    LivePollVote,
+    LiveRecording,
+    LiveRoom,
+    LiveSession,
+    LiveSessionConsent,
+    LiveSessionEvent,
+    LiveWhiteboardOp,
+)
 from school_api.modules.lms.models import (
     Content,
     ContentAudience,
@@ -111,6 +125,18 @@ __all__ = [
     "ImportRow",
     "LearningPath",
     "LearningPathItem",
+    "LiveHandRaise",
+    "LiveMessage",
+    "LiveParticipant",
+    "LivePoll",
+    "LivePollOption",
+    "LivePollVote",
+    "LiveRecording",
+    "LiveRoom",
+    "LiveSession",
+    "LiveSessionConsent",
+    "LiveSessionEvent",
+    "LiveWhiteboardOp",
     "Membership",
     "Organization",
     "Question",

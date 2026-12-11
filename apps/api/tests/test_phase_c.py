@@ -609,6 +609,7 @@ def test_access_endpoint_reports_roles_and_scope(
     assert r["permissions"] == [
         "academics.read",
         "assessment.author",
+        "live.host",
         "lms.content.author",
         "tenant.read",
     ]

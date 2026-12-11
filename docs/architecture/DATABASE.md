@@ -1,6 +1,6 @@
 # Database (PostgreSQL 16)
 
-منبع حقیقت: مدل‌های SQLAlchemy در `apps/api/src/school_api/modules/*/models.py` و migrationهای `apps/api/migrations/versions/` (`0001` تا `0008`). تست `test_models_match_migrations` تضمین می‌کند این دو از هم جدا نشوند.
+منبع حقیقت: مدل‌های SQLAlchemy در `apps/api/src/school_api/modules/*/models.py` و migrationهای `apps/api/migrations/versions/` (`0001` تا `0012`). تست `test_models_match_migrations` تضمین می‌کند این دو از هم جدا نشوند.
 
 ## اصول
 - **مرز داده = tenant** (ADR-0003). هر جدول tenant-owned ستون `tenant_id` دارد و RLS (ENABLE + FORCE) با شرط `tenant_id = current_setting('app.tenant_id')` روی آن فعال است. API با نقشی اجرا می‌شود که NOSUPERUSER و NOBYPASSRLS است.
@@ -8,7 +8,7 @@
 - **تاریخچه حذف نمی‌شود**: ثبت‌نام با `status` و `ended_at` بسته می‌شود؛ `audit_events` فقط قابل افزودن است (trigger).
 - زمان‌ها `timestamptz` در UTC؛ تاریخ‌های تقویمی (شروع/پایان سال و نیمسال) نوع `date` میلادی‌اند و فقط در UI شمسی نمایش داده می‌شوند.
 
-## ERD (فاز 3a، 4، 5، 6a و 6b)
+## ERD (فاز 3a، 4، 5، 6a، 6b و 7)
 
 ```mermaid
 erDiagram
@@ -85,6 +85,18 @@ erDiagram
     exams ||--o{ exam_attempts : "per student"
     exam_attempts ||--o{ exam_answers : "one per question"
     exam_attempts ||--o{ exam_score_events : "append-only"
+    teacher_assignments ||--o{ live_sessions : "taught by"
+    live_sessions ||--o{ live_rooms : "main + breakouts"
+    live_sessions ||--o{ live_participants : "roster + attendance"
+    live_sessions ||--o{ live_session_events : "provider events, append-only"
+    live_sessions ||--o{ live_session_consents : "recording consent, append-only"
+    live_sessions ||--o{ live_recordings : "egress"
+    live_sessions ||--o{ live_messages : "chat / questions"
+    live_sessions ||--o{ live_polls : ""
+    live_polls ||--o{ live_poll_options : ""
+    live_poll_options ||--o{ live_poll_votes : ""
+    live_sessions ||--o{ live_hand_raises : ""
+    live_sessions ||--o{ live_whiteboard_ops : "versioned"
 ```
 
 ## قیدهای مهم
@@ -125,9 +137,19 @@ erDiagram
 | `exam_attempts` | یکتا `(exam_id, student_user_id, number)`؛ index یکتای جزئی `uq_exam_attempts_one_open`: حداکثر یک attempt `in_progress` برای هر دانش‌آموز | شروع هم‌زمان |
 | `exam_answers` | یکتا `(attempt_id, exam_question_id)`؛ `revision` برای ذخیره نسخه‌دار؛ `manual_points` فقط با `graded_by_user_id` | ADR-0018 |
 | `exam_score_events` | trigger `exam_score_events_append_only` هر UPDATE/DELETE/TRUNCATE را رد می‌کند | تاریخچه نمره آزمون |
+| `live_sessions` | FK ترکیبی به تخصیص مثل `exams`؛ `status IN (scheduled, live, ended, cancelled)`؛ `scheduled_end_at > scheduled_start_at`؛ ظرفیت ۲ تا ۱۰۰۰؛ `row_version` | ADR-0019 |
+| `live_rooms` | `room_name` یکتا و opaque؛ index یکتای جزئی «یک اتاق اصلی برای هر جلسه» | اتاق‌های گروهی هنگام باز شدن ساخته می‌شوند |
+| `live_participants` | یکتا `(session_id, user_id)`؛ `role IN (host, moderator, student)`؛ `status IN (allowed, removed)`؛ `attended_seconds >= 0` | roster و جمع حضور |
+| `live_session_events` | یکتا `(tenant_id, provider, provider_event_id)`؛ trigger append-only | dedup webhook |
+| `live_session_consents` | `decision IN (granted, withdrawn)`؛ trigger append-only | رضایت ضبط قابل ممیزی |
+| `live_recordings` | `egress_id` یکتا؛ index یکتای جزئی «حداکثر یک ضبط در حال اجرا برای هر جلسه»؛ `status` شامل `deleted` | نگهداری و حذف |
+| `live_messages` | `kind IN (chat, announcement, question)`؛ متن ۱ تا ۱۰۰۰ نویسه؛ یکتا `(session, sender, client_msg_id)` | ارسال idempotent |
+| `live_poll_options`، `live_poll_votes` | یکتا `(poll_id, position)`؛ یکتا `(poll_id, participant_id, option_id)` | |
+| `live_hand_raises` | index یکتای جزئی «یک دست بالای باز برای هر شرکت‌کننده» | |
+| `live_whiteboard_ops` | یکتا `(session_id, seq)` | ترتیب و نسخه تخته |
 
 ## RLS
-جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`.
+جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`. فاز 7 (migration 0012): `live_sessions`، `live_rooms`، `live_participants`، `live_session_events`، `live_session_consents`، `live_recordings`، `live_messages`، `live_polls`، `live_poll_options`، `live_poll_votes`، `live_hand_raises`، `live_whiteboard_ops`.
 
 ## Migration
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).

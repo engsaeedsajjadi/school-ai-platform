@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The live class page alone may ask for the camera, microphone and screen (same origin only).
+      {
+        source: "/t/:tenantId/live/:sessionId",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(self), geolocation=()" }],
+      },
       // The service worker must be re-checked on every visit so a fix reaches every device.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
