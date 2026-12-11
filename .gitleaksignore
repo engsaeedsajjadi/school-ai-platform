@@ -1,0 +1,3 @@
+# False positives (reviewed). Format: <commit>:<file>:<rule>:<line>
+# The character alphabet for generated temporary passwords, not a credential.
+31047f3130db854c0648910ef8f1ff9ea1945eef:apps/api/src/school_api/modules/imports/service.py:generic-api-key:58
