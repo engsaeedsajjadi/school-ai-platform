@@ -1,8 +1,24 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-11 (UTC)
-Branch فاز جاری: `feat/phase-6b-exams` (PR #8، روی `main`). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز جاری: **6b — بانک سؤال و آزمون** پیاده و تست شد؛ با آن فاز 6 کامل است. بعدی: **فاز 7** (کلاس آنلاین). نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-7-live-classroom` (روی `feat/phase-6b-exams`، PR #8 هنوز باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
+فاز جاری: **7 — کلاس زنده**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## مرحله صفر — بررسی مستقل فاز 6b (2026-12-11)
+
+این بررسی دوباره و جدا از گزارش قبلی، روی کامیت `5d171fb` (سر PR #8) و سپس روی شاخه فاز 7 انجام شد.
+
+| بررسی | نتیجه |
+|---|---|
+| PR #8 | باز، `mergeable_state=clean`، ۴ کامیت؛ هر چهار job در GitHub Actions روی `5d171fb` موفق (API، Web، E2E، Supply chain) |
+| pytest روی PostgreSQL 18 + pgvector واقعی، Valkey و SeaweedFS واقعی، با نقش غیرمدیر و RLS | ۲۵۹ از ۲۵۹ پاس (۴ دقیقه و ۳۰ ثانیه) |
+| ruff، ruff format، mypy (src و tests) | تمیز |
+| alembic upgrade head، check، downgrade 0010، upgrade head روی پایگاه خالی | موفق؛ بدون تفاوت |
+| Vitest، ESLint، tsc | ۸۷ از ۸۷ پاس؛ تمیز |
+| Playwright روی stack واقعی (API با نقش `school_app`، worker، `next start`) | ۲۲ از ۲۲ پاس (دسکتاپ و موبایل)، شامل چرخه کامل آزمون با ذخیره خودکار پس از بارگذاری دوباره |
+| بررسی امنیتی و tenant isolation | هر ۹ جدول آزمون RLS اجباری دارند؛ تست‌های cross-tenant، نقش، کلید پنهان و دسترسی تصویر موجود و سبزند. یک خطر ساختاری پیدا شد: هیچ تستی جلوی جدول tenant-دار جدید بدون RLS یا جدول جاافتاده از پاک‌سازی تست را نمی‌گرفت. دو تست محافظ اضافه شد (`test_every_tenant_owned_table_forces_row_level_security`، `test_test_cleanup_truncates_every_table`)؛ `audit_events` آگاهانه مستثناست (رویدادهای بدون tenant، append-only با trigger). |
+
+نتیجه: فاز 6b **VERIFIED** است و فقط ادغام PR #8 توسط مالک مخزن مانده است. فاز 7 روی همین شاخه ادامه می‌یابد تا به 6b وابسته بماند و آن را تغییر ندهد.
 
 ## فاز 6b — آنچه ساخته شد
 
@@ -388,8 +404,8 @@ Not Done (صریح):
 | 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | DONE (ادغام در main) | PR #3 (3a)، PR #4 (3b) | — |
 | 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | DONE (ادغام در main) | `feat/phase-4-academic-planning` / PR #5 | برنامه فرزند برای ولی (فاز 8)، موارد D-31 |
 | 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، object storage + لینک امضاشده، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | DONE (ادغام در main) | `feat/phase-5-lms-offline` / PR #6 | تمرین تعاملی و آزمون (فاز 6)، نمای ولی (فاز 8)، transcode/HLS و اسکن ویروس (فاز 13) |
-| 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | TESTED (6a ادغام شد؛ 6b در PR #8) | `feat/phase-6a-assignments` / PR #7، `feat/phase-6b-exams` / PR #8 | D-41 تا D-52، ADR-0017 و ADR-0018 |
-| 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | NOT STARTED | | |
+| 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | VERIFIED (6a ادغام شد؛ 6b در PR #8، منتظر ادغام) | `feat/phase-6a-assignments` / PR #7، `feat/phase-6b-exams` / PR #8 | D-41 تا D-52، ADR-0017 و ADR-0018 |
+| 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | IN_PROGRESS | `feat/phase-7-live-classroom` | |
 | 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | NOT STARTED | | |
 | 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | NOT STARTED | | |
 | 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | NOT STARTED | | |
