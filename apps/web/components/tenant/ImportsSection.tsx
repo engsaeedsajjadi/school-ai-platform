@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 
 import { api, type ImportBatch, type ImportBatchDetail, type ImportKind, type School } from "@/lib/api";
 import { formatJalaliDateTime, toPersianDigits } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 import { importIssueLabels, importKindLabels, importRowStatusLabels, importStatusLabels } from "@/lib/messages";
 
 import { Alert, Badge, Button, Card, Select } from "../ui";
@@ -55,22 +56,22 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
     setNotice(null);
     const school = schoolId || schools[0]?.id || "";
     if (!school) {
-      setNotice({ tone: "danger", text: "ابتدا یک مدرسه بسازید." });
+      setNotice({ tone: "danger", text: tr("ابتدا یک مدرسه بسازید.", "Create a school first.") });
       return;
     }
     if (!file) {
-      setFileError("فایل اکسل را انتخاب کنید.");
+      setFileError(tr("فایل اکسل را انتخاب کنید.", "Choose an Excel file."));
       return;
     }
     if (!file.name.toLowerCase().endsWith(".xlsx")) {
-      setFileError("فقط فایل ‎.xlsx‎ پذیرفته می‌شود.");
+      setFileError(tr("فقط فایل ‎.xlsx‎ پذیرفته می‌شود.", "Only .xlsx files are accepted."));
       return;
     }
     setFileError(undefined);
     setBusy(true);
     try {
       const batch = await api.uploadImport(tenantId, { kind, schoolId: school, file });
-      setNotice({ tone: "success", text: "فایل دریافت شد و در حال بررسی است." });
+      setNotice({ tone: "success", text: tr("فایل دریافت شد و در حال بررسی است.", "File received; it is being checked.") });
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
       setOpen(batch.id);
@@ -93,26 +94,27 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
   const schoolName = (id: string) => schools.find((s) => s.id === id)?.name ?? "—";
 
   return (
-    <Card title="ورود گروهی از اکسل">
+    <Card title={tr("ورود گروهی از اکسل", "Bulk import from Excel")}>
       <p className="mb-4 text-sm text-text-muted">
-        فایل اکسل با ستون‌های «نام و نام خانوادگی»، «ایمیل» و (اختیاری) «تلفن همراه». ابتدا همه ردیف‌ها بررسی می‌شود و پس
-        از تأیید شما حساب‌ها ساخته می‌شوند. برای حساب‌های جدید رمز موقت ساخته می‌شود که فقط یک بار و تا ۲۴ ساعت قابل
-        دریافت است و در اولین ورود باید عوض شود.
+        {tr(
+          "فایل اکسل با ستون‌های «نام و نام خانوادگی»، «ایمیل» و (اختیاری) «تلفن همراه». ابتدا همه ردیف‌ها بررسی می‌شود و پس از تأیید شما حساب‌ها ساخته می‌شوند. برای حساب‌های جدید رمز موقت ساخته می‌شود که فقط یک بار و تا ۲۴ ساعت قابل دریافت است و در اولین ورود باید عوض شود.",
+          "An Excel file with the columns \"Full name\", \"Email\" and (optional) \"Mobile phone\". Every row is checked first; accounts are created only after you confirm. New accounts get a temporary password that can be downloaded once, within 24 hours, and must be changed at first sign-in.",
+        )}
       </p>
-      <form onSubmit={upload} noValidate aria-label="بارگذاری فایل اکسل" className="grid gap-4 sm:grid-cols-3">
+      <form onSubmit={upload} noValidate aria-label={tr("بارگذاری فایل اکسل", "Upload Excel file")} className="grid gap-4 sm:grid-cols-3">
         {notice ? (
           <div className="sm:col-span-3">
             <Alert tone={notice.tone}>{notice.text}</Alert>
           </div>
         ) : null}
-        <Select id="imp-kind" label="نوع" value={kind} onChange={(e) => setKind(e.target.value as ImportKind)}>
+        <Select id="imp-kind" label={tr("نوع", "Type")} value={kind} onChange={(e) => setKind(e.target.value as ImportKind)}>
           {Object.entries(importKindLabels).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>
           ))}
         </Select>
-        <Select id="imp-school" label="مدرسه" value={schoolId || schools[0]?.id || ""} onChange={(e) => setSchoolId(e.target.value)}>
+        <Select id="imp-school" label={tr("مدرسه", "School")} value={schoolId || schools[0]?.id || ""} onChange={(e) => setSchoolId(e.target.value)}>
           {schools.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -121,7 +123,7 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
         </Select>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="imp-file" className="text-sm font-medium">
-            فایل اکسل
+            {tr("فایل اکسل", "Excel file")}
           </label>
           <input
             id="imp-file"
@@ -141,10 +143,10 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
         </div>
         <div className="flex flex-wrap gap-2 sm:col-span-3">
           <Button type="submit" busy={busy}>
-            بارگذاری و بررسی
+            {tr("بارگذاری و بررسی", "Upload and check")}
           </Button>
           <Button type="button" variant="ghost" onClick={() => void template()}>
-            دریافت فایل نمونه
+            {tr("دریافت فایل نمونه", "Download template")}
           </Button>
         </div>
       </form>
@@ -162,7 +164,7 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
                     </span>
                     <Badge tone={statusTone(b.status)}>{importStatusLabels[b.status]}</Badge>
                     <Button variant="ghost" aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? null : b.id)}>
-                      جزئیات
+                      {tr("جزئیات", "Details")}
                     </Button>
                   </div>
                   {open === b.id ? (
@@ -215,7 +217,7 @@ function ImportDetail({ tenantId, batch, onChanged }: { tenantId: string; batch:
     setNotice(null);
     try {
       save(await api.takeImportCredentials(tenantId, batch.id), "temporary-passwords.csv");
-      setNotice({ tone: "success", text: "فایل رمزهای موقت دریافت شد. آن را امن نگه دارید؛ دوباره قابل دریافت نیست." });
+      setNotice({ tone: "success", text: tr("فایل رمزهای موقت دریافت شد. آن را امن نگه دارید؛ دوباره قابل دریافت نیست.", "Temporary passwords downloaded. Keep the file safe; it cannot be downloaded again.") });
       await onChanged();
     } catch (err) {
       setNotice({ tone: "danger", text: errorText(err) });
@@ -226,37 +228,43 @@ function ImportDetail({ tenantId, batch, onChanged }: { tenantId: string; batch:
 
   const n = (v: number) => toPersianDigits(v);
   return (
-    <section aria-label={`جزئیات ${batch.file_name}`} className="mt-3 flex flex-col gap-3">
+    <section aria-label={tr(`جزئیات ${batch.file_name}`, `Details of ${batch.file_name}`)} className="mt-3 flex flex-col gap-3">
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       {batch.error ? <Alert>{importIssueLabels[batch.error] ?? batch.error}</Alert> : null}
       <p>
         {batch.status === "committed"
-          ? `${n(batch.created_accounts)} حساب جدید ساخته شد و ${n(batch.linked_accounts)} حساب موجود عضو شد.`
-          : `${n(batch.total_rows)} ردیف: ${n(batch.valid_rows)} معتبر، ${n(batch.invalid_rows)} نامعتبر.`}
+          ? tr(
+              `${n(batch.created_accounts)} حساب جدید ساخته شد و ${n(batch.linked_accounts)} حساب موجود عضو شد.`,
+              `${batch.created_accounts} new accounts created and ${batch.linked_accounts} existing accounts added.`,
+            )
+          : tr(
+              `${n(batch.total_rows)} ردیف: ${n(batch.valid_rows)} معتبر، ${n(batch.invalid_rows)} نامعتبر.`,
+              `${batch.total_rows} rows: ${batch.valid_rows} valid, ${batch.invalid_rows} invalid.`,
+            )}
       </p>
       <div className="flex flex-wrap gap-2">
         {batch.status === "validated" ? (
           <Button busy={busy} onClick={() => void commit()}>
-            ثبت {n(batch.valid_rows)} ردیف معتبر
+            {tr(`ثبت ${n(batch.valid_rows)} ردیف معتبر`, `Commit ${batch.valid_rows} valid rows`)}
           </Button>
         ) : null}
         {batch.credentials_available ? (
           <Button busy={busy} onClick={() => void credentials()}>
-            دریافت رمزهای موقت (یک‌بار)
+            {tr("دریافت رمزهای موقت (یک‌بار)", "Download temporary passwords (once)")}
           </Button>
         ) : null}
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} />
-          فقط ردیف‌های دارای ایراد
+          {tr("فقط ردیف‌های دارای ایراد", "Only rows with problems")}
         </label>
       </div>
       <Loading state={detail}>
         {(d) => {
           const rows = onlyProblems ? d.rows.filter((r) => r.issues.length > 0 || r.status === "invalid") : d.rows;
           return rows.length === 0 ? (
-            <p className="text-text-muted">ردیفی برای نمایش نیست.</p>
+            <p className="text-text-muted">{tr("ردیفی برای نمایش نیست.", "No rows to show.")}</p>
           ) : (
-            <Table caption={`ردیف‌های ${batch.file_name}`} head={["ردیف", "نام", "ایمیل", "وضعیت", "توضیح"]}>
+            <Table caption={tr(`ردیف‌های ${batch.file_name}`, `Rows of ${batch.file_name}`)} head={[tr("ردیف", "Row"), tr("نام", "Name"), tr("ایمیل", "Email"), tr("وضعیت", "Status"), tr("توضیح", "Notes")]}>
               {rows.map((r) => (
                 <tr key={r.row_number}>
                   <td className={td}>{n(r.row_number)}</td>
@@ -269,7 +277,7 @@ function ImportDetail({ tenantId, batch, onChanged }: { tenantId: string; batch:
                       {importRowStatusLabels[r.status]}
                     </Badge>
                   </td>
-                  <td className={td}>{r.issues.map((i) => importIssueLabels[i] ?? i).join("، ") || "—"}</td>
+                  <td className={td}>{r.issues.map((i) => importIssueLabels[i] ?? i).join(tr("، ", ", ")) || "—"}</td>
                 </tr>
               ))}
             </Table>

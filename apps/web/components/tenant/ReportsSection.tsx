@@ -4,6 +4,7 @@ import { useCallback } from "react";
 
 import { api, type ReportCounts, type ReportOverview } from "@/lib/api";
 import { formatJalaliDateTime, toPersianDigits } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 import { regionKindLabels } from "@/lib/messages";
 
 import { Badge, Button, Card } from "../ui";
@@ -12,14 +13,38 @@ import { Loading, Table, td, useLoad } from "./shared";
 const n = (v: number) => toPersianDigits(v);
 
 const columns: { key: keyof ReportCounts; label: string }[] = [
-  { key: "students", label: "دانش‌آموز" },
-  { key: "teachers", label: "معلم" },
-  { key: "classrooms", label: "کلاس فعال" },
-  { key: "enrollments", label: "ثبت‌نام فعال" },
-  { key: "unenrolled_students", label: "بدون کلاس" },
-  { key: "classrooms_without_teacher", label: "کلاس بدون معلم" },
-  { key: "guardians_verified", label: "ولی تأییدشده" },
-  { key: "guardians_pending", label: "ولی در انتظار" },
+  { key: "students", get label() {
+      return tr("دانش‌آموز", "Students");
+    },
+  },
+  { key: "teachers", get label() {
+      return tr("معلم", "Teachers");
+    },
+  },
+  { key: "classrooms", get label() {
+      return tr("کلاس فعال", "Active classes");
+    },
+  },
+  { key: "enrollments", get label() {
+      return tr("ثبت‌نام فعال", "Active enrollments");
+    },
+  },
+  { key: "unenrolled_students", get label() {
+      return tr("بدون کلاس", "Without a class");
+    },
+  },
+  { key: "classrooms_without_teacher", get label() {
+      return tr("کلاس بدون معلم", "Classes without a teacher");
+    },
+  },
+  { key: "guardians_verified", get label() {
+      return tr("ولی تأییدشده", "Verified guardians");
+    },
+  },
+  { key: "guardians_pending", get label() {
+      return tr("ولی در انتظار", "Pending guardians");
+    },
+  },
 ];
 
 // Gaps a manager should act on: highlighted when not zero.
@@ -58,10 +83,10 @@ export function ReportsSection({ tenantId }: { tenantId: string }) {
 
   return (
     <Card
-      title="گزارش‌های مدیریتی"
+      title={tr("گزارش‌های مدیریتی", "Management reports")}
       actions={
         <Button variant="ghost" onClick={() => void reload()}>
-          به‌روزرسانی
+          {tr("به‌روزرسانی", "Refresh")}
         </Button>
       }
     >
@@ -69,7 +94,8 @@ export function ReportsSection({ tenantId }: { tenantId: string }) {
         {(r) => (
           <div className="flex flex-col gap-5">
             <p className="text-sm text-text-muted">
-              {r.tenant_wide ? "کل سازمان" : "فقط مدارس در حوزه دسترسی شما"} · زمان تهیه: {formatJalaliDateTime(r.generated_at)}
+              {r.tenant_wide ? tr("کل سازمان", "Whole organization") : tr("فقط مدارس در حوزه دسترسی شما", "Only the schools in your scope")} ·{" "}
+              {tr("زمان تهیه:", "Generated:")} {formatJalaliDateTime(r.generated_at)}
             </p>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {columns.map((c) => (
@@ -80,7 +106,7 @@ export function ReportsSection({ tenantId }: { tenantId: string }) {
               ))}
             </dl>
             {r.regions.length > 0 ? (
-              <Table caption="گزارش مناطق" head={["منطقه", "نوع", "مدارس", ...columns.map((c) => c.label)]}>
+              <Table caption={tr("گزارش مناطق", "Regions report")} head={[tr("منطقه", "Region"), tr("نوع", "Type"), tr("مدارس", "Schools"), ...columns.map((c) => c.label)]}>
                 {r.regions.map((g) => (
                   <tr key={g.region_id}>
                     <th scope="row" className={`${td} text-start font-medium`}>
@@ -94,15 +120,15 @@ export function ReportsSection({ tenantId }: { tenantId: string }) {
               </Table>
             ) : null}
             {r.schools.length === 0 ? (
-              <p className="text-sm text-text-muted">مدرسه‌ای در حوزه دسترسی شما نیست.</p>
+              <p className="text-sm text-text-muted">{tr("مدرسه‌ای در حوزه دسترسی شما نیست.", "No schools are in your scope.")}</p>
             ) : (
-              <Table caption="گزارش مدارس" head={["مدرسه", "سال تحصیلی فعال", ...columns.map((c) => c.label)]}>
+              <Table caption={tr("گزارش مدارس", "Schools report")} head={[tr("مدرسه", "School"), tr("سال تحصیلی فعال", "Active academic year"), ...columns.map((c) => c.label)]}>
                 {r.schools.map((s) => (
                   <tr key={s.school_id}>
                     <th scope="row" className={`${td} text-start font-medium`}>
                       {s.name}
                     </th>
-                    <td className={td}>{s.has_active_year ? "دارد" : <Badge tone="danger">ندارد</Badge>}</td>
+                    <td className={td}>{s.has_active_year ? tr("دارد", "Yes") : <Badge tone="danger">{tr("ندارد", "No")}</Badge>}</td>
                     <Cells counts={s.counts} />
                   </tr>
                 ))}

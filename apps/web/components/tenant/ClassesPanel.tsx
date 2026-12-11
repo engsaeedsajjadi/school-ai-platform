@@ -13,6 +13,7 @@ import {
   type TeacherAssignment,
 } from "@/lib/api";
 import { formatJalaliDate, toPersianDigits } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 import { enrollmentStatusLabels } from "@/lib/messages";
 
 import { Alert, Badge, Button, Field, Select } from "../ui";
@@ -56,13 +57,13 @@ export function ClassesPanel({
 
   return (
     <>
-      <Section title="کلاس‌ها">
+      <Section title={tr("کلاس‌ها", "Classes")}>
         {years.length === 0 ? (
-          <p className="text-sm text-text-muted">ابتدا یک سال تحصیلی بسازید.</p>
+          <p className="text-sm text-text-muted">{tr("ابتدا یک سال تحصیلی بسازید.", "Create an academic year first.")}</p>
         ) : (
           <>
             <div className="max-w-xs">
-              <Select id="classes-year" label="سال تحصیلی" value={activeYear?.id ?? ""} onChange={(e) => setYearId(e.target.value)}>
+              <Select id="classes-year" label={tr("سال تحصیلی", "Academic year")} value={activeYear?.id ?? ""} onChange={(e) => setYearId(e.target.value)}>
                 {years.map((y) => (
                   <option key={y.id} value={y.id}>
                     {y.name}
@@ -72,23 +73,23 @@ export function ClassesPanel({
             </div>
             <Loading state={classes} empty={(d) => d.length === 0}>
               {(list) => (
-                <Table caption="کلاس‌ها" head={["کلاس", "پایه", "رشته", "ظرفیت", "اقدام"]}>
+                <Table caption={tr("کلاس‌ها", "Classes")} head={[tr("کلاس", "Class"), tr("پایه", "Grade"), tr("رشته", "Field"), tr("ظرفیت", "Capacity"), tr("اقدام", "Action")]}>
                   {list.map((c) => (
                     <tr key={c.id}>
                       <td className={td}>{c.name}</td>
                       <td className={td}>{gradeName(c.grade_level_id)}</td>
                       <td className={td}>{fieldName(c.field_id)}</td>
                       <td className={td}>
-                        {toPersianDigits(c.enrolled)} از {toPersianDigits(c.capacity)}
+                        {tr(`${toPersianDigits(c.enrolled)} از ${toPersianDigits(c.capacity)}`, `${c.enrolled} of ${c.capacity}`)}
                       </td>
                       <td className={td}>
                         <Button
                           variant="ghost"
                           aria-expanded={openClass === c.id}
-                          aria-label={`فهرست دانش‌آموزان ${c.name}`}
+                          aria-label={tr(`فهرست دانش‌آموزان ${c.name}`, `Students of ${c.name}`)}
                           onClick={() => setOpenClass(openClass === c.id ? null : c.id)}
                         >
-                          دانش‌آموزان
+                          {tr("دانش‌آموزان", "Students")}
                         </Button>
                       </td>
                     </tr>
@@ -152,46 +153,48 @@ function NewClassForm({
     e.preventDefault();
     const cap = parseWholeNumber(capacity);
     const v: typeof errors = {};
-    if (!name.trim()) v.name = "نام کلاس را وارد کنید.";
-    if (!gradeId) v.grade = "پایه را انتخاب کنید.";
-    if (cap === null || cap < 1 || cap > 200) v.capacity = "ظرفیت بین ۱ تا ۲۰۰ باشد.";
+    if (!name.trim()) v.name = tr("نام کلاس را وارد کنید.", "Enter the class name.");
+    if (!gradeId) v.grade = tr("پایه را انتخاب کنید.", "Choose a grade.");
+    if (cap === null || cap < 1 || cap > 200) v.capacity = tr("ظرفیت بین ۱ تا ۲۰۰ باشد.", "Capacity must be between 1 and 200.");
     setErrors(v);
     if (Object.keys(v).length || cap === null) return;
     const input = { academic_year_id: year.id, grade_level_id: gradeId, field_id: fieldId || null, name: name.trim(), capacity: cap };
-    if (await run(async () => `کلاس «${(await academics.createClassroom(tenantId, schoolId, input)).name}» ساخته شد.`)) {
+    if (await run(async () => (c => tr(`کلاس «${c}» ساخته شد.`, `Class "${c}" created.`))(
+          (await academics.createClassroom(tenantId, schoolId, input)).name,
+        ))) {
       setName("");
       await onCreated();
     }
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="افزودن کلاس" className="grid gap-4 sm:grid-cols-4">
+    <form onSubmit={submit} noValidate aria-label={tr("افزودن کلاس", "Add class")} className="grid gap-4 sm:grid-cols-4">
       {notice ? (
         <div className="sm:col-span-4">
           <Alert tone={notice.tone}>{notice.text}</Alert>
         </div>
       ) : null}
-      <Field id="class-name" label={`نام کلاس (سال ${year.name})`} value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
-      <Select id="class-grade" label="پایه" value={gradeId} onChange={(e) => setGradeId(e.target.value)} error={errors.grade}>
-        <option value="">انتخاب کنید</option>
+      <Field id="class-name" label={tr(`نام کلاس (سال ${year.name})`, `Class name (year ${year.name})`)} value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
+      <Select id="class-grade" label={tr("پایه", "Grade")} value={gradeId} onChange={(e) => setGradeId(e.target.value)} error={errors.grade}>
+        <option value="">{tr("انتخاب کنید", "Choose")}</option>
         {grades.map((g) => (
           <option key={g.id} value={g.id}>
             {g.name}
           </option>
         ))}
       </Select>
-      <Select id="class-field" label="رشته (اختیاری)" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
-        <option value="">بدون رشته</option>
+      <Select id="class-field" label={tr("رشته (اختیاری)", "Field (optional)")} value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
+        <option value="">{tr("بدون رشته", "No field")}</option>
         {fields.map((f) => (
           <option key={f.id} value={f.id}>
             {f.name}
           </option>
         ))}
       </Select>
-      <Field id="class-capacity" label="ظرفیت" inputMode="numeric" dir="ltr" value={capacity} onChange={(e) => setCapacity(e.target.value)} error={errors.capacity} />
+      <Field id="class-capacity" label={tr("ظرفیت", "Capacity")} inputMode="numeric" dir="ltr" value={capacity} onChange={(e) => setCapacity(e.target.value)} error={errors.capacity} />
       <div className="sm:col-span-4">
         <Button type="submit" busy={busy}>
-          افزودن کلاس
+          {tr("افزودن کلاس", "Add class")}
         </Button>
       </div>
     </form>
@@ -232,17 +235,19 @@ function RosterPanel({
   async function enroll(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!studentId) return;
-    await after(await run(async () => `«${(await academics.enroll(tenantId, schoolId, cid, studentId)).student_name}» ثبت‌نام شد.`));
+    await after(await run(async () => (x => tr(`«${x}» ثبت‌نام شد.`, `"${x}" enrolled.`))(
+          (await academics.enroll(tenantId, schoolId, cid, studentId)).student_name,
+        )));
     setStudentId("");
   }
 
   return (
-    <div className="rounded-[var(--radius-md)] border border-border p-3" aria-label={`دانش‌آموزان ${classroom.name}`} role="region">
-      <h4 className="mb-2 text-sm font-bold">دانش‌آموزان کلاس {classroom.name}</h4>
+    <div className="rounded-[var(--radius-md)] border border-border p-3" aria-label={tr(`دانش‌آموزان ${classroom.name}`, `Students of ${classroom.name}`)} role="region">
+      <h4 className="mb-2 text-sm font-bold">{tr(`دانش‌آموزان کلاس ${classroom.name}`, `Students of class ${classroom.name}`)}</h4>
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <Loading state={roster} empty={(d) => d.length === 0}>
         {(list) => (
-          <Table caption={`دانش‌آموزان ${classroom.name}`} head={["نام", "وضعیت", "تاریخ ثبت", ...(canEnroll ? ["اقدام"] : [])]}>
+          <Table caption={tr(`دانش‌آموزان ${classroom.name}`, `Students of ${classroom.name}`)} head={[tr("نام", "Name"), tr("وضعیت", "Status"), tr("تاریخ ثبت", "Enrolled on"), ...(canEnroll ? [tr("اقدام", "Action")] : [])]}>
             {list.map((r) => (
               <tr key={r.id}>
                 <td className={td}>{r.student_name}</td>
@@ -255,12 +260,12 @@ function RosterPanel({
                     {r.status === "active" ? (
                       <div className="flex flex-wrap items-end gap-2">
                         <select
-                          aria-label={`کلاس مقصد برای ${r.student_name}`}
+                          aria-label={tr(`کلاس مقصد برای ${r.student_name}`, `Target class for ${r.student_name}`)}
                           className="min-h-11 max-w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface px-2 text-sm"
                           value={targets[r.id] ?? ""}
                           onChange={(e) => setTargets({ ...targets, [r.id]: e.target.value })}
                         >
-                          <option value="">کلاس مقصد</option>
+                          <option value="">{tr("کلاس مقصد", "Target class")}</option>
                           {others.map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.name}
@@ -271,28 +276,28 @@ function RosterPanel({
                           variant="ghost"
                           busy={busy}
                           disabled={!targets[r.id]}
-                          aria-label={`انتقال ${r.student_name}`}
+                          aria-label={tr(`انتقال ${r.student_name}`, `Transfer ${r.student_name}`)}
                           onClick={() =>
                             void run(async () => {
                               await academics.transfer(tenantId, schoolId, r.id, targets[r.id]!);
-                              return `«${r.student_name}» منتقل شد.`;
+                              return tr(`«${r.student_name}» منتقل شد.`, `"${r.student_name}" transferred.`);
                             }).then(after)
                           }
                         >
-                          انتقال
+                          {tr("انتقال", "Transfer")}
                         </Button>
                         <Button
                           variant="ghost"
                           busy={busy}
-                          aria-label={`خروج ${r.student_name} از کلاس`}
+                          aria-label={tr(`خروج ${r.student_name} از کلاس`, `Withdraw ${r.student_name} from the class`)}
                           onClick={() =>
                             void run(async () => {
                               await academics.withdraw(tenantId, schoolId, r.id);
-                              return `«${r.student_name}» از کلاس خارج شد.`;
+                              return tr(`«${r.student_name}» از کلاس خارج شد.`, `"${r.student_name}" withdrawn from the class.`);
                             }).then(after)
                           }
                         >
-                          خروج از کلاس
+                          {tr("خروج از کلاس", "Withdraw from class")}
                         </Button>
                       </div>
                     ) : null}
@@ -304,10 +309,10 @@ function RosterPanel({
         )}
       </Loading>
       {canEnroll ? (
-        <form onSubmit={enroll} noValidate aria-label="ثبت‌نام دانش‌آموز" className="mt-3 flex flex-wrap items-end gap-3">
+        <form onSubmit={enroll} noValidate aria-label={tr("ثبت‌نام دانش‌آموز", "Enroll student")} className="mt-3 flex flex-wrap items-end gap-3">
           <PersonPicker
             id="enroll-student"
-            label="دانش‌آموز"
+            label={tr("دانش‌آموز", "Student")}
             tenantId={tenantId}
             role="student"
             schoolId={schoolId}
@@ -316,7 +321,7 @@ function RosterPanel({
             version={membersVersion}
           />
           <Button type="submit" busy={busy} disabled={!studentId}>
-            ثبت‌نام در کلاس
+            {tr("ثبت‌نام در کلاس", "Enroll in class")}
           </Button>
         </form>
       ) : null}
@@ -351,13 +356,16 @@ function AssignmentsPanel({
     if (!complete) return;
     const ok = await run(async () => {
       const a = await academics.createAssignment(tenantId, schoolId, form);
-      return `${a.teacher_name} برای درس ${a.subject_name} در کلاس ${a.classroom_name} تعیین شد.`;
+      return tr(
+        `${a.teacher_name} برای درس ${a.subject_name} در کلاس ${a.classroom_name} تعیین شد.`,
+        `${a.teacher_name} now teaches ${a.subject_name} in ${a.classroom_name}.`,
+      );
     });
     if (ok) await reload();
   }
 
   return (
-    <Section title="تخصیص معلم به کلاس و درس">
+    <Section title={tr("تخصیص معلم به کلاس و درس", "Assign teachers to classes and subjects")}>
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <AssignmentTable
         state={list}
@@ -366,22 +374,22 @@ function AssignmentsPanel({
         onDelete={(a) =>
           void run(async () => {
             await academics.deleteAssignment(tenantId, schoolId, a.id);
-            return `تخصیص ${a.teacher_name} حذف شد.`;
+            return tr(`تخصیص ${a.teacher_name} حذف شد.`, `Assignment of ${a.teacher_name} removed.`);
           }).then((ok) => (ok ? reload() : undefined))
         }
       />
       {canAssign ? (
-        <form onSubmit={submit} noValidate aria-label="تخصیص معلم" className="grid gap-4 sm:grid-cols-4">
-          <Select id="assign-class" label="کلاس" value={form.classroom_id} onChange={(e) => setForm({ ...form, classroom_id: e.target.value })}>
-            <option value="">انتخاب کنید</option>
+        <form onSubmit={submit} noValidate aria-label={tr("تخصیص معلم", "Assign teacher")} className="grid gap-4 sm:grid-cols-4">
+          <Select id="assign-class" label={tr("کلاس", "Class")} value={form.classroom_id} onChange={(e) => setForm({ ...form, classroom_id: e.target.value })}>
+            <option value="">{tr("انتخاب کنید", "Choose")}</option>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
           </Select>
-          <Select id="assign-subject" label="درس" value={form.subject_id} onChange={(e) => setForm({ ...form, subject_id: e.target.value })}>
-            <option value="">انتخاب کنید</option>
+          <Select id="assign-subject" label={tr("درس", "Subject")} value={form.subject_id} onChange={(e) => setForm({ ...form, subject_id: e.target.value })}>
+            <option value="">{tr("انتخاب کنید", "Choose")}</option>
             {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -390,7 +398,7 @@ function AssignmentsPanel({
           </Select>
           <PersonPicker
             id="assign-teacher"
-            label="معلم"
+            label={tr("معلم", "Teacher")}
             tenantId={tenantId}
             role="teacher"
             schoolId={schoolId}
@@ -400,7 +408,7 @@ function AssignmentsPanel({
           />
           <div className="flex items-end">
             <Button type="submit" busy={busy} disabled={!complete}>
-              تخصیص
+              {tr("تخصیص", "Assign")}
             </Button>
           </div>
         </form>
@@ -423,7 +431,7 @@ function AssignmentTable({
   return (
     <Loading state={state} empty={(d) => d.length === 0}>
       {(rows) => (
-        <Table caption="تخصیص معلمان" head={["کلاس", "درس", "معلم", ...(canAssign ? ["اقدام"] : [])]}>
+        <Table caption={tr("تخصیص معلمان", "Teacher assignments")} head={[tr("کلاس", "Class"), tr("درس", "Subject"), tr("معلم", "Teacher"), ...(canAssign ? [tr("اقدام", "Action")] : [])]}>
           {rows.map((a) => (
             <tr key={a.id}>
               <td className={td}>{a.classroom_name}</td>
@@ -431,8 +439,8 @@ function AssignmentTable({
               <td className={td}>{a.teacher_name}</td>
               {canAssign ? (
                 <td className={td}>
-                  <Button variant="ghost" busy={busy} onClick={() => onDelete(a)} aria-label={`حذف تخصیص ${a.teacher_name} از ${a.classroom_name}`}>
-                    حذف
+                  <Button variant="ghost" busy={busy} onClick={() => onDelete(a)} aria-label={tr(`حذف تخصیص ${a.teacher_name} از ${a.classroom_name}`, `Remove ${a.teacher_name} from ${a.classroom_name}`)}>
+                    {tr("حذف", "Remove")}
                   </Button>
                 </td>
               ) : null}

@@ -16,6 +16,7 @@ import {
   type TenantAccess,
 } from "@/lib/api";
 import { formatJalaliDate, formatJalaliDateTime, toPersianDigits } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 import {
   regionKindLabels,
   regionScopedRoles,
@@ -65,12 +66,15 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       <div>
         <h1 className="text-xl font-extrabold">{a.tenant.name}</h1>
         <p className="mt-1 text-sm text-text-muted">
-          نقش شما: {a.roles.map((r) => roleLabels[r] ?? r).join("، ") || "—"}
+          {tr("نقش شما:", "Your role:")} {a.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", ")) || "—"}
         </p>
       </div>
       {a.via_support_grant ? (
         <Alert>
-          شما با دسترسی موقت پشتیبانی وارد این فضا شده‌اید. همه بازدیدها ثبت می‌شود و فقط امکان مشاهده دارید.
+          {tr(
+            "شما با دسترسی موقت پشتیبانی وارد این فضا شده‌اید. همه بازدیدها ثبت می‌شود و فقط امکان مشاهده دارید.",
+            "You are here through temporary support access. Every view is logged and you can only read.",
+          )}
         </Alert>
       ) : null}
       {can("guardian.children.read") ? <ChildrenSection tenantId={tenantId} /> : null}
@@ -162,7 +166,7 @@ function SchoolsSection({
     setBusy(true);
     try {
       const s = await api.createSchool(tenantId, form);
-      setNotice({ tone: "success", text: `مدرسه «${s.name}» ساخته شد.` });
+      setNotice({ tone: "success", text: tr(`مدرسه «${s.name}» ساخته شد.`, `School "${s.name}" was created.`) });
       setForm(empty);
       await reload();
     } catch (err) {
@@ -173,10 +177,10 @@ function SchoolsSection({
   }
 
   return (
-    <Card title="مدارس">
+    <Card title={tr("مدارس", "Schools")}>
       <Loading state={schools} empty={(d) => d.length === 0}>
         {(list) => (
-          <Table caption="فهرست مدارس" head={["نام", "شناسه", "منطقه زمانی", "تاریخ ایجاد"]}>
+          <Table caption={tr("فهرست مدارس", "School list")} head={[tr("نام", "Name"), tr("شناسه", "Identifier"), tr("منطقه زمانی", "Time zone"), tr("تاریخ ایجاد", "Created")]}>
             {list.map((s) => (
               <tr key={s.id}>
                 <td className={td}>{s.name}</td>
@@ -189,18 +193,18 @@ function SchoolsSection({
         )}
       </Loading>
       {canManage ? (
-        <form onSubmit={submit} noValidate aria-label="افزودن مدرسه" className="mt-5 grid gap-4 sm:grid-cols-3">
+        <form onSubmit={submit} noValidate aria-label={tr("افزودن مدرسه", "Add school")} className="mt-5 grid gap-4 sm:grid-cols-3">
           {notice ? (
             <div className="sm:col-span-3">
               <Alert tone={notice.tone}>{notice.text}</Alert>
             </div>
           ) : null}
-          <Field id="school-name" label="نام مدرسه" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
-          <Field id="school-code" label="شناسه مدرسه (لاتین)" dir="ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
-          <Field id="school-tz" label="منطقه زمانی" dir="ltr" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} error={errors.timezone} />
+          <Field id="school-name" label={tr("نام مدرسه", "School name")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
+          <Field id="school-code" label={tr("شناسه مدرسه (لاتین)", "School identifier (Latin)")} dir="ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
+          <Field id="school-tz" label={tr("منطقه زمانی", "Time zone")} dir="ltr" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} error={errors.timezone} />
           <div className="sm:col-span-3">
             <Button type="submit" busy={busy}>
-              افزودن مدرسه
+              {tr("افزودن مدرسه", "Add school")}
             </Button>
           </div>
         </form>
@@ -250,7 +254,7 @@ function MembersSection({
       ? regionName(m.region_id)
       : m.school_id
         ? (schoolList.find((s) => s.id === m.school_id)?.name ?? "—")
-        : "همه مدارس";
+        : tr("همه مدارس", "All schools");
   // Tenant-wide admins may assign any school; school admins only their own. The API derives
   // this from the effective permission scope, so an owner who also teaches somewhere keeps all.
   const assignable = assignableSchools(access, schoolList);
@@ -289,8 +293,14 @@ function MembersSection({
       setNotice({
         tone: "success",
         text: res.user_created
-          ? `«${res.member.display_name}» با نقش ${roleLabels[res.member.role] ?? res.member.role} اضافه شد.`
-          : `نقش ${roleLabels[res.member.role] ?? res.member.role} به حساب موجود «${res.member.display_name}» داده شد.`,
+          ? tr(
+              `«${res.member.display_name}» با نقش ${roleLabels[res.member.role] ?? res.member.role} اضافه شد.`,
+              `"${res.member.display_name}" was added as ${roleLabels[res.member.role] ?? res.member.role}.`,
+            )
+          : tr(
+              `نقش ${roleLabels[res.member.role] ?? res.member.role} به حساب موجود «${res.member.display_name}» داده شد.`,
+              `The existing account "${res.member.display_name}" was given the role ${roleLabels[res.member.role] ?? res.member.role}.`,
+            ),
       });
       setForm(empty);
       await reload();
@@ -315,12 +325,12 @@ function MembersSection({
   }
 
   return (
-    <Card title="اعضا">
+    <Card title={tr("اعضا", "Members")}>
       {notice && !canManage ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <Loading state={members} empty={(d) => d.items.length === 0}>
         {(page) => (
           <>
-            <Table caption="فهرست اعضا" head={["نام", "ایمیل", "نقش", "دامنه", "وضعیت", "اقدام"]}>
+            <Table caption={tr("فهرست اعضا", "Member list")} head={[tr("نام", "Name"), tr("ایمیل", "Email"), tr("نقش", "Role"), tr("دامنه", "Scope"), tr("وضعیت", "Status"), tr("اقدام", "Action")]}>
               {page.items.map((m) => (
                 <tr key={m.membership_id}>
                   <td className={td}>{m.display_name}</td>
@@ -328,7 +338,7 @@ function MembersSection({
                   <td className={td}>{roleLabels[m.role] ?? m.role}</td>
                   <td className={td}>{scopeName(m)}</td>
                   <td className={td}>
-                    <Badge tone={m.status === "active" ? "success" : "danger"}>{m.status === "active" ? "فعال" : "تعلیق"}</Badge>
+                    <Badge tone={m.status === "active" ? "success" : "danger"}>{m.status === "active" ? tr("فعال", "Active") : tr("تعلیق", "Suspended")}</Badge>
                   </td>
                   <td className={td}>
                     <div className="flex flex-wrap gap-2">
@@ -337,14 +347,14 @@ function MembersSection({
                           variant="ghost"
                           busy={rowBusy === m.membership_id}
                           onClick={() => void toggle(m)}
-                          aria-label={`${m.status === "active" ? "تعلیق" : "فعال‌سازی"} ${m.display_name} (${roleLabels[m.role] ?? m.role})`}
+                          aria-label={`${m.status === "active" ? tr("تعلیق", "Suspend") : tr("فعال‌سازی", "Reactivate")} ${m.display_name} (${roleLabels[m.role] ?? m.role})`}
                         >
-                          {m.status === "active" ? "تعلیق" : "فعال‌سازی"}
+                          {m.status === "active" ? tr("تعلیق", "Suspend") : tr("فعال‌سازی", "Reactivate")}
                         </Button>
                       ) : null}
                       {(m.role === "student" || m.role === "teacher") && m.status === "active" ? (
-                        <Button variant="ghost" onClick={() => setProfileUser(m.user_id)} aria-label={`پروفایل ${m.display_name}`}>
-                          پروفایل
+                        <Button variant="ghost" onClick={() => setProfileUser(m.user_id)} aria-label={tr(`پروفایل ${m.display_name}`, `Profile of ${m.display_name}`)}>
+                          {tr("پروفایل", "Profile")}
                         </Button>
                       ) : null}
                     </div>
@@ -352,21 +362,24 @@ function MembersSection({
                 </tr>
               ))}
             </Table>
-            <nav aria-label="صفحه‌بندی اعضا" className="mt-2 flex flex-wrap items-center gap-3 text-xs text-text-muted">
+            <nav aria-label={tr("صفحه‌بندی اعضا", "Member pages")} className="mt-2 flex flex-wrap items-center gap-3 text-xs text-text-muted">
               <span>
-                {`${toPersianDigits(page.offset + 1)} تا ${toPersianDigits(page.offset + page.items.length)} از ${toPersianDigits(page.total)} عضو`}
+                {tr(
+                  `${toPersianDigits(page.offset + 1)} تا ${toPersianDigits(page.offset + page.items.length)} از ${toPersianDigits(page.total)} عضو`,
+                  `${page.offset + 1} to ${page.offset + page.items.length} of ${page.total} members`,
+                )}
               </span>
               {page.total > PAGE_SIZE ? (
                 <>
                   <Button variant="ghost" disabled={page.offset === 0} onClick={() => setOffset(Math.max(0, page.offset - PAGE_SIZE))}>
-                    صفحه قبل
+                    {tr("صفحه قبل", "Previous page")}
                   </Button>
                   <Button
                     variant="ghost"
                     disabled={page.offset + page.items.length >= page.total}
                     onClick={() => setOffset(page.offset + PAGE_SIZE)}
                   >
-                    صفحه بعد
+                    {tr("صفحه بعد", "Next page")}
                   </Button>
                 </>
               ) : null}
@@ -376,23 +389,23 @@ function MembersSection({
       </Loading>
       {profileUser ? <ProfilePanel key={profileUser} tenantId={tenantId} userId={profileUser} onClose={() => setProfileUser(null)} /> : null}
       {canManage ? (
-        <form onSubmit={submit} noValidate aria-label="افزودن عضو" className="mt-5 grid gap-4 sm:grid-cols-2">
+        <form onSubmit={submit} noValidate aria-label={tr("افزودن عضو", "Add member")} className="mt-5 grid gap-4 sm:grid-cols-2">
           {notice ? (
             <div className="sm:col-span-2">
               <Alert tone={notice.tone}>{notice.text}</Alert>
             </div>
           ) : null}
-          <Field id="member-name" label="نام و نام خانوادگی" value={form.display_name} onChange={set("display_name")} error={errors.display_name} />
-          <Field id="member-email" label="ایمیل عضو" type="email" dir="ltr" value={form.email} onChange={set("email")} error={errors.email} />
-          <Select id="member-role" label="نقش" value={form.role} onChange={set("role")} error={errors.role}>
+          <Field id="member-name" label={tr("نام و نام خانوادگی", "Full name")} value={form.display_name} onChange={set("display_name")} error={errors.display_name} />
+          <Field id="member-email" label={tr("ایمیل عضو", "Member email")} type="email" dir="ltr" value={form.email} onChange={set("email")} error={errors.email} />
+          <Select id="member-role" label={tr("نقش", "Role")} value={form.role} onChange={set("role")} error={errors.role}>
             {tenantRoles.map((r) => (
               <option key={r} value={r}>
                 {roleLabels[r] ?? r}
               </option>
             ))}
           </Select>
-          <Select id="member-school" label="مدرسه" value={form.school_id ?? ""} onChange={set("school_id")} error={errors.school_id}>
-            <option value="">{schoolScopedRoles.has(form.role) ? "انتخاب کنید" : "همه مدارس / بدون مدرسه"}</option>
+          <Select id="member-school" label={tr("مدرسه", "School")} value={form.school_id ?? ""} onChange={set("school_id")} error={errors.school_id}>
+            <option value="">{schoolScopedRoles.has(form.role) ? tr("انتخاب کنید", "Choose") : tr("همه مدارس / بدون مدرسه", "All schools / no school")}</option>
             {assignable.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -400,8 +413,8 @@ function MembersSection({
             ))}
           </Select>
           {regionScopedRoles.has(form.role) ? (
-            <Select id="member-region" label="منطقه" value={form.region_id ?? ""} onChange={set("region_id")} error={errors.region_id}>
-              <option value="">انتخاب کنید</option>
+            <Select id="member-region" label={tr("منطقه", "Region")} value={form.region_id ?? ""} onChange={set("region_id")} error={errors.region_id}>
+              <option value="">{tr("انتخاب کنید", "Choose")}</option>
               {regions.map((r) => (
                 <option key={r.id} value={r.id}>
                   {regionKindLabels[r.kind]} {r.name}
@@ -411,18 +424,18 @@ function MembersSection({
           ) : null}
           <Field
             id="member-password"
-            label="رمز اولیه"
+            label={tr("رمز اولیه", "Initial password")}
             type="password"
             dir="ltr"
             autoComplete="new-password"
             value={form.initial_password ?? ""}
             onChange={set("initial_password")}
             error={errors.initial_password}
-            hint="برای حساب جدید لازم است؛ اگر ایمیل قبلاً ثبت شده باشد، رمز آن تغییر نمی‌کند."
+            hint={tr("برای حساب جدید لازم است؛ اگر ایمیل قبلاً ثبت شده باشد، رمز آن تغییر نمی‌کند.", "Needed for a new account; if the email is already registered, its password does not change.")}
           />
           <div className="sm:col-span-2">
             <Button type="submit" busy={busy}>
-              افزودن عضو
+              {tr("افزودن عضو", "Add member")}
             </Button>
           </div>
         </form>
@@ -452,7 +465,7 @@ function SupportSection({ tenantId }: { tenantId: string }) {
     setBusy(true);
     try {
       const g = await api.createSupportGrant(tenantId, form);
-      setNotice({ tone: "success", text: `دسترسی موقت تا ${formatJalaliDateTime(g.expires_at)} داده شد.` });
+      setNotice({ tone: "success", text: tr(`دسترسی موقت تا ${formatJalaliDateTime(g.expires_at)} داده شد.`, `Temporary access granted until ${formatJalaliDateTime(g.expires_at)}.`) });
       setForm(empty);
       await reload();
     } catch (err) {
@@ -475,26 +488,28 @@ function SupportSection({ tenantId }: { tenantId: string }) {
   }
 
   return (
-    <Card title="دسترسی موقت پشتیبانی">
+    <Card title={tr("دسترسی موقت پشتیبانی", "Temporary support access")}>
       <p className="mb-4 text-sm text-text-muted">
-        کارشناس پشتیبانی پلتفرم بدون اجازه شما به داده‌های این فضا دسترسی ندارد. با این فرم دسترسی فقط‌خواندنی و
-        زمان‌دار می‌دهید؛ هر استفاده در گزارش ممیزی ثبت می‌شود.
+        {tr(
+          "کارشناس پشتیبانی پلتفرم بدون اجازه شما به داده‌های این فضا دسترسی ندارد. با این فرم دسترسی فقط‌خواندنی و زمان‌دار می‌دهید؛ هر استفاده در گزارش ممیزی ثبت می‌شود.",
+          "Platform support staff cannot see this space's data without your permission. This form grants read-only, time-limited access; every use is recorded in the audit log.",
+        )}
       </p>
       <Loading state={grants} empty={(d) => d.length === 0}>
         {(list) => (
-          <Table caption="دسترسی‌های پشتیبانی" head={["کارشناس", "دلیل", "پایان", "وضعیت", "اقدام"]}>
+          <Table caption={tr("دسترسی‌های پشتیبانی", "Support access grants")} head={[tr("کارشناس", "Agent"), tr("دلیل", "Reason"), tr("پایان", "Ends"), tr("وضعیت", "Status"), tr("اقدام", "Action")]}>
             {list.map((g) => (
               <tr key={g.id}>
                 <td className={td} dir="ltr">{g.support_user_email}</td>
                 <td className={td}>{g.reason}</td>
                 <td className={td}>{formatJalaliDateTime(g.expires_at)}</td>
                 <td className={td}>
-                  <Badge tone={g.active ? "success" : "neutral"}>{g.active ? "فعال" : g.revoked_at ? "لغوشده" : "منقضی"}</Badge>
+                  <Badge tone={g.active ? "success" : "neutral"}>{g.active ? tr("فعال", "Active") : g.revoked_at ? tr("لغوشده", "Revoked") : tr("منقضی", "Expired")}</Badge>
                 </td>
                 <td className={td}>
                   {g.active ? (
-                    <Button variant="ghost" busy={rowBusy === g.id} onClick={() => void revoke(g)} aria-label={`لغو دسترسی ${g.support_user_email}`}>
-                      لغو
+                    <Button variant="ghost" busy={rowBusy === g.id} onClick={() => void revoke(g)} aria-label={tr(`لغو دسترسی ${g.support_user_email}`, `Revoke access of ${g.support_user_email}`)}>
+                      {tr("لغو", "Revoke")}
                     </Button>
                   ) : null}
                 </td>
@@ -503,16 +518,16 @@ function SupportSection({ tenantId }: { tenantId: string }) {
           </Table>
         )}
       </Loading>
-      <form onSubmit={submit} noValidate aria-label="دادن دسترسی پشتیبانی" className="mt-5 grid gap-4 sm:grid-cols-2">
+      <form onSubmit={submit} noValidate aria-label={tr("دادن دسترسی پشتیبانی", "Grant support access")} className="mt-5 grid gap-4 sm:grid-cols-2">
         {notice ? (
           <div className="sm:col-span-2">
             <Alert tone={notice.tone}>{notice.text}</Alert>
           </div>
         ) : null}
-        <Field id="grant-email" label="ایمیل کارشناس پشتیبانی" type="email" dir="ltr" value={form.support_user_email} onChange={(e) => setForm({ ...form, support_user_email: e.target.value })} error={errors.support_user_email} />
+        <Field id="grant-email" label={tr("ایمیل کارشناس پشتیبانی", "Support agent email")} type="email" dir="ltr" value={form.support_user_email} onChange={(e) => setForm({ ...form, support_user_email: e.target.value })} error={errors.support_user_email} />
         <Field
           id="grant-hours"
-          label="مدت (ساعت)"
+          label={tr("مدت (ساعت)", "Duration (hours)")}
           type="number"
           inputMode="numeric"
           min={1}
@@ -523,11 +538,11 @@ function SupportSection({ tenantId }: { tenantId: string }) {
           error={errors.duration_hours}
         />
         <div className="sm:col-span-2">
-          <Field id="grant-reason" label="دلیل" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} error={errors.reason} hint="مثال: بررسی مشکل ورود معلمان، تیکت ۱۲۳" />
+          <Field id="grant-reason" label={tr("دلیل", "Reason")} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} error={errors.reason} hint={tr("مثال: بررسی مشکل ورود معلمان، تیکت ۱۲۳", "Example: teachers cannot sign in, ticket 123")} />
         </div>
         <div className="sm:col-span-2">
           <Button type="submit" busy={busy}>
-            دادن دسترسی
+            {tr("دادن دسترسی", "Grant access")}
           </Button>
         </div>
       </form>

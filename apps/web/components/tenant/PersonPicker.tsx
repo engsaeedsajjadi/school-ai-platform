@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { api, type Member } from "@/lib/api";
 import { toPersianDigits } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 
 import { Field, Select } from "../ui";
 
@@ -60,13 +61,20 @@ export function PersonPicker({
     <div className="flex flex-col gap-2">
       <Field
         id={`${id}-search`}
-        label={`جست‌وجوی ${label}`}
+        label={tr(`جست‌وجوی ${label}`, `Search ${label}`)}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        hint={more ? `${toPersianDigits(LIMIT)} نتیجه اول نمایش داده می‌شود؛ برای یافتن بقیه نام یا ایمیل را جست‌وجو کنید.` : undefined}
+        hint={
+          more
+            ? tr(
+                `${toPersianDigits(LIMIT)} نتیجه اول نمایش داده می‌شود؛ برای یافتن بقیه نام یا ایمیل را جست‌وجو کنید.`,
+                `Showing the first ${LIMIT} results; search by name or email to find others.`,
+              )
+            : undefined
+        }
       />
       <Select id={id} label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{result === null ? "در حال بارگذاری…" : "انتخاب کنید"}</option>
+        <option value="">{result === null ? tr("در حال بارگذاری…", "Loading…") : tr("انتخاب کنید", "Choose")}</option>
         {(result?.people ?? []).map((m) => (
           <option key={m.user_id} value={m.user_id}>
             {m.display_name} ({m.email})

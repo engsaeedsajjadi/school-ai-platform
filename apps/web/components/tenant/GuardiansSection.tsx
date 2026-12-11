@@ -14,6 +14,7 @@ import {
   type VerificationMethod,
 } from "@/lib/api";
 import { formatJalaliDateTime } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 import {
   consentStateLabels,
   consentTexts,
@@ -47,7 +48,7 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
     e.preventDefault();
     setNotice(null);
     if (!form.guardian || !form.student) {
-      setNotice({ tone: "danger", text: "ولی و دانش‌آموز را انتخاب کنید." });
+      setNotice({ tone: "danger", text: tr("ولی و دانش‌آموز را انتخاب کنید.", "Choose the guardian and the student.") });
       return;
     }
     setBusy(true);
@@ -57,7 +58,7 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
         student_user_id: form.student,
         relationship: form.relationship,
       });
-      setNotice({ tone: "success", text: "رابطه ثبت شد و پس از تأیید مدارک فعال می‌شود." });
+      setNotice({ tone: "success", text: tr("رابطه ثبت شد و پس از تأیید مدارک فعال می‌شود.", "Link recorded; it becomes active once documents are verified.") });
       await reload();
     } catch (err) {
       setNotice({ tone: "danger", text: errorText(err) });
@@ -72,7 +73,7 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
     try {
       if (action === "verify") {
         await api.verifyGuardianRelation(tenantId, r.id, { method: methods[r.id] ?? "in_person_documents" });
-        setNotice({ tone: "success", text: `رابطه ${r.guardian_name} و ${r.student_name} تأیید شد.` });
+        setNotice({ tone: "success", text: tr(`رابطه ${r.guardian_name} و ${r.student_name} تأیید شد.`, `Link between ${r.guardian_name} and ${r.student_name} verified.`) });
       } else {
         await api.revokeGuardianRelation(tenantId, r.id);
       }
@@ -85,9 +86,12 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
   }
 
   return (
-    <Card title="اولیا و دانش‌آموزان">
+    <Card title={tr("اولیا و دانش‌آموزان", "Guardians and students")}>
       <p className="mb-3 text-sm text-text-muted">
-        ولی فقط پس از تأیید رابطه (با بررسی مدارک یا سوابق مدرسه) اطلاعات فرزند را می‌بیند. خود مدارک در سامانه ذخیره نمی‌شود.
+        {tr(
+          "ولی فقط پس از تأیید رابطه (با بررسی مدارک یا سوابق مدرسه) اطلاعات فرزند را می‌بیند. خود مدارک در سامانه ذخیره نمی‌شود.",
+          "A guardian sees the child's information only after the link is verified (by checking documents or school records). The documents themselves are not stored.",
+        )}
       </p>
       {notice ? (
         <div className="mb-3">
@@ -96,7 +100,7 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
       ) : null}
       <Loading state={relations} empty={(d) => d.length === 0}>
         {(list) => (
-          <Table caption="رابطه‌های ولی و دانش‌آموز" head={["ولی", "دانش‌آموز", "نسبت", "وضعیت", "اقدام"]}>
+          <Table caption={tr("رابطه‌های ولی و دانش‌آموز", "Guardian–student links")} head={[tr("ولی", "Guardian"), tr("دانش‌آموز", "Student"), tr("نسبت", "Relationship"), tr("وضعیت", "Status"), tr("اقدام", "Action")]}>
             {list.map((r) => (
               <tr key={r.id}>
                 <td className={td}>{r.guardian_name}</td>
@@ -113,7 +117,10 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
                     {r.status === "pending" ? (
                       <>
                         <label className="sr-only" htmlFor={`method-${r.id}`}>
-                          روش تأیید رابطه {r.guardian_name} و {r.student_name}
+                          {tr(
+                            `روش تأیید رابطه ${r.guardian_name} و ${r.student_name}`,
+                            `Verification method for ${r.guardian_name} and ${r.student_name}`,
+                          )}
                         </label>
                         <select
                           id={`method-${r.id}`}
@@ -130,9 +137,9 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
                         <Button
                           busy={rowBusy === r.id}
                           onClick={() => void act(r, "verify")}
-                          aria-label={`تأیید رابطه ${r.guardian_name} و ${r.student_name}`}
+                          aria-label={tr(`تأیید رابطه ${r.guardian_name} و ${r.student_name}`, `Verify link between ${r.guardian_name} and ${r.student_name}`)}
                         >
-                          تأیید
+                          {tr("تأیید", "Verify")}
                         </Button>
                       </>
                     ) : null}
@@ -141,9 +148,9 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
                         variant="ghost"
                         busy={rowBusy === r.id}
                         onClick={() => void act(r, "revoke")}
-                        aria-label={`لغو رابطه ${r.guardian_name} و ${r.student_name}`}
+                        aria-label={tr(`لغو رابطه ${r.guardian_name} و ${r.student_name}`, `Revoke link between ${r.guardian_name} and ${r.student_name}`)}
                       >
-                        لغو
+                        {tr("لغو", "Revoke")}
                       </Button>
                     ) : null}
                   </div>
@@ -153,10 +160,10 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
           </Table>
         )}
       </Loading>
-      <form onSubmit={submit} noValidate aria-label="ثبت رابطه ولی" className="mt-5 grid gap-4 sm:grid-cols-3">
+      <form onSubmit={submit} noValidate aria-label={tr("ثبت رابطه ولی", "Record guardian link")} className="mt-5 grid gap-4 sm:grid-cols-3">
         <PersonPicker
           id="rel-guardian"
-          label="ولی"
+          label={tr("ولی", "Guardian")}
           tenantId={tenantId}
           role="parent_guardian"
           value={form.guardian}
@@ -165,7 +172,7 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
         />
         <PersonPicker
           id="rel-student"
-          label="دانش‌آموز"
+          label={tr("دانش‌آموز", "Student")}
           tenantId={tenantId}
           role="student"
           value={form.student}
@@ -174,7 +181,7 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
         />
         <Select
           id="rel-kind"
-          label="نسبت"
+          label={tr("نسبت", "Relationship")}
           value={form.relationship}
           onChange={(e) => setForm({ ...form, relationship: e.target.value as GuardianRelationship })}
         >
@@ -186,7 +193,7 @@ export function GuardiansSection({ tenantId, membersVersion }: { tenantId: strin
         </Select>
         <div className="sm:col-span-3">
           <Button type="submit" busy={busy}>
-            ثبت رابطه
+            {tr("ثبت رابطه", "Record link")}
           </Button>
         </div>
       </form>
@@ -200,10 +207,10 @@ export function ConsentHistorySection({ tenantId }: { tenantId: string }) {
   const fetchHistory = useCallback(() => api.consentHistory(tenantId), [tenantId]);
   const [history] = useLoad<ConsentRecord[]>(fetchHistory);
   return (
-    <Card title="سابقه رضایت‌های اولیا">
+    <Card title={tr("سابقه رضایت‌های اولیا", "Guardian consent history")}>
       <Loading state={history} empty={(d) => d.length === 0}>
         {(list) => (
-          <Table caption="سابقه رضایت‌ها" head={["دانش‌آموز", "ولی", "موضوع", "تصمیم", "زمان"]}>
+          <Table caption={tr("سابقه رضایت‌ها", "Consent history")} head={[tr("دانش‌آموز", "Student"), tr("ولی", "Guardian"), tr("موضوع", "Subject"), tr("تصمیم", "Decision"), tr("زمان", "Time")]}>
             {list.map((r) => (
               <tr key={r.id}>
                 <td className={td}>{r.student_name}</td>
@@ -229,7 +236,7 @@ export function ChildrenSection({ tenantId }: { tenantId: string }) {
   const [children] = useLoad<Child[]>(fetchChildren);
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <Card title="فرزندان من">
+    <Card title={tr("فرزندان من", "My children")}>
       <Loading state={children} empty={(d) => d.length === 0}>
         {(list) => (
           <ul className="flex flex-col gap-2">
@@ -243,7 +250,7 @@ export function ChildrenSection({ tenantId }: { tenantId: string }) {
                     aria-expanded={open === c.student_user_id}
                     onClick={() => setOpen(open === c.student_user_id ? null : c.student_user_id)}
                   >
-                    رضایت‌نامه‌ها
+                    {tr("رضایت‌نامه‌ها", "Consents")}
                   </Button>
                 </div>
                 {open === c.student_user_id ? <ChildConsentsPanel tenantId={tenantId} child={c} /> : null}
@@ -271,7 +278,7 @@ function ChildConsentsPanel({ tenantId, child }: { tenantId: string; child: Chil
         decision,
         policy_version: data.policy_version,
       });
-      setNotice({ tone: "success", text: "تصمیم شما ثبت شد." });
+      setNotice({ tone: "success", text: tr("تصمیم شما ثبت شد.", "Your decision was recorded.") });
       await reload();
     } catch (err) {
       setNotice({ tone: "danger", text: errorText(err) });
@@ -281,7 +288,7 @@ function ChildConsentsPanel({ tenantId, child }: { tenantId: string; child: Chil
   }
 
   return (
-    <section aria-label={`رضایت‌نامه‌های ${child.display_name}`} className="mt-3 flex flex-col gap-3">
+    <section aria-label={tr(`رضایت‌نامه‌های ${child.display_name}`, `Consents for ${child.display_name}`)} className="mt-3 flex flex-col gap-3">
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <Loading state={state}>
         {(data) => (
@@ -299,7 +306,8 @@ function ChildConsentsPanel({ tenantId, child }: { tenantId: string; child: Chil
                   <p className="mt-1 text-text-muted">{text?.body}</p>
                   {c.decided_at ? (
                     <p className="mt-1 text-xs text-text-muted">
-                      آخرین تصمیم: {formatJalaliDateTime(c.decided_at)} {c.decided_by_me ? "(توسط شما)" : "(توسط ولی دیگر)"}
+                      {tr("آخرین تصمیم:", "Last decision:")} {formatJalaliDateTime(c.decided_at)}{" "}
+                      {c.decided_by_me ? tr("(توسط شما)", "(by you)") : tr("(توسط ولی دیگر)", "(by another guardian)")}
                     </p>
                   ) : null}
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -307,9 +315,9 @@ function ChildConsentsPanel({ tenantId, child }: { tenantId: string; child: Chil
                       <Button
                         busy={busy === c.consent_type}
                         onClick={() => void decide(data, c.consent_type, "granted")}
-                        aria-label={`رضایت می‌دهم: ${text?.title ?? c.consent_type}`}
+                        aria-label={tr(`رضایت می‌دهم: ${text?.title ?? c.consent_type}`, `I consent: ${text?.title ?? c.consent_type}`)}
                       >
-                        رضایت می‌دهم
+                        {tr("رضایت می‌دهم", "I consent")}
                       </Button>
                     ) : null}
                     {c.state !== "withdrawn" ? (
@@ -317,9 +325,9 @@ function ChildConsentsPanel({ tenantId, child }: { tenantId: string; child: Chil
                         variant="ghost"
                         busy={busy === c.consent_type}
                         onClick={() => void decide(data, c.consent_type, "withdrawn")}
-                        aria-label={`رضایت نمی‌دهم: ${text?.title ?? c.consent_type}`}
+                        aria-label={tr(`رضایت نمی‌دهم: ${text?.title ?? c.consent_type}`, `I do not consent: ${text?.title ?? c.consent_type}`)}
                       >
-                        {c.state === "granted" ? "پس گرفتن رضایت" : "رضایت نمی‌دهم"}
+                        {c.state === "granted" ? tr("پس گرفتن رضایت", "Withdraw consent") : tr("رضایت نمی‌دهم", "I do not consent")}
                       </Button>
                     ) : null}
                   </div>
@@ -330,7 +338,9 @@ function ChildConsentsPanel({ tenantId, child }: { tenantId: string; child: Chil
         )}
       </Loading>
       {state.kind === "ok" ? (
-        <p className="text-xs text-text-muted">نسخه متن رضایت‌نامه: {state.data.policy_version}</p>
+        <p className="text-xs text-text-muted">
+          {tr("نسخه متن رضایت‌نامه:", "Consent text version:")} {state.data.policy_version}
+        </p>
       ) : null}
     </section>
   );

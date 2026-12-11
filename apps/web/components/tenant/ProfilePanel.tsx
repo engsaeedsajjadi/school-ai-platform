@@ -4,6 +4,7 @@ import { useCallback, useState, type FormEvent } from "react";
 
 import { api, type PersonProfile } from "@/lib/api";
 import { formatJalaliDay, jalaliInputValue, parseJalaliDate } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 import { roleLabels } from "@/lib/messages";
 
 import { Alert, Button, Field } from "../ui";
@@ -14,23 +15,23 @@ export function ProfilePanel({ tenantId, userId, onClose }: { tenantId: string; 
   const fetchProfile = useCallback(() => api.personProfile(tenantId, userId), [tenantId, userId]);
   const [state, reload] = useLoad<PersonProfile>(fetchProfile);
   return (
-    <section aria-label="پروفایل عضو" className="mt-4 rounded-[var(--radius-md)] border border-border p-4">
+    <section aria-label={tr("پروفایل عضو", "Member profile")} className="mt-4 rounded-[var(--radius-md)] border border-border p-4">
       <Loading state={state}>
         {(p) => (
           <div className="flex flex-col gap-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-bold">{p.display_name}</h3>
               <Button variant="ghost" onClick={onClose}>
-                بستن
+                {tr("بستن", "Close")}
               </Button>
             </div>
             <dl className="grid gap-2 sm:grid-cols-[8rem_1fr]">
-              <dt className="text-text-muted">ایمیل</dt>
+              <dt className="text-text-muted">{tr("ایمیل", "Email")}</dt>
               <dd dir="ltr" className="text-start">{p.email}</dd>
-              <dt className="text-text-muted">موبایل</dt>
+              <dt className="text-text-muted">{tr("موبایل", "Mobile")}</dt>
               <dd dir="ltr" className="text-start">{p.phone ?? "—"}</dd>
-              <dt className="text-text-muted">نقش‌ها</dt>
-              <dd>{p.roles.map((r) => roleLabels[r] ?? r).join("، ")}</dd>
+              <dt className="text-text-muted">{tr("نقش‌ها", "Roles")}</dt>
+              <dd>{p.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", "))}</dd>
             </dl>
             {p.student ? <StudentForm tenantId={tenantId} profile={p} onSaved={reload} /> : null}
             {p.teacher ? <TeacherForm tenantId={tenantId} profile={p} onSaved={reload} /> : null}
@@ -52,7 +53,8 @@ function StudentForm({ tenantId, profile, onSaved }: { tenantId: string; profile
   if (!profile.can_edit) {
     return (
       <p>
-        شماره دانش‌آموزی: {s.student_number ?? "—"} · تاریخ تولد: {s.birth_date ? formatJalaliDay(s.birth_date) : "—"}
+        {tr("شماره دانش‌آموزی:", "Student number:")} {s.student_number ?? "—"} · {tr("تاریخ تولد:", "Birth date:")}{" "}
+        {s.birth_date ? formatJalaliDay(s.birth_date) : "—"}
       </p>
     );
   }
@@ -61,7 +63,7 @@ function StudentForm({ tenantId, profile, onSaved }: { tenantId: string; profile
     e.preventDefault();
     const iso = birth.trim() ? parseJalaliDate(birth) : null;
     if (birth.trim() && !iso) {
-      setBirthError("تاریخ را به شکل ۱۳۹۳/۰۱/۰۱ وارد کنید.");
+      setBirthError(tr("تاریخ را به شکل ۱۳۹۳/۰۱/۰۱ وارد کنید.", "Enter the date as 1393/01/01 (Jalali)."));
       return;
     }
     setBirthError(undefined);
@@ -69,7 +71,7 @@ function StudentForm({ tenantId, profile, onSaved }: { tenantId: string; profile
     setNotice(null);
     try {
       await api.saveStudentProfile(tenantId, profile.user_id, { student_number: number.trim() || null, birth_date: iso });
-      setNotice({ tone: "success", text: "پروفایل دانش‌آموز ذخیره شد." });
+      setNotice({ tone: "success", text: tr("پروفایل دانش‌آموز ذخیره شد.", "Student profile saved.") });
       await onSaved();
     } catch (err) {
       setNotice({ tone: "danger", text: errorText(err) });
@@ -79,24 +81,24 @@ function StudentForm({ tenantId, profile, onSaved }: { tenantId: string; profile
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="پروفایل دانش‌آموز" className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} noValidate aria-label={tr("پروفایل دانش‌آموز", "Student profile")} className="grid gap-3 sm:grid-cols-2">
       {notice ? (
         <div className="sm:col-span-2">
           <Alert tone={notice.tone}>{notice.text}</Alert>
         </div>
       ) : null}
-      <Field id="sp-number" label="شماره دانش‌آموزی" value={number} onChange={(e) => setNumber(e.target.value)} />
+      <Field id="sp-number" label={tr("شماره دانش‌آموزی", "Student number")} value={number} onChange={(e) => setNumber(e.target.value)} />
       <Field
         id="sp-birth"
-        label="تاریخ تولد (شمسی)"
-        placeholder="۱۳۹۳/۰۱/۰۱"
+        label={tr("تاریخ تولد (شمسی)", "Birth date (Jalali)")}
+        placeholder={tr("۱۳۹۳/۰۱/۰۱", "1393/01/01")}
         value={birth}
         onChange={(e) => setBirth(e.target.value)}
         error={birthError}
       />
       <div className="sm:col-span-2">
         <Button type="submit" busy={busy}>
-          ذخیره پروفایل دانش‌آموز
+          {tr("ذخیره پروفایل دانش‌آموز", "Save student profile")}
         </Button>
       </div>
     </form>
@@ -116,7 +118,8 @@ function TeacherForm({ tenantId, profile, onSaved }: { tenantId: string; profile
   if (!profile.can_edit) {
     return (
       <p>
-        کد پرسنلی: {t.employee_number ?? "—"} · تخصص: {t.specialty ?? "—"} · مدرک: {t.qualification ?? "—"}
+        {tr("کد پرسنلی:", "Employee number:")} {t.employee_number ?? "—"} · {tr("تخصص:", "Specialty:")} {t.specialty ?? "—"} ·{" "}
+        {tr("مدرک:", "Qualification:")} {t.qualification ?? "—"}
       </p>
     );
   }
@@ -131,7 +134,7 @@ function TeacherForm({ tenantId, profile, onSaved }: { tenantId: string; profile
         specialty: form.specialty.trim() || null,
         qualification: form.qualification.trim() || null,
       });
-      setNotice({ tone: "success", text: "پروفایل معلم ذخیره شد." });
+      setNotice({ tone: "success", text: tr("پروفایل معلم ذخیره شد.", "Teacher profile saved.") });
       await onSaved();
     } catch (err) {
       setNotice({ tone: "danger", text: errorText(err) });
@@ -141,18 +144,18 @@ function TeacherForm({ tenantId, profile, onSaved }: { tenantId: string; profile
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="پروفایل معلم" className="grid gap-3 sm:grid-cols-3">
+    <form onSubmit={submit} noValidate aria-label={tr("پروفایل معلم", "Teacher profile")} className="grid gap-3 sm:grid-cols-3">
       {notice ? (
         <div className="sm:col-span-3">
           <Alert tone={notice.tone}>{notice.text}</Alert>
         </div>
       ) : null}
-      <Field id="tp-number" label="کد پرسنلی" value={form.employee_number} onChange={(e) => setForm({ ...form, employee_number: e.target.value })} />
-      <Field id="tp-specialty" label="تخصص" value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })} />
-      <Field id="tp-qualification" label="مدرک تحصیلی" value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} />
+      <Field id="tp-number" label={tr("کد پرسنلی", "Employee number")} value={form.employee_number} onChange={(e) => setForm({ ...form, employee_number: e.target.value })} />
+      <Field id="tp-specialty" label={tr("تخصص", "Specialty")} value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })} />
+      <Field id="tp-qualification" label={tr("مدرک تحصیلی", "Qualification")} value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} />
       <div className="sm:col-span-3">
         <Button type="submit" busy={busy}>
-          ذخیره پروفایل معلم
+          {tr("ذخیره پروفایل معلم", "Save teacher profile")}
         </Button>
       </div>
     </form>

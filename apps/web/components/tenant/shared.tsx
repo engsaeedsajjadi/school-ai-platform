@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 import { messageFor } from "@/lib/messages";
 
 import { Alert } from "../ui";
@@ -30,9 +31,9 @@ export function useLoad<T>(fetcher: () => Promise<T>): [Load<T>, () => Promise<v
 }
 
 export function Loading<T>({ state, empty, children }: { state: Load<T>; empty?: (d: T) => boolean; children: (d: T) => React.ReactNode }) {
-  if (state.kind === "loading") return <p className="text-sm text-text-muted">در حال بارگذاری…</p>;
+  if (state.kind === "loading") return <p className="text-sm text-text-muted">{tr("در حال بارگذاری…", "Loading…")}</p>;
   if (state.kind === "error") return <Alert>{state.msg}</Alert>;
-  if (empty?.(state.data)) return <p className="text-sm text-text-muted">موردی ثبت نشده است.</p>;
+  if (empty?.(state.data)) return <p className="text-sm text-text-muted">{tr("موردی ثبت نشده است.", "Nothing recorded yet.")}</p>;
   return <>{children(state.data)}</>;
 }
 

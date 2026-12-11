@@ -1,6 +1,7 @@
 /** Client-side checks that mirror the API's validation, so mistakes show next to the field. */
 import type { MemberInput, RegionInput, School, SchoolInput, SupportGrantInput, TenantAccess } from "@/lib/api";
-import { parseJalaliDate, toLatinDigits } from "@/lib/date";
+import { parseJalaliDate, toLatinDigits, toPersianDigits } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 import { regionParentKind, regionScopedRoles, schoolScopedRoles } from "@/lib/messages";
 
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
@@ -10,33 +11,33 @@ export type Errors<T> = Partial<Record<keyof T, string>>;
 
 export function validateSchool(v: SchoolInput): Errors<SchoolInput> {
   const e: Errors<SchoolInput> = {};
-  if (v.name.trim().length < 2) e.name = "نام مدرسه حداقل ۲ نویسه باشد.";
-  if (!SLUG_RE.test(v.code)) e.code = "فقط حروف کوچک لاتین، عدد و خط تیره؛ ۳ تا ۶۳ نویسه.";
-  if (!v.timezone.trim()) e.timezone = "منطقه زمانی را وارد کنید.";
+  if (v.name.trim().length < 2) e.name = tr("نام مدرسه حداقل ۲ نویسه باشد.", "The school name needs at least 2 characters.");
+  if (!SLUG_RE.test(v.code)) e.code = tr("فقط حروف کوچک لاتین، عدد و خط تیره؛ ۳ تا ۶۳ نویسه.", "Lowercase Latin letters, digits and hyphens only; 3 to 63 characters.");
+  if (!v.timezone.trim()) e.timezone = tr("منطقه زمانی را وارد کنید.", "Enter the time zone.");
   return e;
 }
 
 export function validateMember(v: MemberInput): Errors<MemberInput> {
   const e: Errors<MemberInput> = {};
-  if (!EMAIL_RE.test(v.email.trim())) e.email = "قالب ایمیل درست نیست.";
-  if (v.display_name.trim().length < 2) e.display_name = "نام را وارد کنید.";
-  if (!v.role) e.role = "نقش را انتخاب کنید.";
-  if (schoolScopedRoles.has(v.role) && !v.school_id) e.school_id = "این نقش باید به یک مدرسه وصل باشد.";
+  if (!EMAIL_RE.test(v.email.trim())) e.email = tr("قالب ایمیل درست نیست.", "The email format is not valid.");
+  if (v.display_name.trim().length < 2) e.display_name = tr("نام را وارد کنید.", "Enter the name.");
+  if (!v.role) e.role = tr("نقش را انتخاب کنید.", "Choose a role.");
+  if (schoolScopedRoles.has(v.role) && !v.school_id) e.school_id = tr("این نقش باید به یک مدرسه وصل باشد.", "This role must belong to a school.");
   if (regionScopedRoles.has(v.role)) {
-    if (!v.region_id) e.region_id = "مدیر منطقه باید به یک منطقه وصل باشد.";
-    if (v.school_id) e.school_id = "مدیر منطقه به مدارس منطقه دسترسی دارد؛ مدرسه انتخاب نکنید.";
-  } else if (v.region_id) e.region_id = "فقط مدیر منطقه به منطقه وصل می‌شود.";
-  if (v.role === "organization_admin" && v.school_id) e.school_id = "مدیر سازمان به همه مدارس دسترسی دارد؛ مدرسه انتخاب نکنید.";
-  if (v.initial_password && v.initial_password.length < 12) e.initial_password = "رمز اولیه حداقل ۱۲ نویسه باشد.";
+    if (!v.region_id) e.region_id = tr("مدیر منطقه باید به یک منطقه وصل باشد.", "A regional admin must belong to a region.");
+    if (v.school_id) e.school_id = tr("مدیر منطقه به مدارس منطقه دسترسی دارد؛ مدرسه انتخاب نکنید.", "A regional admin covers the region's schools; do not choose a school.");
+  } else if (v.region_id) e.region_id = tr("فقط مدیر منطقه به منطقه وصل می‌شود.", "Only a regional admin belongs to a region.");
+  if (v.role === "organization_admin" && v.school_id) e.school_id = tr("مدیر سازمان به همه مدارس دسترسی دارد؛ مدرسه انتخاب نکنید.", "An organization admin covers every school; do not choose a school.");
+  if (v.initial_password && v.initial_password.length < 12) e.initial_password = tr("رمز اولیه حداقل ۱۲ نویسه باشد.", "The initial password needs at least 12 characters.");
   return e;
 }
 
 export function validateSupportGrant(v: SupportGrantInput, maxHours = 72): Errors<SupportGrantInput> {
   const e: Errors<SupportGrantInput> = {};
-  if (!EMAIL_RE.test(v.support_user_email.trim())) e.support_user_email = "قالب ایمیل درست نیست.";
-  if (v.reason.trim().length < 10) e.reason = "دلیل را دست‌کم در ۱۰ نویسه بنویسید.";
+  if (!EMAIL_RE.test(v.support_user_email.trim())) e.support_user_email = tr("قالب ایمیل درست نیست.", "The email format is not valid.");
+  if (v.reason.trim().length < 10) e.reason = tr("دلیل را دست‌کم در ۱۰ نویسه بنویسید.", "Write a reason of at least 10 characters.");
   if (!Number.isInteger(v.duration_hours) || v.duration_hours < 1 || v.duration_hours > maxHours)
-    e.duration_hours = `مدت باید بین ۱ تا ${maxHours} ساعت باشد.`;
+    e.duration_hours = tr(`مدت باید بین ۱ تا ${toPersianDigits(maxHours)} ساعت باشد.`, `The duration must be between 1 and ${maxHours} hours.`);
   return e;
 }
 
@@ -45,11 +46,11 @@ export const CODE_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export function validateRegion(v: RegionInput): Errors<RegionInput> {
   const e: Errors<RegionInput> = {};
-  if (v.name.trim().length < 2) e.name = "نام حداقل ۲ نویسه باشد.";
-  if (!SLUG_RE.test(v.code)) e.code = "فقط حروف کوچک لاتین، عدد و خط تیره؛ ۳ تا ۶۳ نویسه.";
+  if (v.name.trim().length < 2) e.name = tr("نام حداقل ۲ نویسه باشد.", "The name needs at least 2 characters.");
+  if (!SLUG_RE.test(v.code)) e.code = tr("فقط حروف کوچک لاتین، عدد و خط تیره؛ ۳ تا ۶۳ نویسه.", "Lowercase Latin letters, digits and hyphens only; 3 to 63 characters.");
   const parentKind = regionParentKind[v.kind];
-  if (parentKind && !v.parent_id) e.parent_id = "والد را انتخاب کنید.";
-  if (!parentKind && v.parent_id) e.parent_id = "استان والد ندارد.";
+  if (parentKind && !v.parent_id) e.parent_id = tr("والد را انتخاب کنید.", "Choose the parent.");
+  if (!parentKind && v.parent_id) e.parent_id = tr("استان والد ندارد.", "A province has no parent.");
   return e;
 }
 
@@ -61,12 +62,12 @@ export function validateDated(v: DatedForm): {
   value: { name: string; starts_on: string; ends_on: string } | null;
 } {
   const e: Errors<DatedForm> = {};
-  if (!v.name.trim()) e.name = "نام را وارد کنید.";
+  if (!v.name.trim()) e.name = tr("نام را وارد کنید.", "Enter the name.");
   const start = parseJalaliDate(v.starts_on);
   const end = parseJalaliDate(v.ends_on);
-  if (!start) e.starts_on = "تاریخ شمسی را به شکل ۱۴۰۵/۰۷/۰۱ وارد کنید.";
-  if (!end) e.ends_on = "تاریخ شمسی را به شکل ۱۴۰۵/۰۷/۰۱ وارد کنید.";
-  if (start && end && end <= start) e.ends_on = "تاریخ پایان باید بعد از تاریخ شروع باشد.";
+  if (!start) e.starts_on = tr("تاریخ شمسی را به شکل ۱۴۰۵/۰۷/۰۱ وارد کنید.", "Enter a Jalali date such as 1405/07/01.");
+  if (!end) e.ends_on = tr("تاریخ شمسی را به شکل ۱۴۰۵/۰۷/۰۱ وارد کنید.", "Enter a Jalali date such as 1405/07/01.");
+  if (start && end && end <= start) e.ends_on = tr("تاریخ پایان باید بعد از تاریخ شروع باشد.", "The end date must be after the start date.");
   if (Object.keys(e).length || !start || !end) return { errors: e, value: null };
   return { errors: e, value: { name: v.name.trim(), starts_on: start, ends_on: end } };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { api } from "@/lib/api";
 import { getPrefs, getServerPrefs, setPrefs, subscribePrefs, type Prefs } from "@/lib/i18n";
@@ -18,12 +18,18 @@ const PreferencesContext = createContext<PreferencesValue | null>(null);
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const prefs = useSyncExternalStore(subscribePrefs, getPrefs, getServerPrefs);
   const { status, user, updateUser } = useAuth();
-  const accountLocale = status === "authenticated" ? user.locale : null;
-  const accountTheme = status === "authenticated" ? user.theme : null;
-
+  // Apply the account's choice once per sign-in. Later updates of the cached user (including
+  // the answers to our own saves, which may arrive out of order) must not undo a newer choice.
+  const appliedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (accountLocale && accountTheme) setPrefs({ locale: accountLocale, theme: accountTheme });
-  }, [accountLocale, accountTheme]);
+    if (status !== "authenticated") {
+      appliedFor.current = null;
+      return;
+    }
+    if (appliedFor.current === user.id) return;
+    appliedFor.current = user.id;
+    setPrefs({ locale: user.locale, theme: user.theme });
+  }, [status, user]);
 
   const choose = useCallback(
     (next: Partial<Prefs>) => {
