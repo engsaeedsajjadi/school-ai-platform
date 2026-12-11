@@ -8,7 +8,7 @@
 - **تاریخچه حذف نمی‌شود**: ثبت‌نام با `status` و `ended_at` بسته می‌شود؛ `audit_events` فقط قابل افزودن است (trigger).
 - زمان‌ها `timestamptz` در UTC؛ تاریخ‌های تقویمی (شروع/پایان سال و نیمسال) نوع `date` میلادی‌اند و فقط در UI شمسی نمایش داده می‌شوند.
 
-## ERD (فاز 3a و 4)
+## ERD (فاز 3a، 4 و 5)
 
 ```mermaid
 erDiagram
@@ -48,6 +48,20 @@ erDiagram
     subjects ||--o{ courses : has
     grade_levels ||--o{ courses : has
     courses ||--o{ curriculum_units : "ordered"
+    schools ||--o{ contents : has
+    courses ||--o{ contents : "optional"
+    curriculum_units ||--o{ contents : "optional"
+    contents ||--o{ content_versions : "files"
+    contents ||--o{ content_audiences : "classes"
+    classrooms ||--o{ content_audiences : ""
+    content_versions ||--o{ content_downloads : "tokens issued"
+    schools ||--o{ learning_paths : has
+    learning_paths ||--o{ learning_path_items : "ordered"
+    contents ||--o{ learning_path_items : ""
+    users ||--o{ content_progress : "learner"
+    contents ||--o{ content_progress : ""
+    users ||--o{ content_notes : "learner"
+    users ||--o{ sync_operations : "device ops"
 ```
 
 ## قیدهای مهم
@@ -68,9 +82,15 @@ erDiagram
 | `holidays` | `ends_on >= starts_on`، حداکثر ۶۲ روز؛ `school_id` خالی یعنی همه مدارس tenant | D-29 |
 | `courses` | یکتا `(academic_year, subject, grade_level)` | D-30 |
 | `curriculum_units` | یکتا `(course_id, position)` **DEFERRABLE INITIALLY DEFERRED** تا جابه‌جایی ترتیب در یک تراکنش ممکن باشد | |
+| `contents` | `kind` و `status` در فهرست مجاز؛ `available_until > available_from`؛ FK ترکیبی به دوره و سرفصل؛ `row_version` و `change_xid xid8` (trigger `stamp_change_xid`) | D-33، ADR-0016 |
+| `content_versions` | یکتا `(content_id, version)` و `storage_key`؛ sha256 و حجم ثبت می‌شود | D-36، ADR-0015 |
+| `content_audiences` | کلید `(content_id, classroom_id)` با FK ترکیبی به کلاس همان مدرسه | D-35 |
+| `content_progress`، `content_notes` | یکتا `(content_id, user_id)`؛ درصد ۰ تا ۱۰۰؛ یادداشت با `row_version` برای تشخیص تعارض | ADR-0016 |
+| `sync_operations` | کلید اصلی `(tenant_id, user_id, op_id)`؛ نتیجه هر عملیات ذخیره می‌شود | idempotency، ADR-0016 |
+| `learning_path_items` | کلید `(path_id, content_id)` و یکتا `(path_id, position)` DEFERRABLE | |
 
 ## RLS
-جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003).
+جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003).
 
 ## Migration
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).

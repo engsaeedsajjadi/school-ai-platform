@@ -1,8 +1,50 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-11 (UTC)
-Branch فاز جاری: `feat/phase-4-academic-planning` (PR #5، روی PR #4 ← #3 ← #2 ← #1)
-فاز جاری: **4 — Academic Planning** پیاده و تست شد و آماده بازبینی است (فاز 3 در PR #3 و #4). فاز بعد: 5 (LMS و آفلاین). نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-5-lms-offline` (PR #6، روی PR #5 ← #4 ← #3 ← #2 ← #1)
+فاز جاری: **5 — LMS و یادگیری آفلاین** پیاده و تست شد و آماده بازبینی است (فاز 4 در PR #5). فاز بعد: 6 (تکلیف و ارزشیابی). نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 5 — آنچه ساخته شد
+
+| بخش (نسخه ۲) | محتوا |
+|---|---|
+| Content Management و Lessons (D-33، D-34) | محتوا از نوع ویدئو، صوت، PDF، اسلاید، جزوه، تصویر و درسنامه متنی؛ پیش‌نویس، انتشار، بایگانی، حذف (با پیشرفت: 409)؛ بازه زمانی دسترسی، «الزامی» و «قابل ذخیره آفلاین»؛ مخاطب = کلاس‌ها. مدیر محتوا و کادر مدرسه همه محتوا را مدیریت می‌کنند، معلم فقط برای کلاس‌های خود و موارد خود. |
+| Content Categories | دسته‌بندی ساخت‌یافته با درس، پایه، دوره و سرفصل فاز 4؛ دوره یا سرفصلی که محتوا دارد حذف نمی‌شود. |
+| File Storage (ADR-0015، D-37) | S3 با SeaweedFS در Compose و CI؛ bucket خصوصی؛ بارگذاری از API با تشخیص نوع واقعی فایل (HTML/SVG هرگز) و sha256؛ هر بارگذاری یک نسخه؛ دانلود با token یک‌ساعته از `/api/v1/files/{token}` با Range، nosniff و CSP sandbox؛ پاک‌کردن فایل‌ها با کار پس‌زمینه. |
+| Learning Paths | مسیر یادگیری مرتب از محتواها برای یک مدرسه (اختیاری: یک دوره)؛ دانش‌آموز فقط موارد قابل مشاهده خود را در مسیر می‌بیند. |
+| Learning Progress | درصد، موقعیت پخش، زمان صرف‌شده و «تمام‌شده»، با ادغام بدون از دست رفتن داده؛ یادداشت شخصی؛ گزارش پیشرفت هر محتوا برای کادر. |
+| Offline Queue، Sync Engine، Conflict Resolution (ADR-0016) | `POST /sync` با `op_id` و نتیجه ذخیره‌شده (تکرار = همان نتیجه با `duplicate`)؛ `GET /sync/changes` با cursor تراکنشی `xid8`؛ یادداشت هم‌زمان = تعارضی که دانش‌آموز حل می‌کند. |
+| PWA، Service Worker، IndexedDB، Cache (D-38) | صفحه «یادگیری من» (`/learn`) بدون اتصال باز می‌شود؛ داده دستگاه با AES-GCM و کلید غیرقابل استخراج رمز می‌شود و ۱۴ روز اعتبار دارد؛ فایل‌های ذخیره‌شده در Cache Storage با پخش Range؛ Background Sync؛ پاک‌شدن با خروج یا ورود حساب دیگر؛ manifest نصب. |
+| داده | migration 0009: نه جدول با RLS اجباری، trigger `stamp_change_xid`، قید یکتای جدید روی سرفصل‌ها. |
+| وب (کادر) | بخش «محتوای آموزشی» در فضای سازمان: ساخت، بارگذاری نسخه، مخاطب، انتشار/بایگانی/حذف، نسخه‌ها، گزارش پیشرفت، ویرایشگر مسیر یادگیری. |
+
+## فاز 5 — نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-11)
+
+| بررسی | نتیجه |
+|---|---|
+| pytest (PostgreSQL واقعی با نقش غیرمدیر و RLS، SeaweedFS واقعی) | ۲۳۱ تست پاس (۲۴ تست جدید LMS: مجوز و cross-tenant، نوع فایل جعلی، Range، token منقضی، جعلی، با audience ورود یا tenant دیگر، idempotency هم‌زمان، ادغام پیشرفت، تعارض یادداشت، cursor تغییرات) |
+| ruff، ruff format، mypy | تمیز |
+| alembic upgrade / check / downgrade 0008 / upgrade | موفق؛ `alembic check` بدون تفاوت |
+| Vitest | ۸۲ تست در ۱۴ فایل پاس (۱۲ تست جدید: رمزنگاری at-rest، انقضا، پاک‌شدن با حساب دیگر، صف و تکرار، تعارض، همگام‌سازی هم‌زمان، رابط یادگیری با axe) |
+| tsc، ESLint، `next build` | تمیز |
+| Playwright E2E (پایگاه داده تازه، دسکتاپ و موبایل) | ۱۸ از ۱۸ پاس. سناریوی جدید: ساخت و انتشار درسنامه و PDF، رد PDF جعلی، ذخیره آفلاین، **قطع شبکه و بارگذاری دوباره صفحه**، تمام‌کردن درس و یادداشت بدون اتصال، سرو فایل آفلاین با 206، ویرایش هم‌زمان یادداشت از دستگاه دوم، اتصال دوباره و همگام‌سازی، حل تعارض، پاک‌شدن IndexedDB با خروج |
+| CI روی PR #6 (پیش از کار وب) | سبز در هر چهار job |
+| gitleaks | بدون نشتی |
+| وابستگی جدید | `boto3` 1.44.23 (Apache-2.0)؛ dev: `types-boto3[s3]` (MIT)، `fake-indexeddb` 6.2.9 (Apache-2.0)؛ image `chrislusf/seaweedfs:4.57` (Apache-2.0) |
+
+دو باگ که فقط E2E واقعی پیدا کرد و رفع شد: یادداشتی که در میانه یک همگام‌سازی ذخیره می‌شد تا دور بعد (یک دقیقه) ارسال نمی‌شد، و حل تعارض همگام‌سازی را شروع نمی‌کرد. هر دو اکنون تست واحد و E2E دارند.
+
+## فاز 5 — Done / Not Done
+
+- Done: محتوای مجاز بدون اتصال باز و استفاده می‌شود؛ فعالیت‌ها پس از اتصال خودکار همگام می‌شوند؛ ارسال تکراری داده تکراری نمی‌سازد (تست هم‌زمان در پایگاه داده)؛ تعارض یادداشت حل‌شدنی است؛ فایل‌ها خصوصی و tenant-جدا هستند.
+- Not Done (آگاهانه): تمرین تعاملی و آزمون (فاز 6، D-33)؛ نمای ولی از پیشرفت (فاز 8، D-35)؛ برچسب آزاد برای محتوا؛ تبدیل و فشرده‌سازی ویدئو (transcode) و پخش تطبیقی HLS؛ اسکن ویروس فایل‌های بارگذاری‌شده (نیاز به سرویس جدا، مثلاً ClamAV، در فاز 13)؛ اپ موبایل آفلاین (فاز 11).
+
+## فاز 5 — ریسک‌ها و تصمیم‌های باز
+
+- ترافیک فایل از API عبور می‌کند؛ ظرفیت با ویدئوی سنگین در فاز 13 اندازه‌گیری می‌شود (ADR-0015).
+- فایل‌های ذخیره‌شده آفلاین رمز نمی‌شوند (محتوای آموزشی است، D-38). اگر محتوای محرمانه مدرسه هم آفلاین شود، این تصمیم باید بازبینی شود.
+- Background Sync فقط در مرورگرهای Chromium هست؛ در Safari و Firefox همگام‌سازی با باز بودن صفحه انجام می‌شود.
+- تصمیم‌های D-32 تا D-36 «Assumed» هستند و با تأیید مالک محصول «Decided» می‌شوند.
 
 ## فاز 4 — آنچه ساخته شد
 
@@ -265,11 +307,11 @@ Not Done (صریح):
 | فاز | محدوده (نسخه ۲) | وضعیت | Branch / PR | آنچه از نسخه ۲ هنوز مانده |
 |---|---|---|---|---|
 | 0 — Audit & Planning | audit، dependency matrix، threat model، ADR، execution status | TESTED | `feat/foundation-health-auth-tenant` / #1 | Repository Map و سندهای SRS/ARCHITECTURE (فاز 3 به بعد، D-11) |
-| 1 — Foundation | monorepo، web، API، PostgreSQL، Redis/Valkey، Compose، Alembic، logging، health، CI | TESTED (CI سبز) | #1 | Worker، MinIO و Monitoring در Compose هنگام نیاز (فاز 3، 5، 13)؛ shared types در فاز 11 (D-10) |
+| 1 — Foundation | monorepo، web، API، PostgreSQL، Redis/Valkey، Compose، Alembic، logging، health، CI | TESTED (CI سبز) | #1 | Monitoring در Compose (فاز 13)؛ Worker در فاز 3 و object storage در فاز 5 اضافه شدند؛ shared types در فاز 11 (D-10) |
 | 2 — Identity & Multi-Tenancy | users، organizations، memberships، roles، permissions، session، tenant context، RLS، audit | TESTED | `feat/phase-c-identity-tenancy` / #2 | نقش‌های `regional_admin` و `academic_deputy` (D-02)، فیلد تلفن (D-08) ← فاز 3 |
 | 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | TESTED محلی (3a و 3b) | PR #3 (3a)، PR #4 (3b) | — |
 | 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | TESTED محلی | `feat/phase-4-academic-planning` / PR #5 | برنامه فرزند برای ولی (فاز 8)، موارد D-31 |
-| 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، MinIO + signed URL، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | NOT STARTED | | |
+| 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، object storage + لینک امضاشده، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | TESTED محلی | `feat/phase-5-lms-offline` / PR #6 | تمرین تعاملی و آزمون (فاز 6)، نمای ولی (فاز 8)، transcode/HLS و اسکن ویروس (فاز 13) |
 | 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | NOT STARTED | | |
 | 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | NOT STARTED | | |
 | 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | NOT STARTED | | |

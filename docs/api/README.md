@@ -20,6 +20,12 @@
 | `not_found` | 404 | وجود ندارد **یا** در scope شما نیست |
 | `conflict` | 409 | مثلاً slug تکراری |
 | `schedule_conflict` | 409 | زنگ برنامه هفتگی با زنگ دیگری از همان برنامه تداخل دارد؛ `details.conflicts` نوع تداخل (`classroom`، `teacher`، `room`) و زنگ موجود را می‌دهد |
+| `content_in_use` | 409 | محتوا پیشرفت دانش‌آموز دارد (باید بایگانی شود)، یا دوره/سرفصل محتوا دارد |
+| `content_too_large` | 413 | فایل از `SCHOOL_CONTENT_MAX_UPLOAD_MB` بزرگ‌تر است |
+| `unsupported_file_type` | 422 | نوع واقعی فایل (از بایت‌های آن) برای این نوع محتوا مجاز نیست |
+| `download_not_allowed` | 403 | ذخیره آفلاین برای محتوایی که `downloadable` نیست |
+| `range_not_satisfiable` | 416 | بازه `Range` خارج از فایل |
+| `storage_unavailable` | 503 | object storage تنظیم نشده یا در دسترس نیست (ADR-0015) |
 | `too_many_attempts` | 429 | با هدر `Retry-After` |
 | `service_unavailable` | 503 | وابستگی (مثلاً Redis) در دسترس نیست |
 | `internal_error` | 500 | با correlation id گزارش شود |

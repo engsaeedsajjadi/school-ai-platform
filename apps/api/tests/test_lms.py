@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
@@ -390,6 +391,47 @@ def test_upload_versions_and_signed_download(client: TestClient, lms: Lms, db: S
         text("SELECT count(*) FROM content_downloads WHERE content_id = :c"), {"c": cid}
     )
     assert count == 1
+
+
+@pytest.mark.usefixtures("storage")
+def test_file_tokens_expire_and_cannot_be_forged_or_reused_elsewhere(
+    client: TestClient, lms: Lms, world: World
+) -> None:
+    r = client.post(
+        lms.s("/contents"),
+        json={"kind": "pdf", "title": "جزوه", "classroom_ids": [lms.ac.class_a]},
+        headers=lms.owner,
+    )
+    cid = r.json()["id"]
+    vid = _upload(client, lms, cid, PDF, "a.pdf").json()["id"]
+    settings = get_settings()
+    now = datetime.now(UTC)
+
+    def mint(**over: Any) -> str:
+        claims = {
+            "sub": str(uuid.uuid4()),
+            "tid": str(lms.tid),
+            "vid": vid,
+            "iss": settings.jwt_issuer,
+            "aud": "school-ai-platform-files",
+            "iat": now,
+            "exp": now + timedelta(minutes=5),
+        } | over
+        return jwt.encode(claims, settings.jwt_secret.get_secret_value(), algorithm="HS256")
+
+    assert client.get(f"/api/v1/files/{mint()}").status_code == 200  # the control case
+    expired = mint(iat=now - timedelta(hours=2), exp=now - timedelta(hours=1))
+    assert client.get(f"/api/v1/files/{expired}").status_code == 404
+    # A sign-in token is not a file token, even when signed with the same key.
+    assert client.get(f"/api/v1/files/{mint(aud='school-ai-platform')}").status_code == 404
+    # Pointing a token at another tenant does not reach this tenant's file (RLS).
+    assert client.get(f"/api/v1/files/{mint(tid=str(world.tenant_b.id))}").status_code == 404
+    forged = jwt.encode(
+        jwt.decode(mint(), options={"verify_signature": False}),
+        "a-different-key-that-is-long-enough-to-sign",  # gitleaks:allow
+        algorithm="HS256",
+    )
+    assert client.get(f"/api/v1/files/{forged}").status_code == 404
 
 
 @pytest.mark.usefixtures("storage")
