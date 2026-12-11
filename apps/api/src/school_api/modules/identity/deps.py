@@ -92,6 +92,14 @@ def require_platform_permission(permission: Permission):  # type: ignore[no-unty
             and permission in ADMIN_PERMISSIONS
             and not principal.mfa_verified
         ):
+            audit.record(
+                db,
+                "authz.denied",
+                "denied",
+                actor_user_id=principal.user.id,
+                details={"permission": permission.value, "reason": "mfa_required"},
+            )
+            db.commit()
             raise AppError(403, "mfa_required", "Multi-factor authentication is required")
         return principal
 

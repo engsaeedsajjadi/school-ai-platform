@@ -1,0 +1,16 @@
+# Edge proxy: the only entry point for browsers.
+#
+# It sets X-Forwarded-For to the address of the connecting client and drops any value the
+# client sent (Caddy ignores incoming X-Forwarded-* unless trusted_proxies is set). The web
+# tier passes the header on to the API, and the API trusts it only from inside the compose
+# network, so login rate limits key on the real client and cannot be spoofed.
+#
+# SITE_ADDRESS defaults to plain HTTP on :80 for local use. In production set it to the
+# public host name (for example school.example.ir) and Caddy obtains and renews a TLS
+# certificate. Behind another load balancer, add `trusted_proxies static <its range>` under
+# a `servers` global option so its X-Forwarded-For is kept instead.
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

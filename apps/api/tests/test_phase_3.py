@@ -483,6 +483,47 @@ def test_transfer_across_years_is_refused(
 # --- Teacher assignments and relationship-based access ---------------------------------------
 
 
+def test_grade_specific_subject_only_for_classes_of_that_grade(
+    client: TestClient, world: World, academic: Academic
+) -> None:
+    h = auth(login(client, "owner@a.example.com"))
+    tid, sid = world.tenant_a.id, academic.school.id
+    grade8 = client.post(
+        s_url(tid, sid, "/grade-levels"), json={"name": "هشتم", "level": 8}, headers=h
+    )
+    eighth = client.post(
+        s_url(tid, sid, "/classrooms"),
+        json={
+            "academic_year_id": academic.year,
+            "grade_level_id": grade8.json()["id"],
+            "name": "۸/۱",
+            "capacity": 30,
+        },
+        headers=h,
+    ).json()["id"]
+    general = client.post(
+        s_url(tid, sid, "/subjects"), json={"name": "ورزش", "code": "sport"}, headers=h
+    ).json()["id"]
+    assign = s_url(tid, sid, "/teacher-assignments")
+
+    def body(classroom: str, subject: str) -> dict[str, str]:
+        return {
+            "classroom_id": classroom,
+            "subject_id": subject,
+            "teacher_user_id": str(world.teacher_a.id),
+        }
+
+    # Grade 7 maths cannot go to a grade 8 class; it can to a grade 7 class.
+    refused = client.post(assign, json=body(eighth, academic.subject), headers=h)
+    assert refused.status_code == 422
+    assert (
+        client.post(assign, json=body(academic.class_a, academic.subject), headers=h).status_code
+        == 201
+    )
+    # A subject without a grade fits any class.
+    assert client.post(assign, json=body(eighth, general), headers=h).status_code == 201
+
+
 def test_teacher_sees_roster_of_own_class_only(
     client: TestClient, world: World, academic: Academic, db: Session
 ) -> None:

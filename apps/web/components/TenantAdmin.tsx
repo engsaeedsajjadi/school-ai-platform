@@ -33,6 +33,8 @@ export function validateBootstrap(v: TenantBootstrapInput): FieldErrors {
   return e;
 }
 
+const PAGE_SIZE = 20;
+
 export function TenantAdmin() {
   const [page, setPage] = useState<{ kind: "loading" } | { kind: "error"; msg: string } | { kind: "ok"; data: TenantPage }>({
     kind: "loading",
@@ -41,15 +43,16 @@ export function TenantAdmin() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [result, setResult] = useState<{ tone: "danger" | "success"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [offset, setOffset] = useState(0);
 
   const load = useCallback(
     () =>
-      api.listTenants().then(
+      api.listTenants(PAGE_SIZE, offset).then(
         (data) => setPage({ kind: "ok", data }),
         (err: unknown) =>
           setPage({ kind: "error", msg: messageFor(err instanceof ApiError ? err.code : "internal_error") }),
       ),
-    [],
+    [offset],
   );
 
   useEffect(() => {
@@ -149,12 +152,24 @@ export function TenantAdmin() {
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-text-muted">
-              {tr(
-                `${toPersianDigits(page.data.items.length)} از ${toPersianDigits(page.data.total)} مورد`,
-                `${page.data.items.length} of ${page.data.total}`,
-              )}
-            </p>
+            <nav aria-label={tr("صفحه‌بندی مستأجرها", "Tenant pages")} className="mt-2 flex flex-wrap items-center gap-3 text-xs text-text-muted">
+              <span>
+                {tr(
+                  `${toPersianDigits(page.data.offset + 1)} تا ${toPersianDigits(page.data.offset + page.data.items.length)} از ${toPersianDigits(page.data.total)} مورد`,
+                  `${page.data.offset + 1} to ${page.data.offset + page.data.items.length} of ${page.data.total}`,
+                )}
+              </span>
+              {page.data.offset > 0 ? (
+                <Button variant="ghost" onClick={() => setOffset(Math.max(0, page.data.offset - PAGE_SIZE))}>
+                  {tr("صفحه قبل", "Previous page")}
+                </Button>
+              ) : null}
+              {page.data.offset + page.data.items.length < page.data.total ? (
+                <Button variant="ghost" onClick={() => setOffset(page.data.offset + PAGE_SIZE)}>
+                  {tr("صفحه بعد", "Next page")}
+                </Button>
+              ) : null}
+            </nav>
           </div>
         ) : null}
       </Card>
