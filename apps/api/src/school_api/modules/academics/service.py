@@ -495,6 +495,9 @@ def create_assignment(
 ) -> TeacherAssignmentOut:
     classroom = _get(db, Classroom, school, body.classroom_id, "classroom")
     subject = _get(db, Subject, school, body.subject_id, "subject")
+    if subject.grade_level_id is not None and subject.grade_level_id != classroom.grade_level_id:
+        # A grade-specific subject (e.g. grade 7 maths) is taught only to classes of that grade.
+        raise _invalid("subject_id belongs to another grade than the classroom")
     if _active_member(db, school, body.teacher_user_id, "teacher") is None:
         raise _invalid("teacher_user_id is not an active teacher of this school")
     row = TeacherAssignment(
