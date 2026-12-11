@@ -40,6 +40,10 @@ class Permission(StrEnum):
     LMS_CONTENT_MANAGE = "lms.content.manage"
     # Author content for one's own classes: needs a teacher assignment (relationship check).
     LMS_CONTENT_AUTHOR = "lms.content.author"
+    # Assignments, rubrics and grades of a whole school (phase 6).
+    ASSESSMENT_MANAGE = "assessment.manage"
+    # Set, collect and grade work for one's own teacher assignments (relationship check).
+    ASSESSMENT_AUTHOR = "assessment.author"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -81,6 +85,7 @@ _ACADEMIC_ADMIN = frozenset(
         Permission.ROSTER_READ,
         Permission.PLANNING_MANAGE,
         Permission.LMS_CONTENT_MANAGE,
+        Permission.ASSESSMENT_MANAGE,
     }
 )
 _ORG_ADMIN = (
@@ -130,7 +135,12 @@ _ACADEMIC_DEPUTY = frozenset(
 # Teachers see the structure; their own classes and rosters come through relationship checks
 # (teacher_assignments), not through ROSTER_READ.
 _TEACHER = frozenset(
-    {Permission.TENANT_READ, Permission.ACADEMICS_READ, Permission.LMS_CONTENT_AUTHOR}
+    {
+        Permission.TENANT_READ,
+        Permission.ACADEMICS_READ,
+        Permission.LMS_CONTENT_AUTHOR,
+        Permission.ASSESSMENT_AUTHOR,
+    }
 )
 
 TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {

@@ -963,21 +963,14 @@ def issue_download(
     version = db.scalar(select(ContentVersion).where(ContentVersion.id == row.current_version_id))
     if version is None:
         raise not_found("version")
-    now = _now()
-    expires = now + timedelta(seconds=settings.file_url_ttl_seconds)
-    token = jwt.encode(
-        {
-            "sub": str(access.principal.user.id),
-            "tid": str(row.tenant_id),
-            "vid": str(version.id),
-            "iss": settings.jwt_issuer,
-            "aud": FILE_AUDIENCE,
-            "iat": now,
-            "exp": expires,
-        },
-        settings.jwt_secret.get_secret_value(),
-        algorithm="HS256",
+    token, expires = file_token(
+        settings,
+        user_id=access.principal.user.id,
+        tenant_id=row.tenant_id,
+        kind="cv",
+        file_id=version.id,
     )
+    now = _now()
     db.add(
         ContentDownload(
             tenant_id=row.tenant_id,
@@ -1002,10 +995,45 @@ def issue_download(
     )
 
 
+# Files served by /files/{token}, by the token's "k" claim: any row with storage_key,
+# file_name, mime_type, size_bytes and sha256. Other modules register their own kinds.
+FILE_KINDS: dict[str, Any] = {"cv": ContentVersion}
+
+
+def register_file_kind(kind: str, model: Any) -> None:
+    FILE_KINDS[kind] = model
+
+
+def file_token(
+    settings: Settings, *, user_id: uuid.UUID, tenant_id: uuid.UUID, kind: str, file_id: uuid.UUID
+) -> tuple[str, datetime]:
+    """A short-lived signed URL token for one stored file. Callers check access first."""
+    if kind not in FILE_KINDS:
+        raise ValueError(f"unknown file kind {kind}")
+    now = _now()
+    expires = now + timedelta(seconds=settings.file_url_ttl_seconds)
+    token = jwt.encode(
+        {
+            "sub": str(user_id),
+            "tid": str(tenant_id),
+            "vid": str(file_id),
+            "k": kind,
+            "iss": settings.jwt_issuer,
+            "aud": FILE_AUDIENCE,
+            "iat": now,
+            "exp": expires,
+        },
+        settings.jwt_secret.get_secret_value(),
+        algorithm="HS256",
+    )
+    return token, expires
+
+
 @dataclass(frozen=True)
 class FileClaims:
     tenant_id: uuid.UUID
-    version_id: uuid.UUID
+    file_id: uuid.UUID
+    kind: str
 
 
 def decode_file_token(settings: Settings, token: str) -> FileClaims | None:
@@ -1018,7 +1046,10 @@ def decode_file_token(settings: Settings, token: str) -> FileClaims | None:
             issuer=settings.jwt_issuer,
             options={"require": ["exp", "iat", "sub", "iss", "aud"]},
         )
-        return FileClaims(uuid.UUID(data["tid"]), uuid.UUID(data["vid"]))
+        kind = str(data.get("k", "cv"))
+        if kind not in FILE_KINDS:
+            return None
+        return FileClaims(uuid.UUID(data["tid"]), uuid.UUID(data["vid"]), kind)
     except (jwt.PyJWTError, ValueError, KeyError):
         return None
 

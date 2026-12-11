@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     file_url_ttl_seconds: int = Field(default=3600, ge=60, le=6 * 3600)
     # How long a device may keep a content file for offline use before it must re-check.
     offline_ttl_days: int = Field(default=14, ge=1, le=60)
+    # Assignment files (phase 6): per file, and files per send.
+    assignment_max_upload_mb: int = Field(default=25, ge=1, le=500)
+    assignment_max_files: int = Field(default=10, ge=1, le=50)
 
     log_level: str = "INFO"
 

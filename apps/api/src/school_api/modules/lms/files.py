@@ -24,6 +24,17 @@ KIND_TYPES: dict[str, frozenset[str]] = {
     ),
     "image": frozenset({"image/png", "image/jpeg", "image/webp"}),
 }
+# Assignment files (phase 6): documents and photos (a photo of handwritten work), plus a
+# recorded answer for students.
+_DOCS = frozenset(
+    {
+        "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    }
+)
+KIND_TYPES["assignment"] = _DOCS | KIND_TYPES["image"]
+KIND_TYPES["submission"] = _DOCS | KIND_TYPES["image"] | KIND_TYPES["audio"]
 
 # Shown in the page (video, audio, images, PDF); the rest is a download.
 INLINE_TYPES = frozenset(

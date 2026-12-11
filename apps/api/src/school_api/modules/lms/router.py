@@ -25,7 +25,6 @@ from school_api.db.context import set_tenant
 from school_api.db.session import get_db
 from school_api.modules.audit import service as audit
 from school_api.modules.lms import files, service
-from school_api.modules.lms.models import ContentVersion
 from school_api.modules.lms.schemas import (
     ChangesOut,
     ContentCreate,
@@ -367,7 +366,8 @@ def serve_file(
     if claims is None:
         raise not_found("file")
     set_tenant(db, claims.tenant_id)
-    version = db.scalar(select(ContentVersion).where(ContentVersion.id == claims.version_id))
+    model = service.FILE_KINDS[claims.kind]
+    version = db.scalar(select(model).where(model.id == claims.file_id))
     if version is None:
         raise not_found("file")
     span = _parse_range(range_header, version.size_bytes)
