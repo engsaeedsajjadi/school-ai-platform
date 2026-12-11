@@ -60,6 +60,20 @@ jobs:
       - name: Start object storage (SeaweedFS S3 API)
         working-directory: .
         run: sh scripts/ci-start-seaweedfs.sh
+      - name: Start LiveKit (fresh random keys for this run only)
+        working-directory: .
+        run: |
+          key="ci$(openssl rand -hex 6)"
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          {
+            echo "LIVEKIT_URL=ws://127.0.0.1:7880"
+            echo "LIVEKIT_API_KEY=$key"
+            echo "LIVEKIT_API_SECRET=$secret"
+          } >> "$GITHUB_ENV"
+          LIVEKIT_API_KEY="$key" LIVEKIT_API_SECRET="$secret" \
+            LIVEKIT_WEBHOOK_URL=http://127.0.0.1:8765/api/v1/live/webhooks/livekit \
+            sh scripts/ci-start-livekit.sh
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
@@ -71,8 +85,9 @@ jobs:
       - run: uv run alembic upgrade head && uv run alembic check
       - run: uv run pytest
         env:
-          # Storage tests fail instead of skipping when the store is missing.
+          # Storage and LiveKit tests fail instead of skipping when the service is missing.
           SCHOOL_TEST_REQUIRE_STORAGE: "1"
+          SCHOOL_TEST_REQUIRE_LIVEKIT: "1"
 
   web:
     name: Web (lint, types, unit tests, build)
