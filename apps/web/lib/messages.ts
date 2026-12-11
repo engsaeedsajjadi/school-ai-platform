@@ -22,6 +22,14 @@ const byCode = localized({
   storage_unavailable: "فضای ذخیره فایل در دسترس نیست. با مدیر سامانه تماس بگیرید.",
   download_not_allowed: "این محتوا برای استفاده آفلاین قابل ذخیره نیست.",
   download_failed: "دریافت فایل انجام نشد.",
+  bank_in_use: "سؤال‌های این بانک در آزمونی استفاده شده است؛ به‌جای حذف، آن را بایگانی کنید.",
+  exam_published: "این آزمون منتشر شده است؛ سؤال‌ها و زمان‌بندی آن دیگر تغییر نمی‌کند و پایان آن فقط دیرتر می‌شود.",
+  exam_in_progress: "دانش‌آموزان این آزمون را شروع کرده‌اند؛ به‌جای حذف، آن را ببندید.",
+  not_enough_questions: "سؤال کافی با این شرایط در بانک نیست.",
+  attempt_limit: "به سقف دفعات مجاز این آزمون رسیده‌اید.",
+  exam_not_open: "این آزمون اکنون باز نیست.",
+  attempt_closed: "زمان این آزمون تمام شده است و پاسخ‌ها دیگر تغییر نمی‌کنند.",
+  attempt_in_progress: "این آزمون هنوز در حال انجام است؛ پس از پایان آن تصحیح کنید.",
   validation_error: "اطلاعات واردشده معتبر نیست.",
   csrf_check_failed: "درخواست نامعتبر بود. صفحه را دوباره بارگذاری کنید.",
   invalid_code: "کد تأیید درست نیست یا قبلاً استفاده شده است.",
@@ -58,6 +66,14 @@ const byCode = localized({
   storage_unavailable: "File storage is not available. Contact your system administrator.",
   download_not_allowed: "This item cannot be kept for offline use.",
   download_failed: "The file could not be downloaded.",
+  bank_in_use: "Questions from this bank are used in an exam; archive it instead of deleting it.",
+  exam_published: "This exam is published; its questions and timing can no longer change, and its end can only move later.",
+  exam_in_progress: "Students have started this exam; close it instead of deleting it.",
+  not_enough_questions: "The bank does not have enough questions that match.",
+  attempt_limit: "You have used all the attempts allowed for this exam.",
+  exam_not_open: "This exam is not open now.",
+  attempt_closed: "Time is up for this exam; answers can no longer change.",
+  attempt_in_progress: "This attempt is still in progress; grade it after it ends.",
   validation_error: "The information entered is not valid.",
   csrf_check_failed: "The request was not valid. Reload the page.",
   invalid_code: "The verification code is wrong or has already been used.",
@@ -373,4 +389,52 @@ export const workStatusLabels = localized(
 export const assignmentStatusLabels = localized(
   { draft: "پیش‌نویس", published: "منتشرشده", closed: "بسته" },
   { draft: "Draft", published: "Published", closed: "Closed" },
+);
+
+export const questionKindLabels = localized(
+  {
+    single_choice: "چهارگزینه‌ای",
+    multi_choice: "چندپاسخی",
+    essay: "تشریحی",
+    fill_blank: "جای خالی",
+    true_false: "درست/نادرست",
+    matching: "جورکردنی",
+    short_answer: "پاسخ کوتاه",
+    image: "تصویری",
+  },
+  {
+    single_choice: "Multiple choice",
+    multi_choice: "Multiple answer",
+    essay: "Essay",
+    fill_blank: "Fill in the blank",
+    true_false: "True/false",
+    matching: "Matching",
+    short_answer: "Short answer",
+    image: "Image question",
+  },
+);
+
+export const difficultyLabels = localized(
+  { easy: "آسان", medium: "متوسط", hard: "دشوار" },
+  { easy: "Easy", medium: "Medium", hard: "Hard" },
+);
+
+export const examStatusLabels = localized(
+  { draft: "پیش‌نویس", published: "منتشرشده", closed: "بسته" },
+  { draft: "Draft", published: "Published", closed: "Closed" },
+);
+
+export const attemptStatusLabels = localized(
+  { in_progress: "در حال پاسخ", submitted: "پایان‌یافته، منتظر تصحیح", graded: "تصحیح‌شده" },
+  { in_progress: "In progress", submitted: "Finished, awaiting grading", graded: "Graded" },
+);
+
+export const resultsPolicyLabels = localized(
+  { after_submit: "بلافاصله پس از پایان هر دانش‌آموز", after_close: "پس از بسته شدن آزمون", manual: "وقتی معلم اعلام کند" },
+  { after_submit: "As soon as each student finishes", after_close: "After the exam closes", manual: "When the teacher releases them" },
+);
+
+export const examStateLabels = localized(
+  { upcoming: "هنوز شروع نشده", open: "باز", closed: "پایان‌یافته" },
+  { upcoming: "Not open yet", open: "Open", closed: "Over" },
 );

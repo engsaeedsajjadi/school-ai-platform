@@ -1239,6 +1239,299 @@ export const assessment = {
     post<FileLink>(`${t(tid)}/assignment-files/${encodeURIComponent(fileId)}/link`, { kind }),
 };
 
+// --- Assessment: question banks and exams (phase 6b) ---------------------------------------
+
+export type QuestionKind =
+  | "single_choice"
+  | "multi_choice"
+  | "essay"
+  | "fill_blank"
+  | "true_false"
+  | "matching"
+  | "short_answer"
+  | "image";
+export type Difficulty = "easy" | "medium" | "hard";
+export type Category = { id: string; name: string; question_count: number };
+export type Bank = {
+  id: string;
+  school_id: string;
+  title: string;
+  description: string | null;
+  subject_id: string | null;
+  subject_name: string | null;
+  archived: boolean;
+  created_by_user_id: string | null;
+  editable: boolean;
+  question_count: number;
+  categories: Category[];
+  row_version: number;
+};
+/** Key and options per kind; see the API's exams.questions module. */
+export type QuestionData = Record<string, unknown>;
+export type Question = {
+  id: string;
+  bank_id: string;
+  category_id: string | null;
+  kind: QuestionKind;
+  prompt: string;
+  data: QuestionData;
+  points: string;
+  difficulty: Difficulty;
+  tags: string[];
+  explanation: string | null;
+  image: StoredFile | null;
+  archived: boolean;
+  created_by_user_id: string | null;
+  editable: boolean;
+  row_version: number;
+};
+export type QuestionInput = {
+  kind: QuestionKind;
+  prompt: string;
+  data: QuestionData;
+  points: number;
+  difficulty: Difficulty;
+  tags: string[];
+  category_id: string | null;
+  explanation: string | null;
+  image_id: string | null;
+};
+export type QuestionFilters = { category_id?: string; difficulty?: Difficulty; kind?: QuestionKind; tag?: string; q?: string };
+export type ResultsPolicy = "after_submit" | "after_close" | "manual";
+export type ExamStatus = "draft" | "published" | "closed";
+export type Exam = {
+  id: string;
+  school_id: string;
+  teacher_assignment_id: string;
+  classroom_id: string;
+  classroom_name: string;
+  subject_name: string;
+  teacher_user_id: string;
+  teacher_name: string;
+  title: string;
+  instructions: string | null;
+  status: ExamStatus;
+  opens_at: string;
+  closes_at: string;
+  duration_minutes: number;
+  max_attempts: number;
+  attempt_policy: "best" | "last";
+  shuffle_questions: boolean;
+  shuffle_options: boolean;
+  results_policy: ResultsPolicy;
+  results_released: boolean;
+  high_stakes: boolean;
+  published_at: string | null;
+  question_count: number;
+  max_score: string;
+  counts: { students: number; started: number; submitted: number; pending_review: number };
+  row_version: number;
+};
+export type ExamInput = {
+  teacher_assignment_id: string;
+  title: string;
+  instructions: string | null;
+  opens_at: string;
+  closes_at: string;
+  duration_minutes: number;
+  max_attempts: number;
+  attempt_policy: "best" | "last";
+  shuffle_questions: boolean;
+  shuffle_options: boolean;
+  results_policy: ResultsPolicy;
+  high_stakes: boolean;
+};
+export type ExamQuestion = Omit<Question, "bank_id" | "category_id" | "archived" | "created_by_user_id" | "editable" | "row_version"> & {
+  question_id: string | null;
+  position: number;
+};
+export type AttemptStatus = "in_progress" | "submitted" | "graded";
+export type AttemptRow = {
+  id: string;
+  student_user_id: string;
+  student_name: string;
+  number: number;
+  status: AttemptStatus;
+  started_at: string;
+  deadline_at: string;
+  submitted_at: string | null;
+  auto_submitted: boolean;
+  score: string | null;
+  max_score: string;
+  pending_review: number;
+};
+export type AnswerReview = {
+  exam_question_id: string;
+  position: number;
+  kind: QuestionKind;
+  prompt: string;
+  points: string;
+  response: Record<string, unknown> | null;
+  auto_points: string | null;
+  manual_points: string | null;
+  final_points: string | null;
+  feedback: string | null;
+  graded_by_user_id: string | null;
+  graded_at: string | null;
+  key: Record<string, unknown>;
+  data: QuestionData;
+};
+export type AttemptDetail = AttemptRow & { answers: AnswerReview[] };
+export type ScoreEvent = { id: string; exam_question_id: string; changed_by_user_id: string; created_at: string; old_points: string | null; new_points: string; reason: string | null };
+export type ExamAnalytics = {
+  students: number;
+  finished: number;
+  pending_review: number;
+  max_score: string;
+  average: string | null;
+  median: string | null;
+  lowest: string | null;
+  highest: string | null;
+  distribution: { low: string; high: string; count: number }[];
+  questions: {
+    exam_question_id: string;
+    position: number;
+    kind: QuestionKind;
+    prompt: string;
+    points: string;
+    answered: number;
+    average_points: string | null;
+    correct_rate: number | null;
+    options: { id: string; text: string; count: number; correct: boolean }[] | null;
+  }[];
+};
+export type MyExamRow = {
+  id: string;
+  title: string;
+  classroom_name: string;
+  subject_name: string;
+  teacher_name: string;
+  opens_at: string;
+  closes_at: string;
+  duration_minutes: number;
+  max_attempts: number;
+  attempts_used: number;
+  state: "upcoming" | "open" | "closed";
+  open_attempt_id: string | null;
+  can_start: boolean;
+  results_visible: boolean;
+  score: string | null;
+  max_score: string;
+};
+export type MyExam = MyExamRow & {
+  instructions: string | null;
+  question_count: number;
+  high_stakes: boolean;
+  attempts: { id: string; number: number; status: AttemptStatus; started_at: string; deadline_at: string; submitted_at: string | null; score: string | null }[];
+};
+export type PaperQuestion = {
+  exam_question_id: string;
+  number: number;
+  kind: QuestionKind;
+  prompt: string;
+  points: string;
+  image: StoredFile | null;
+  data: Record<string, unknown>;
+  response: Record<string, unknown> | null;
+  revision: number;
+  awarded: string | null;
+  feedback: string | null;
+  key: Record<string, unknown> | null;
+  explanation: string | null;
+};
+export type Paper = {
+  id: string;
+  exam_id: string;
+  exam_title: string;
+  number: number;
+  status: AttemptStatus;
+  started_at: string;
+  deadline_at: string;
+  submitted_at: string | null;
+  server_time: string;
+  results_visible: boolean;
+  score: string | null;
+  max_score: string;
+  questions: PaperQuestion[];
+};
+export type SaveAnswersResult = { saved: { exam_question_id: string; revision: number; accepted: boolean }[]; deadline_at: string; server_time: string };
+
+const QB = (tid: string, sid: string, id?: string) =>
+  `${s(tid, sid)}/question-banks${id ? `/${encodeURIComponent(id)}` : ""}`;
+const EX = (tid: string, sid: string, id?: string) =>
+  `${s(tid, sid)}/exams${id ? `/${encodeURIComponent(id)}` : ""}`;
+const ME = (tid: string, id: string) => `${t(tid)}/my-exams/${encodeURIComponent(id)}`;
+
+function query(params: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") q.set(k, String(v));
+  const text = q.toString();
+  return text ? `?${text}` : "";
+}
+
+export const exams = {
+  listBanks: (tid: string, sid: string) => request<Bank[]>(QB(tid, sid)),
+  createBank: (tid: string, sid: string, input: { title: string; description?: string | null; subject_id?: string | null }) =>
+    post<Bank>(QB(tid, sid), input),
+  updateBank: (tid: string, sid: string, id: string, patch: { title?: string; archived?: boolean }) =>
+    request<Bank>(QB(tid, sid, id), { method: "PATCH", body: JSON.stringify(patch) }),
+  addCategory: (tid: string, sid: string, bankId: string, name: string) =>
+    post<Category>(`${QB(tid, sid, bankId)}/categories`, { name }),
+  deleteCategory: (tid: string, sid: string, bankId: string, id: string) =>
+    request<void>(`${QB(tid, sid, bankId)}/categories/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  uploadImage: (tid: string, sid: string, bankId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<StoredFile>(`${QB(tid, sid, bankId)}/images`, { method: "POST", body: form });
+  },
+  questions: (tid: string, sid: string, bankId: string, filters: QuestionFilters = {}, offset = 0) =>
+    request<{ items: Question[]; total: number; limit: number; offset: number }>(
+      `${QB(tid, sid, bankId)}/questions${query({ ...filters, offset, limit: 50 })}`,
+    ),
+  createQuestion: (tid: string, sid: string, bankId: string, input: QuestionInput) =>
+    post<Question>(`${QB(tid, sid, bankId)}/questions`, input),
+  updateQuestion: (tid: string, sid: string, bankId: string, id: string, patch: Partial<QuestionInput> & { archived?: boolean; row_version?: number }) =>
+    request<Question>(`${QB(tid, sid, bankId)}/questions/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteQuestion: (tid: string, sid: string, bankId: string, id: string) =>
+    request<void>(`${QB(tid, sid, bankId)}/questions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  list: (tid: string, sid: string) => request<Exam[]>(EX(tid, sid)),
+  create: (tid: string, sid: string, input: ExamInput) => post<Exam>(EX(tid, sid), input),
+  update: (tid: string, sid: string, id: string, patch: Partial<ExamInput> & { results_released?: boolean; row_version?: number }) =>
+    request<Exam>(EX(tid, sid, id), { method: "PATCH", body: JSON.stringify(patch) }),
+  remove: (tid: string, sid: string, id: string) => request<void>(EX(tid, sid, id), { method: "DELETE" }),
+  publish: (tid: string, sid: string, id: string) => post<Exam>(`${EX(tid, sid, id)}/publish`),
+  close: (tid: string, sid: string, id: string) => post<Exam>(`${EX(tid, sid, id)}/close`),
+  examQuestions: (tid: string, sid: string, id: string) => request<ExamQuestion[]>(`${EX(tid, sid, id)}/questions`),
+  addQuestions: (tid: string, sid: string, id: string, questionIds: string[]) =>
+    post<ExamQuestion[]>(`${EX(tid, sid, id)}/questions`, { question_ids: questionIds }),
+  addRandom: (tid: string, sid: string, id: string, input: { bank_id: string; count: number; difficulty?: Difficulty; category_id?: string; kind?: QuestionKind; tag?: string }) =>
+    post<ExamQuestion[]>(`${EX(tid, sid, id)}/questions/random`, input),
+  updateExamQuestion: (tid: string, sid: string, id: string, eqId: string, patch: { points?: number; position?: number }) =>
+    request<ExamQuestion[]>(`${EX(tid, sid, id)}/questions/${encodeURIComponent(eqId)}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  removeExamQuestion: (tid: string, sid: string, id: string, eqId: string) =>
+    request<void>(`${EX(tid, sid, id)}/questions/${encodeURIComponent(eqId)}`, { method: "DELETE" }),
+  results: (tid: string, sid: string, id: string) => request<AttemptRow[]>(`${EX(tid, sid, id)}/results`),
+  attempt: (tid: string, sid: string, id: string, attemptId: string) =>
+    request<AttemptDetail>(`${EX(tid, sid, id)}/attempts/${encodeURIComponent(attemptId)}`),
+  grade: (tid: string, sid: string, id: string, attemptId: string, input: { answers: { exam_question_id: string; points: number; feedback?: string | null }[]; reason?: string | null }) =>
+    post<AttemptDetail>(`${EX(tid, sid, id)}/attempts/${encodeURIComponent(attemptId)}/grade`, input),
+  scoreHistory: (tid: string, sid: string, id: string, attemptId: string) =>
+    request<ScoreEvent[]>(`${EX(tid, sid, id)}/attempts/${encodeURIComponent(attemptId)}/score-history`),
+  analytics: (tid: string, sid: string, id: string) => request<ExamAnalytics>(`${EX(tid, sid, id)}/analytics`),
+  mine: (tid: string) => request<MyExamRow[]>(`${t(tid)}/my-exams`),
+  myOne: (tid: string, id: string) => request<MyExam>(ME(tid, id)),
+  /** A repeat returns the attempt already open. */
+  start: (tid: string, id: string) => post<Paper>(`${ME(tid, id)}/attempts`),
+  paper: (tid: string, id: string, attemptId: string) => request<Paper>(`${ME(tid, id)}/attempts/${encodeURIComponent(attemptId)}`),
+  save: (tid: string, id: string, attemptId: string, answers: { exam_question_id: string; response: Record<string, unknown> | null; revision: number }[]) =>
+    request<SaveAnswersResult>(`${ME(tid, id)}/attempts/${encodeURIComponent(attemptId)}/answers`, {
+      method: "PUT",
+      body: JSON.stringify({ answers }),
+    }),
+  finish: (tid: string, id: string, attemptId: string) => post<Paper>(`${ME(tid, id)}/attempts/${encodeURIComponent(attemptId)}/finish`),
+  imageLink: (tid: string, imageId: string) => post<FileLink>(`${t(tid)}/question-images/${encodeURIComponent(imageId)}/link`),
+};
+
 function s(tenantId: string, schoolId: string): string {
   return `${t(tenantId)}/schools/${encodeURIComponent(schoolId)}`;
 }
