@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { api, ApiError, type TotpSetup, type User } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 import { messageFor } from "@/lib/messages";
 
 import { normalizeCode, validateCode } from "./LoginForm";
@@ -43,7 +44,7 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
   async function confirm(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const v = validateCode(code);
-    const pv = password ? undefined : "رمز عبور فعلی را وارد کنید.";
+    const pv = password ? undefined : tr("رمز عبور فعلی را وارد کنید.", "Enter your current password.");
     setCodeError(v);
     setPasswordError(pv);
     if (v || pv) return;
@@ -57,7 +58,7 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
       onUserChange(updated);
       setMessage({
         tone: "success",
-        text: updated.mfa_enabled ? "ورود دومرحله‌ای فعال شد." : "ورود دومرحله‌ای غیرفعال شد.",
+        text: updated.mfa_enabled ? tr("ورود دومرحله‌ای فعال شد.", "Two-step sign-in is on.") : tr("ورود دومرحله‌ای غیرفعال شد.", "Two-step sign-in is off."),
       });
       setStep({ kind: "idle" });
     } catch (err) {
@@ -71,20 +72,22 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
 
   return (
     <Card
-      title="ورود دومرحله‌ای"
-      actions={<Badge tone={user.mfa_enabled ? "success" : "neutral"}>{user.mfa_enabled ? "فعال" : "غیرفعال"}</Badge>}
+      title={tr("ورود دومرحله‌ای", "Two-step sign-in")}
+      actions={<Badge tone={user.mfa_enabled ? "success" : "neutral"}>{user.mfa_enabled ? tr("فعال", "On") : tr("غیرفعال", "Off")}</Badge>}
     >
       <div className="flex flex-col gap-4 text-sm">
         {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
         {step.kind === "idle" && !user.mfa_enabled ? (
           <>
             <p className="text-text-muted">
-              با فعال‌کردن این گزینه، هنگام ورود علاوه بر رمز عبور، کدی از برنامه احراز هویت گوشی هم لازم است.
-              برای مدیران سازمان و مدرسه توصیه می‌شود و ممکن است اجباری باشد.
+              {tr(
+                "با فعال‌کردن این گزینه، هنگام ورود علاوه بر رمز عبور، کدی از برنامه احراز هویت گوشی هم لازم است. برای مدیران سازمان و مدرسه توصیه می‌شود و ممکن است اجباری باشد.",
+                "With this on, signing in needs a code from an authenticator app on your phone as well as your password. Recommended for organization and school admins, and may be required.",
+              )}
             </p>
             <div>
               <Button onClick={start} busy={busy}>
-                فعال‌سازی
+                {tr("فعال‌سازی", "Turn on")}
               </Button>
             </div>
           </>
@@ -92,7 +95,7 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
         {step.kind === "idle" && user.mfa_enabled ? (
           <div>
             <Button variant="ghost" onClick={() => setStep({ kind: "disable" })}>
-              غیرفعال‌سازی
+              {tr("غیرفعال‌سازی", "Turn off")}
             </Button>
           </div>
         ) : null}
@@ -101,29 +104,29 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
             onSubmit={confirm}
             noValidate
             className="flex flex-col gap-4"
-            aria-label={step.kind === "setup" ? "تأیید فعال‌سازی" : "تأیید غیرفعال‌سازی"}
+            aria-label={step.kind === "setup" ? tr("تأیید فعال‌سازی", "Confirm turning on") : tr("تأیید غیرفعال‌سازی", "Confirm turning off")}
           >
             {step.kind === "setup" ? (
               <ol className="flex list-decimal flex-col gap-2 ps-5 text-text-muted">
                 <li>
-                  در برنامه احراز هویت، «افزودن حساب با کلید» را بزنید و این کلید را وارد کنید:
+                  {tr("در برنامه احراز هویت، «افزودن حساب با کلید» را بزنید و این کلید را وارد کنید:", "In your authenticator app, choose \"Add account with a key\" and enter this key:")}
                   <code dir="ltr" className="mt-1 block rounded bg-surface-muted px-2 py-1 font-mono text-text select-all">
                     {groupSecret(step.setup.secret)}
                   </code>
                   <a dir="ltr" href={step.setup.otpauth_uri} className="mt-1 inline-block text-accent underline">
-                    باز کردن در برنامه (روی گوشی)
+                    {tr("باز کردن در برنامه (روی گوشی)", "Open in the app (on your phone)")}
                   </a>
                 </li>
-                <li>رمز عبور فعلی و کد ۶ رقمی‌ای که برنامه نشان می‌دهد را وارد کنید.</li>
+                <li>{tr("رمز عبور فعلی و کد ۶ رقمی‌ای که برنامه نشان می‌دهد را وارد کنید.", "Enter your current password and the 6-digit code the app shows.")}</li>
               </ol>
             ) : (
               <p className="text-text-muted">
-                برای غیرفعال‌سازی، رمز عبور و کد فعلی برنامه احراز هویت را وارد کنید.
+                {tr("برای غیرفعال‌سازی، رمز عبور و کد فعلی برنامه احراز هویت را وارد کنید.", "To turn it off, enter your password and the current code from your authenticator app.")}
               </p>
             )}
             <Field
               id="mfa-password"
-              label="رمز عبور فعلی"
+              label={tr("رمز عبور فعلی", "Current password")}
               type="password"
               autoComplete="current-password"
               dir="ltr"
@@ -133,7 +136,7 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
             />
             <Field
               id="mfa-code"
-              label="کد تأیید"
+              label={tr("کد تأیید", "Verification code")}
               inputMode="numeric"
               autoComplete="one-time-code"
               dir="ltr"
@@ -144,7 +147,7 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
             />
             <div className="flex gap-2">
               <Button type="submit" busy={busy}>
-                تأیید
+                {tr("تأیید", "Confirm")}
               </Button>
               <Button
                 type="button"
@@ -157,7 +160,7 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
                   setPasswordError(undefined);
                 }}
               >
-                انصراف
+                {tr("انصراف", "Cancel")}
               </Button>
             </div>
           </form>

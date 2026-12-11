@@ -126,3 +126,17 @@ def test_self_service_name_and_phone(client: TestClient, world: World, db: Sessi
         ).status_code
         == 422
     )
+
+
+def test_language_and_theme_preferences(client: TestClient, world: World) -> None:
+    token = login(client, "teacher@a.example.com")
+    me = client.get("/api/v1/auth/me", headers=auth(token)).json()
+    assert (me["locale"], me["theme"]) == ("fa", "system")
+    r = client.patch("/api/v1/auth/me", json={"locale": "en", "theme": "dark"}, headers=auth(token))
+    assert r.status_code == 200, r.text
+    assert (r.json()["locale"], r.json()["theme"]) == ("en", "dark")
+    # Kept on the account, so another sign-in gets the same interface.
+    again = client.get("/api/v1/auth/me", headers=auth(login(client, "teacher@a.example.com")))
+    assert (again.json()["locale"], again.json()["theme"]) == ("en", "dark")
+    for bad in ({"locale": "de"}, {"theme": "blue"}, {"locale": None, "theme": "sepia"}):
+        assert client.patch("/api/v1/auth/me", json=bad, headers=auth(token)).status_code == 422

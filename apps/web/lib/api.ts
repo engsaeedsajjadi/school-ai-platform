@@ -3,6 +3,8 @@
  * an HttpOnly cookie the browser sends to /api/v1/auth/* (same origin via Next.js rewrites).
  */
 
+import type { Locale, Theme } from "./i18n";
+
 export type Membership = {
   tenant_id: string;
   tenant_name: string;
@@ -21,6 +23,8 @@ export type User = {
   memberships: Membership[];
   mfa_enabled: boolean;
   must_change_password: boolean;
+  locale: Locale;
+  theme: Theme;
 };
 
 export type TokenResponse = {
@@ -499,7 +503,7 @@ export const api = {
   bootstrapTenant: (input: TenantBootstrapInput) =>
     request<TenantBootstrapResult>("/platform/tenants", { method: "POST", body: JSON.stringify(input) }),
 
-  updateMe: (input: { display_name?: string; phone?: string | null }) =>
+  updateMe: (input: { display_name?: string; phone?: string | null; locale?: Locale; theme?: Theme }) =>
     request<User>("/auth/me", { method: "PATCH", body: JSON.stringify(input) }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<User>("/auth/password", {

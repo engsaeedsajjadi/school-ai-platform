@@ -23,6 +23,8 @@ const user: User = {
   memberships: [],
   mfa_enabled: false,
   must_change_password: false,
+  locale: "fa",
+  theme: "system",
   phone: null,
 };
 

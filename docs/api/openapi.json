@@ -2754,6 +2754,14 @@
             "title": "Id",
             "type": "string"
           },
+          "locale": {
+            "enum": [
+              "fa",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
           "memberships": {
             "items": {
               "$ref": "#/components/schemas/MembershipOut"
@@ -2797,6 +2805,15 @@
               }
             ],
             "title": "Platform Role"
+          },
+          "theme": {
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "title": "Theme",
+            "type": "string"
           }
         },
         "required": [
@@ -2808,7 +2825,9 @@
           "permissions",
           "memberships",
           "mfa_enabled",
-          "must_change_password"
+          "must_change_password",
+          "locale",
+          "theme"
         ],
         "title": "UserOut",
         "type": "object"
@@ -2830,6 +2849,21 @@
             ],
             "title": "Display Name"
           },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fa",
+                  "en"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
           "phone": {
             "anyOf": [
               {
@@ -2841,6 +2875,22 @@
               }
             ],
             "title": "Phone"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "enum": [
+                  "system",
+                  "light",
+                  "dark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
           }
         },
         "title": "UserUpdate",

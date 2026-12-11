@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { api, ApiError, type User } from "@/lib/api";
 import { toLatinDigits } from "@/lib/date";
+import { tr } from "@/lib/i18n";
 import { messageFor } from "@/lib/messages";
 
 import { Alert, Button, Field } from "./ui";
@@ -24,8 +25,8 @@ export function AccountForm({ user, onUserChange }: { user: User; onUserChange: 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const v: typeof errors = {};
-    if (name.trim().length < 2) v.name = "نام دست‌کم دو نویسه باشد.";
-    if (phone.trim() && !looksLikeMobile(phone)) v.phone = "شماره موبایل را مثل ۰۹۱۲۱۲۳۴۵۶۷ وارد کنید.";
+    if (name.trim().length < 2) v.name = tr("نام دست‌کم دو نویسه باشد.", "The name needs at least two characters.");
+    if (phone.trim() && !looksLikeMobile(phone)) v.phone = tr("شماره موبایل را مثل ۰۹۱۲۱۲۳۴۵۶۷ وارد کنید.", "Enter a mobile number such as 09121234567.");
     setErrors(v);
     setMessage(null);
     if (Object.keys(v).length) return;
@@ -34,36 +35,36 @@ export function AccountForm({ user, onUserChange }: { user: User; onUserChange: 
       const updated = await api.updateMe({ display_name: name.trim(), phone: phone.trim() ? toLatinDigits(phone.trim()) : null });
       onUserChange(updated);
       setPhone(updated.phone ?? "");
-      setMessage({ tone: "success", text: "اطلاعات حساب ذخیره شد." });
+      setMessage({ tone: "success", text: tr("اطلاعات حساب ذخیره شد.", "Account details saved.") });
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "internal_error";
-      setMessage({ tone: "danger", text: code === "conflict" ? "این شماره برای حساب دیگری ثبت شده است." : messageFor(code) });
+      setMessage({ tone: "danger", text: code === "conflict" ? tr("این شماره برای حساب دیگری ثبت شده است.", "This number belongs to another account.") : messageFor(code) });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="ویرایش حساب" className="mt-5 grid gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} noValidate aria-label={tr("ویرایش حساب", "Edit account")} className="mt-5 grid gap-3 sm:grid-cols-2">
       {message ? (
         <div className="sm:col-span-2">
           <Alert tone={message.tone}>{message.text}</Alert>
         </div>
       ) : null}
-      <Field id="acc-name" label="نام نمایشی" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
+      <Field id="acc-name" label={tr("نام نمایشی", "Display name")} value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
       <Field
         id="acc-phone"
-        label="تلفن همراه"
+        label={tr("تلفن همراه", "Mobile phone")}
         inputMode="tel"
         dir="ltr"
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
         error={errors.phone}
-        hint="اختیاری؛ برای ورود با پیامک در آینده"
+        hint={tr("اختیاری؛ برای ورود با پیامک در آینده", "Optional; for SMS sign-in later")}
       />
       <div className="sm:col-span-2">
         <Button type="submit" busy={busy}>
-          ذخیره اطلاعات حساب
+          {tr("ذخیره اطلاعات حساب", "Save account details")}
         </Button>
       </div>
     </form>

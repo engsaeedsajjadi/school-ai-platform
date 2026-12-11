@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { ApiError, type MfaChallenge } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 import { messageFor } from "@/lib/messages";
 
 import { Alert, Button, Field } from "./ui";
@@ -15,9 +16,9 @@ const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 
 export function validateLogin(email: string, password: string): Errors {
   const errors: Errors = {};
-  if (!email.trim()) errors.email = "ایمیل را وارد کنید.";
-  else if (!EMAIL_RE.test(email.trim())) errors.email = "قالب ایمیل درست نیست.";
-  if (!password) errors.password = "رمز عبور را وارد کنید.";
+  if (!email.trim()) errors.email = tr("ایمیل را وارد کنید.", "Enter your email.");
+  else if (!EMAIL_RE.test(email.trim())) errors.email = tr("قالب ایمیل درست نیست.", "The email format is not valid.");
+  if (!password) errors.password = tr("رمز عبور را وارد کنید.", "Enter your password.");
   return errors;
 }
 
@@ -30,7 +31,7 @@ export function normalizeCode(raw: string): string {
 }
 
 export function validateCode(raw: string): string | undefined {
-  return /^[0-9]{6}$/.test(normalizeCode(raw)) ? undefined : "کد ۶ رقمی برنامه احراز هویت را وارد کنید.";
+  return /^[0-9]{6}$/.test(normalizeCode(raw)) ? undefined : tr("کد ۶ رقمی برنامه احراز هویت را وارد کنید.", "Enter the 6-digit code from your authenticator app.");
 }
 
 function errorState(err: unknown): Errors {
@@ -98,7 +99,7 @@ export function LoginForm({
       // An expired or unknown challenge cannot be retried; start over from the password.
       if (err instanceof ApiError && err.code === "unauthorized") {
         setChallenge(null);
-        state.form = "مهلت مرحله دوم تمام شد. دوباره وارد شوید.";
+        state.form = tr("مهلت مرحله دوم تمام شد. دوباره وارد شوید.", "The second step timed out. Sign in again.");
       }
       setErrors(state);
       setCode("");
@@ -109,14 +110,17 @@ export function LoginForm({
 
   if (challenge) {
     return (
-      <form onSubmit={handleCode} noValidate className="flex flex-col gap-4" aria-label="تأیید دومرحله‌ای">
+      <form onSubmit={handleCode} noValidate className="flex flex-col gap-4" aria-label={tr("تأیید دومرحله‌ای", "Two-step verification")}>
         <p className="text-sm text-text-muted">
-          کد ۶ رقمی را از برنامه احراز هویت (مثل Google Authenticator یا Aegis) وارد کنید.
+          {tr(
+            "کد ۶ رقمی را از برنامه احراز هویت (مثل Google Authenticator یا Aegis) وارد کنید.",
+            "Enter the 6-digit code from your authenticator app (such as Google Authenticator or Aegis).",
+          )}
         </p>
         <FormAlert errors={errors} />
         <Field
           id="otp"
-          label="کد تأیید"
+          label={tr("کد تأیید", "Verification code")}
           inputMode="numeric"
           autoComplete="one-time-code"
           dir="ltr"
@@ -128,7 +132,7 @@ export function LoginForm({
           autoFocus
         />
         <Button type="submit" busy={busy}>
-          {busy ? "در حال بررسی…" : "تأیید و ورود"}
+          {busy ? tr("در حال بررسی…", "Checking…") : tr("تأیید و ورود", "Verify and sign in")}
         </Button>
         <Button
           type="button"
@@ -139,18 +143,18 @@ export function LoginForm({
             setCode("");
           }}
         >
-          بازگشت
+          {tr("بازگشت", "Back")}
         </Button>
       </form>
     );
   }
 
   return (
-    <form onSubmit={handlePassword} noValidate className="flex flex-col gap-4" aria-label="ورود">
+    <form onSubmit={handlePassword} noValidate className="flex flex-col gap-4" aria-label={tr("ورود", "Sign in")}>
       <FormAlert errors={errors} />
       <Field
         id="email"
-        label="ایمیل"
+        label={tr("ایمیل", "Email")}
         type="email"
         dir="ltr"
         autoComplete="username"
@@ -161,7 +165,7 @@ export function LoginForm({
       />
       <Field
         id="password"
-        label="رمز عبور"
+        label={tr("رمز عبور", "Password")}
         type="password"
         dir="ltr"
         autoComplete="current-password"
@@ -171,7 +175,7 @@ export function LoginForm({
         required
       />
       <Button type="submit" busy={busy}>
-        {busy ? "در حال ورود…" : "ورود"}
+        {busy ? tr("در حال ورود…", "Signing in…") : tr("ورود", "Sign in")}
       </Button>
     </form>
   );

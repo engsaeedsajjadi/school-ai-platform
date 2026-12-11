@@ -252,6 +252,11 @@ def update_me(
                 )
             user.phone = phone
             changed.append("phone")
+    for field in ("locale", "theme"):
+        value = getattr(body, field)
+        if value is not None and value != getattr(user, field):
+            setattr(user, field, value)
+            changed.append(field)
     if changed:
         audit.record(
             db,

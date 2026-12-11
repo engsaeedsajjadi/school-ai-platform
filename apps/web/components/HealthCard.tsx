@@ -4,11 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, ApiError, type Readiness } from "@/lib/api";
 import { formatJalaliDateTime } from "@/lib/date";
+import { localized, tr } from "@/lib/i18n";
 import { messageFor } from "@/lib/messages";
 
 import { Alert, Button, Card } from "./ui";
 
-const checkLabels: Record<string, string> = { database: "پایگاه داده", redis: "حافظه نهان (Redis)" };
+const checkLabels = localized({ database: "پایگاه داده", redis: "حافظه نهان (Redis)" }, { database: "Database", redis: "Cache (Redis)" });
 
 export function HealthCard() {
   const [state, setState] = useState<
@@ -36,21 +37,21 @@ export function HealthCard() {
 
   return (
     <Card
-      title="سلامت سامانه"
+      title={tr("سلامت سامانه", "System health")}
       actions={
         <Button variant="ghost" onClick={() => void load()} busy={state.kind === "loading"}>
-          بررسی دوباره
+          {tr("بررسی دوباره", "Check again")}
         </Button>
       }
     >
-      {state.kind === "loading" ? <p className="text-sm text-text-muted">در حال بررسی…</p> : null}
+      {state.kind === "loading" ? <p className="text-sm text-text-muted">{tr("در حال بررسی…", "Checking…")}</p> : null}
       {state.kind === "error" ? <Alert>{state.message}</Alert> : null}
       {state.kind === "ok" ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm">
-            وضعیت کلی:{" "}
+            {tr("وضعیت کلی:", "Overall status:")}{" "}
             <strong className={state.data.status === "ready" ? "text-success" : "text-danger"}>
-              {state.data.status === "ready" ? "آماده" : "ناآماده"}
+              {state.data.status === "ready" ? tr("آماده", "Ready") : tr("ناآماده", "Not ready")}
             </strong>
           </p>
           <ul className="flex flex-col gap-1.5 text-sm">
@@ -58,13 +59,14 @@ export function HealthCard() {
               <li key={name} className="flex items-center justify-between rounded-[var(--radius-sm)] bg-surface-muted px-3 py-2">
                 <span>{checkLabels[name] ?? name}</span>
                 <span className={status === "ok" ? "text-success" : "text-danger"}>
-                  {status === "ok" ? "سالم" : "خطا"}
+                  {status === "ok" ? tr("سالم", "OK") : tr("خطا", "Error")}
                 </span>
               </li>
             ))}
           </ul>
           <p className="text-xs text-text-muted">
-            آخرین بررسی: {formatJalaliDateTime(state.at)} · نسخه <span dir="ltr">{state.data.version}</span>
+            {tr("آخرین بررسی:", "Last checked:")} {formatJalaliDateTime(state.at)} · {tr("نسخه", "version")}{" "}
+            <span dir="ltr">{state.data.version}</span>
           </p>
         </div>
       ) : null}

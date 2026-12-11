@@ -11,6 +11,7 @@ import { PasswordCard } from "@/components/PasswordCard";
 import { TenantAdmin } from "@/components/TenantAdmin";
 import { Card } from "@/components/ui";
 import type { Membership } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 import { roleLabels } from "@/lib/messages";
 
 export default function HomePage() {
@@ -20,18 +21,18 @@ export default function HomePage() {
       {(user) => (
       <main className="mx-auto grid max-w-5xl gap-5 px-4 py-6 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-5">
-          <h1 className="text-xl font-extrabold">پیشخوان</h1>
-          <Card title="حساب من">
+          <h1 className="text-xl font-extrabold">{tr("پیشخوان", "Dashboard")}</h1>
+          <Card title={tr("حساب من", "My account")}>
             <dl className="grid gap-2 text-sm sm:grid-cols-[8rem_1fr]">
-              <dt className="text-text-muted">ایمیل</dt>
+              <dt className="text-text-muted">{tr("ایمیل", "Email")}</dt>
               <dd dir="ltr" className="text-start">{user.email}</dd>
-              <dt className="text-text-muted">نقش پلتفرم</dt>
+              <dt className="text-text-muted">{tr("نقش پلتفرم", "Platform role")}</dt>
               <dd>{user.platform_role ? roleLabels[user.platform_role] ?? user.platform_role : "—"}</dd>
             </dl>
             <AccountForm user={user} onUserChange={updateUser} />
-            <h3 className="mt-5 mb-2 text-sm font-bold">عضویت‌ها</h3>
+            <h3 className="mt-5 mb-2 text-sm font-bold">{tr("عضویت‌ها", "Memberships")}</h3>
             {user.memberships.length === 0 ? (
-              <p className="text-sm text-text-muted">شما هنوز عضو هیچ مدرسه یا سازمانی نیستید.</p>
+              <p className="text-sm text-text-muted">{tr("شما هنوز عضو هیچ مدرسه یا سازمانی نیستید.", "You are not a member of any school or organization yet.")}</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {groupByTenant(user.memberships).map((g) => (
@@ -41,7 +42,7 @@ export default function HomePage() {
                       className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-surface-muted px-3 py-2 text-sm hover:bg-border"
                     >
                       <span className="font-medium">{g.tenantName}</span>
-                      <span className="text-text-muted">{g.roles.map((r) => roleLabels[r] ?? r).join("، ")}</span>
+                      <span className="text-text-muted">{g.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", "))}</span>
                     </Link>
                   </li>
                 ))}

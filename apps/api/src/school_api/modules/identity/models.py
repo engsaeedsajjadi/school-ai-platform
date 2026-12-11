@@ -31,6 +31,8 @@ class User(UUIDPk, CreatedAt, Base):
             "platform_role IS NULL OR platform_role IN ('platform_super_admin', 'support_agent')",
             name="platform_role_valid",
         ),
+        CheckConstraint("locale IN ('fa', 'en')", name="locale_valid"),
+        CheckConstraint("theme IN ('system', 'light', 'dark')", name="theme_valid"),
     )
 
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
@@ -41,6 +43,13 @@ class User(UUIDPk, CreatedAt, Base):
         Boolean, nullable=False, default=True, server_default="true"
     )
     platform_role: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Interface preferences (D-13, D-14), applied on every device the user signs in from.
+    locale: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="fa", server_default="fa"
+    )
+    theme: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="system", server_default="system"
+    )
     # Set for accounts created with a temporary password (bulk import): every endpoint except
     # /auth/me, /auth/logout and /auth/password refuses the session until it is changed.
     must_change_password: Mapped[bool] = mapped_column(

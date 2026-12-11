@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,7 +18,7 @@ from school_api.core.security import (
 )
 from school_api.db.context import set_user
 from school_api.modules.identity.models import AuthSession, User
-from school_api.modules.identity.schemas import MembershipOut, UserOut
+from school_api.modules.identity.schemas import Locale, MembershipOut, Theme, UserOut
 from school_api.modules.tenancy.models import Membership, Tenant
 
 
@@ -171,4 +172,6 @@ def user_out(db: Session, user: User) -> UserOut:
         ],
         mfa_enabled=user.mfa_enabled_at is not None,
         must_change_password=user.must_change_password,
+        locale=cast(Locale, user.locale),
+        theme=cast(Theme, user.theme),
     )
