@@ -85,8 +85,12 @@ def _cell_text(value: object) -> str:
     return str(value).strip()
 
 
-def parse_rows(data: bytes) -> list[dict[str, str]]:
-    """Read the first sheet: a header row, then one person per row (empty rows skipped)."""
+def parse_rows(data: bytes) -> list[tuple[int, dict[str, str]]]:
+    """Read the first sheet: a header row, then one person per row (empty rows skipped).
+
+    Each row comes with its worksheet row number, so problems point at the right row even
+    when blank rows were skipped.
+    """
     _check_zip(data)
     try:
         wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
@@ -108,12 +112,12 @@ def parse_rows(data: bytes) -> list[dict[str, str]]:
                     columns[field] = index
         if "display_name" not in columns or "email" not in columns:
             raise FileRejectedError("missing_columns")
-        out: list[dict[str, str]] = []
-        for raw in rows:
+        out: list[tuple[int, dict[str, str]]] = []
+        for number, raw in enumerate(rows, start=2):  # row 1 is the header
             values = {f: _cell_text(raw[i]) if i < len(raw) else "" for f, i in columns.items()}
             if not any(values.values()):
                 continue
-            out.append(values)
+            out.append((number, values))
             if len(out) > MAX_ROWS:
                 raise FileRejectedError("too_many_rows")
         if not out:
@@ -275,6 +279,8 @@ def _existing_members(db: Session, batch: ImportBatch, user_ids: set[uuid.UUID])
             select(Membership.user_id).where(
                 Membership.tenant_id == batch.tenant_id,
                 Membership.role == IMPORT_ROLE[batch.kind],
+                # The same role at another school is a different membership to add.
+                Membership.school_id == batch.school_id,
                 Membership.user_id.in_(user_ids),
             )
         ).all()
@@ -294,7 +300,7 @@ def validate_batch(db: Session, payload: dict[str, Any]) -> None:
         batch.file_data = None
         return
 
-    emails = [normalize_email(r["email"]) for r in parsed if r["email"]]
+    emails = [normalize_email(r["email"]) for _, r in parsed if r["email"]]
     users = (
         {u.email: u for u in db.scalars(select(User).where(User.email.in_(emails))).all()}
         if emails
@@ -304,7 +310,7 @@ def validate_batch(db: Session, payload: dict[str, Any]) -> None:
     seen_emails: set[str] = set()
     seen_phones: set[str] = set()
     valid = invalid = 0
-    for number, values in enumerate(parsed, start=2):  # row 1 is the header
+    for number, values in parsed:
         issues: list[str] = []
         name = " ".join(values["display_name"].split())
         if not name:
@@ -422,6 +428,7 @@ def commit_batch(db: Session, payload: dict[str, Any]) -> None:
                 Membership.tenant_id == batch.tenant_id,
                 Membership.user_id == user.id,
                 Membership.role == role,
+                Membership.school_id == batch.school_id,
             )
         )
         if not has_role:
@@ -442,6 +449,14 @@ def commit_batch(db: Session, payload: dict[str, Any]) -> None:
         writer.writerows(credentials)
         batch.credentials_enc = crypto.encrypt(settings, buf.getvalue(), f"import:{batch.id}")
         batch.credentials_expires_at = datetime.now(UTC) + CREDENTIALS_TTL
+        # Erased at expiry even if nobody downloads them.
+        jobs.enqueue(
+            db,
+            batch.tenant_id,
+            "import.purge_credentials",
+            {"batch_id": str(batch.id)},
+            run_after=batch.credentials_expires_at,
+        )
     batch.created_accounts = created
     batch.linked_accounts = linked
     batch.status = "committed"
@@ -465,5 +480,23 @@ def _mark_failed(db: Session, payload: dict[str, Any]) -> None:
         batch.error = "processing_failed"
 
 
+def purge_credentials(db: Session, payload: dict[str, Any]) -> None:
+    """Erase the encrypted temporary passwords once their download window has passed."""
+    batch = _load_for_job(db, payload)
+    if batch is None or batch.credentials_enc is None:
+        return  # downloaded already, or the batch is gone
+    expires = batch.credentials_expires_at
+    if expires is not None and expires > datetime.now(UTC):
+        jobs.enqueue(db, batch.tenant_id, "import.purge_credentials", payload, run_after=expires)
+        return
+    batch.credentials_enc = None
+    batch.credentials_expires_at = None
+
+
+def _purge_failed(db: Session, payload: dict[str, Any]) -> None:
+    """Nothing to mark: the next download attempt refuses expired passwords anyway."""
+
+
 jobs.register("import.validate", jobs.JobHandler(validate_batch, _mark_failed))
+jobs.register("import.purge_credentials", jobs.JobHandler(purge_credentials, _purge_failed))
 jobs.register("import.commit", jobs.JobHandler(commit_batch, _mark_failed))

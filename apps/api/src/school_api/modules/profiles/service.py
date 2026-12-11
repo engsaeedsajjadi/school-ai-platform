@@ -76,9 +76,13 @@ def get_profile(db: Session, access: TenantAccess, user_id: uuid.UUID) -> Person
     user = db.get(User, user_id)
     if user is None or not _covers(access, Permission.TENANT_MEMBERS_READ, memberships):
         raise not_found("person")
-    editable = [m for m in memberships if m.role in ("student", "teacher")]
+    # Only the roles the caller can see: a school's staff do not learn what the person does at
+    # other schools, nor see the profile that goes with a role held elsewhere.
+    scope = access.scope_for(Permission.TENANT_MEMBERS_READ)
+    visible = [m for m in memberships if scope is None or m.school_id in scope]
+    editable = [m for m in visible if m.role in ("student", "teacher")]
     can_edit = _covers(access, Permission.TENANT_MEMBERS_MANAGE, editable)
-    return _profile(db, access.tenant.id, user, [m.role for m in memberships], can_edit)
+    return _profile(db, access.tenant.id, user, [m.role for m in visible], can_edit)
 
 
 def my_profile(db: Session, access: TenantAccess) -> PersonProfile:

@@ -89,6 +89,22 @@ def test_profile_scope_and_roles(client: TestClient, world: World, db: Session) 
     assert client.put(path + "/student", json={}, headers=auth(student)).status_code == 403
 
 
+def test_profile_shows_only_roles_in_the_callers_scope(
+    client: TestClient, world: World, db: Session
+) -> None:
+    """A person who studies at one school and teaches at another (e.g. adult education)."""
+    north = make_school(db, world.tenant_a, "north")
+    grant(db, world.student_a, world.tenant_a, "teacher", north)
+    grant(db, make_user(db, "admin-north@a.example.com"), world.tenant_a, "school_admin", north)
+    db.commit()
+    path = url(world.tenant_a.id, f"/people/{world.student_a.id}/profile")
+    north_view = client.get(path, headers=auth(login(client, "admin-north@a.example.com"))).json()
+    assert north_view["roles"] == ["teacher"]
+    assert north_view["student"] is None and north_view["teacher"] is not None
+    owner_view = client.get(path, headers=auth(login(client, "owner@a.example.com"))).json()
+    assert owner_view["roles"] == ["student", "teacher"]
+
+
 def test_profiles_are_tenant_isolated(client: TestClient, world: World) -> None:
     owner = login(client, "owner@a.example.com")
     client.put(

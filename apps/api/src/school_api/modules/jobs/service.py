@@ -42,10 +42,19 @@ def register(kind: str, handler: JobHandler) -> None:
     HANDLERS[kind] = handler
 
 
-def enqueue(db: Session, tenant_id: uuid.UUID, kind: str, payload: dict[str, Any]) -> BackgroundJob:
+def enqueue(
+    db: Session,
+    tenant_id: uuid.UUID,
+    kind: str,
+    payload: dict[str, Any],
+    run_after: datetime | None = None,
+) -> BackgroundJob:
+    """Queue a job; with run_after it is not picked up before that time."""
     if kind not in HANDLERS:
         raise ValueError(f"no handler for job kind {kind}")
     job = BackgroundJob(tenant_id=tenant_id, kind=kind, payload=payload)
+    if run_after is not None:
+        job.run_after = run_after
     db.add(job)
     db.flush()
     return job

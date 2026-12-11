@@ -94,9 +94,10 @@ def test_parse_rows_maps_headers_and_skips_empty_rows() -> None:
         [["Ali Test", "ali@example.com"], [None, None], ["  Sara  ", "sara@example.com"]],
         header=["Email", "Name"][::-1],
     )
+    # Row numbers are the worksheet's: the blank row 3 is skipped but still counted.
     assert imports.parse_rows(data) == [
-        {"display_name": "Ali Test", "email": "ali@example.com"},
-        {"display_name": "Sara", "email": "sara@example.com"},
+        (2, {"display_name": "Ali Test", "email": "ali@example.com"}),
+        (4, {"display_name": "Sara", "email": "sara@example.com"}),
     ]
 
 
@@ -374,6 +375,63 @@ def flaky_kind() -> Any:
     jobs.register("test.flaky", jobs.JobHandler(run, final))
     yield calls
     jobs.HANDLERS.pop("test.flaky", None)
+
+
+def test_undownloaded_passwords_are_erased_at_expiry(
+    client: TestClient, world: World, db: Session
+) -> None:
+    owner = login(client, "owner@a.example.com")
+    school = main_school(db, world.tenant_a)
+    batch_id = upload(
+        client, owner, world.tenant_a.id, school.id, xlsx([["N", "n@example.com"]])
+    ).json()["id"]
+    work()
+    client.post(url(world.tenant_a.id, f"/{batch_id}/commit"), headers=auth(owner))
+    work()
+    assert work() == 0  # the purge waits for the 24-hour window
+    with AdminSession() as s:
+        assert s.scalar(select(ImportBatch.credentials_enc)) is not None
+        s.execute(
+            text("UPDATE import_batches SET credentials_expires_at = now() - interval '1 minute'")
+        )
+        s.execute(
+            text(
+                "UPDATE background_jobs SET run_after = now() - interval '1 second' "
+                "WHERE kind = 'import.purge_credentials'"
+            )
+        )
+        s.commit()
+    assert work() == 1
+    with AdminSession() as s:
+        batch = s.scalars(select(ImportBatch)).one()
+        assert (batch.credentials_enc, batch.credentials_expires_at) == (None, None)
+
+
+def test_role_at_another_school_does_not_skip_the_row(
+    client: TestClient, world: World, db: Session
+) -> None:
+    north = make_school(db, world.tenant_a, "north")
+    grant(db, make_user(db, "both@example.com"), world.tenant_a, "student", north)
+    db.commit()
+    owner = login(client, "owner@a.example.com")
+    school = main_school(db, world.tenant_a)
+    batch_id = upload(
+        client, owner, world.tenant_a.id, school.id, xlsx([["Both", "both@example.com"]])
+    ).json()["id"]
+    work()
+    detail = client.get(url(world.tenant_a.id, f"/{batch_id}"), headers=auth(owner)).json()
+    assert [r["status"] for r in detail["rows"]] == ["valid"]
+    client.post(url(world.tenant_a.id, f"/{batch_id}/commit"), headers=auth(owner))
+    work()
+    detail = client.get(url(world.tenant_a.id, f"/{batch_id}"), headers=auth(owner)).json()
+    assert [r["status"] for r in detail["rows"]] == ["linked"]
+    schools = db.scalars(
+        select(Membership.school_id)
+        .where(Membership.role == "student")
+        .join(User, User.id == Membership.user_id)
+        .where(User.email == "both@example.com")
+    ).all()
+    assert set(schools) == {north.id, school.id}
 
 
 def _enqueue(world: World, kind: str) -> uuid.UUID:
