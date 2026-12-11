@@ -311,11 +311,8 @@ export function LiveRoomView({ tenantId, sessionId }: { tenantId: string; sessio
       if (source === "microphone") await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled);
       else if (source === "camera") await lp.setCameraEnabled(!lp.isCameraEnabled);
       else await lp.setScreenShareEnabled(!lp.isScreenShareEnabled);
-    } catch {
-      setNotice({
-        tone: "danger",
-        text: tr("دسترسی به میکروفون، دوربین یا صفحه داده نشد یا مجاز نیست.", "Access to the microphone, camera or screen was refused or is not allowed."),
-      });
+    } catch (err) {
+      setNotice({ tone: "danger", text: mediaError(err) });
     }
     bump();
   }
@@ -474,11 +471,23 @@ export function LiveRoomView({ tenantId, sessionId }: { tenantId: string; sessio
   );
 }
 
+/** A device error in words a learner can act on. */
+export function mediaError(err: unknown): string {
+  const name = err instanceof Error ? err.name : "";
+  if (name === "NotFoundError" || name === "OverconstrainedError")
+    return tr("میکروفون یا دوربینی روی این دستگاه پیدا نشد.", "No microphone or camera was found on this device.");
+  if (name === "NotReadableError")
+    return tr("میکروفون یا دوربین در اختیار برنامه دیگری است.", "Another app is using the microphone or camera.");
+  if (name === "NotAllowedError" || name === "SecurityError")
+    return tr("اجازه دسترسی به میکروفون، دوربین یا صفحه داده نشد. از تنظیمات مرورگر اجازه دهید.", "Access to the microphone, camera or screen was refused. Allow it in the browser settings.");
+  return tr(`روشن کردن میکروفون، دوربین یا اشتراک صفحه انجام نشد (${name || "خطا"}).`, `Could not turn on the microphone, camera or screen share (${name || "error"}).`);
+}
+
 function ConnBadge({ conn }: { conn: Conn }) {
   const text = {
     idle: tr("وصل نیستید", "Not connected"),
     connecting: tr("در حال اتصال…", "Connecting…"),
-    connected: tr("متصل", "Connected"),
+    connected: tr("به کلاس وصل هستید", "You are in the class"),
     reconnecting: tr("اتصال قطع شد؛ در حال اتصال دوباره…", "Connection lost; reconnecting…"),
   }[conn];
   return <Badge tone={conn === "connected" ? "success" : conn === "reconnecting" ? "danger" : "neutral"}>{text}</Badge>;

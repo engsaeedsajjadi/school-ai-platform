@@ -267,7 +267,7 @@ describe("live room", () => {
     render(<LiveRoomView tenantId="t1" sessionId="ls1" />);
     fireEvent.click(await screen.findByRole("button", { name: "ورود به کلاس" }));
     await waitFor(() => expect(rooms[0]?.connected).toEqual({ url: "wss://media.example", token: "tok-1" }));
-    expect(await screen.findByText("متصل")).toBeTruthy();
+    expect(await screen.findByText("به کلاس وصل هستید")).toBeTruthy();
     // The student was offered the microphone only.
     expect((screen.getByRole("button", { name: "روشن کردن دوربین" }) as HTMLButtonElement).disabled).toBe(true);
 

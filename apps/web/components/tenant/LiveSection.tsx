@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
@@ -29,7 +28,11 @@ import { Section, useSubmit } from "./AcademicsSection";
 import { num } from "./AssignmentsSection";
 import { Loading, Table, td, useLoad } from "./shared";
 
-/** Where a participant opens the class itself (camera, chat, whiteboard). */
+/**
+ * Address of a live class room. Link to it with a plain <a>, never next/link: the room's
+ * camera and microphone policy (Permissions-Policy) is set on the document, so only a
+ * full page load of the room picks it up. This is where a participant opens the class itself.
+ */
 export function liveRoomHref(tenantId: string, sessionId: string): string {
   return `/t/${encodeURIComponent(tenantId)}/live/${encodeURIComponent(sessionId)}`;
 }
@@ -282,12 +285,12 @@ function SessionDetail({
       </dl>
       <div className="flex flex-wrap gap-2">
         {x.status === "scheduled" || x.status === "live" ? (
-          <Link
+          <a
             href={liveRoomHref(tenantId, x.id)}
             className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-strong"
           >
             {x.status === "live" ? tr("ورود به کلاس", "Enter the class") : tr("شروع و ورود", "Start and enter")}
-          </Link>
+          </a>
         ) : null}
         {x.status === "scheduled" ? (
           <Button variant="ghost" busy={busy} onClick={() => void act(() => live.start(tenantId, schoolId, x.id), tr("کلاس شروع شد.", "The class has started."))}>

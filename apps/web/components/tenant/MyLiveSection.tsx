@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useState } from "react";
 
 import { formatJalaliDateTime } from "@/lib/date";
@@ -46,9 +45,9 @@ export function MyLiveSection({ tenantId }: { tenantId: string }) {
                   </td>
                   <td className={td}>
                     {r.status === "scheduled" || r.status === "live" ? (
-                      <Link href={liveRoomHref(tenantId, r.id)} className={r.can_join ? "font-semibold text-accent underline" : "text-text-muted underline"}>
+                      <a href={liveRoomHref(tenantId, r.id)} className={r.can_join ? "font-semibold text-accent underline" : "text-text-muted underline"}>
                         {r.can_join ? tr("ورود به کلاس", "Join") : tr("صفحه کلاس", "Class page")}
-                      </Link>
+                      </a>
                     ) : (
                       "—"
                     )}
