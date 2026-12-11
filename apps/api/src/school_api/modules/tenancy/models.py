@@ -51,6 +51,13 @@ REGION_PARENT_KIND: dict[str, str | None] = {
 }
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$"
 GUARDIAN_RELATIONSHIPS = ("mother", "father", "legal_guardian", "other")
+# A relation starts pending; school staff verify it (D-17) before the guardian sees the child.
+GUARDIAN_RELATION_STATUSES = ("pending", "active", "revoked")
+GUARDIAN_VERIFICATION_METHODS = ("in_person_documents", "school_records", "official_letter")
+# What a guardian can consent to on behalf of a child (D-17, D-26). Features that need one
+# (class recording in phase 7, AI tutoring in phase 6) check it server-side.
+CONSENT_TYPES = ("data_processing", "class_recording", "ai_tutoring", "media_publication")
+CONSENT_DECISIONS = ("granted", "withdrawn")
 
 
 def _in_list(column: str, values: tuple[str, ...]) -> str:
@@ -205,22 +212,35 @@ class Membership(UUIDPk, CreatedAt, Base):
 
 
 class GuardianStudentRelation(UUIDPk, CreatedAt, Base):
-    """Who may see which child. Created only by authorised school staff, never by the parent."""
+    """Who may see which child. Created by authorised school staff, never by the parent.
+
+    A new relation is pending until staff verify it (documents, school records or an official
+    letter); only an active relation gives the guardian access to the child.
+    """
 
     __tablename__ = "guardian_student_relations"
     __table_args__ = (
-        # One active relation per pair; revoked rows stay as history (re-linking is allowed).
+        # One open (pending or active) relation per pair; revoked rows stay as history.
         Index(
             "uq_guardian_student_relations_active_pair",
             "tenant_id",
             "guardian_user_id",
             "student_user_id",
             unique=True,
-            postgresql_where=text("status = 'active'"),
+            postgresql_where=text("status IN ('pending', 'active')"),
         ),
         CheckConstraint("guardian_user_id <> student_user_id", name="not_self"),
         CheckConstraint(_in_list("relationship", GUARDIAN_RELATIONSHIPS), name="relationship"),
-        CheckConstraint(_in_list("status", ("active", "revoked")), name="status_valid"),
+        CheckConstraint(_in_list("status", GUARDIAN_RELATION_STATUSES), name="status_valid"),
+        CheckConstraint(
+            "verification_method IS NULL OR "
+            + _in_list("verification_method", GUARDIAN_VERIFICATION_METHODS),
+            name="verification_method_valid",
+        ),
+        # Verified means: who, when and how are all recorded.
+        CheckConstraint(
+            "(verified_at IS NULL) = (verification_method IS NULL)", name="verification_complete"
+        ),
         Index("ix_guardian_student_relations_guardian", "guardian_user_id"),
     )
 
@@ -235,12 +255,58 @@ class GuardianStudentRelation(UUIDPk, CreatedAt, Base):
     )
     relationship: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(
-        String(16), nullable=False, default="active", server_default="active"
+        String(16), nullable=False, default="pending", server_default="pending"
     )
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verified_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verification_method: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    verification_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class ConsentRecord(UUIDPk, CreatedAt, Base):
+    """One guardian decision about one kind of processing for one child. Append-only.
+
+    The current state of a consent is the latest decision for (student, consent_type) by any
+    guardian with an active relation: a withdrawal by either parent wins until a new grant.
+    The runtime role may only SELECT and INSERT here (see migration 0004), so history cannot
+    be rewritten from the application.
+    """
+
+    __tablename__ = "consent_records"
+    __table_args__ = (
+        CheckConstraint(_in_list("consent_type", CONSENT_TYPES), name="consent_type_valid"),
+        CheckConstraint(_in_list("decision", CONSENT_DECISIONS), name="decision_valid"),
+        Index(
+            "ix_consent_records_student_type",
+            "tenant_id",
+            "student_user_id",
+            "consent_type",
+            "created_at",
+        ),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False
+    )
+    student_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    guardian_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    relation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("guardian_student_relations.id", ondelete="RESTRICT"), nullable=False
+    )
+    consent_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    # The version of the policy text the guardian was shown when deciding.
+    policy_version: Mapped[str] = mapped_column(String(32), nullable=False)
 
 
 class SupportAccessGrant(UUIDPk, CreatedAt, Base):

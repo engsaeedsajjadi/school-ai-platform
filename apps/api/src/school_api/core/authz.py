@@ -24,12 +24,16 @@ class Permission(StrEnum):
     TENANT_GUARDIANS_MANAGE = "tenant.guardians.manage"
     TENANT_SUPPORT_GRANT = "tenant.support.grant"
     GUARDIAN_CHILDREN_READ = "guardian.children.read"
+    # Consent history of students in scope (the decisions themselves are the guardian's).
+    TENANT_CONSENTS_READ = "tenant.consents.read"
     TENANT_REGIONS_MANAGE = "tenant.regions.manage"
     ACADEMICS_READ = "academics.read"
     ACADEMICS_MANAGE = "academics.manage"
     ENROLLMENTS_MANAGE = "academics.enrollments.manage"
     TEACHING_ASSIGNMENTS_MANAGE = "academics.assignments.manage"
     ROSTER_READ = "academics.roster.read"
+    # Aggregate counts of the schools in scope (school, region, organization levels).
+    REPORTS_READ = "reports.read"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -80,7 +84,9 @@ _ORG_ADMIN = (
             Permission.TENANT_SCHOOLS_MANAGE,
             Permission.TENANT_REGIONS_MANAGE,
             Permission.TENANT_GUARDIANS_MANAGE,
+            Permission.TENANT_CONSENTS_READ,
             Permission.TENANT_SUPPORT_GRANT,
+            Permission.REPORTS_READ,
         }
     )
     | _ACADEMIC_ADMIN
@@ -92,6 +98,8 @@ _SCHOOL_ADMIN = (
             Permission.TENANT_MEMBERS_READ,
             Permission.TENANT_MEMBERS_MANAGE,
             Permission.TENANT_GUARDIANS_MANAGE,
+            Permission.TENANT_CONSENTS_READ,
+            Permission.REPORTS_READ,
         }
     )
     | _ACADEMIC_ADMIN
@@ -104,12 +112,13 @@ _REGIONAL_ADMIN = frozenset(
         Permission.TENANT_MEMBERS_MANAGE,
         Permission.ACADEMICS_READ,
         Permission.ROSTER_READ,
+        Permission.REPORTS_READ,
     }
 )
 # The academic deputy (معاون آموزشی) runs the academic structure of one school.
-_ACADEMIC_DEPUTY = frozenset({Permission.TENANT_READ, Permission.TENANT_MEMBERS_READ}) | (
-    _ACADEMIC_ADMIN
-)
+_ACADEMIC_DEPUTY = frozenset(
+    {Permission.TENANT_READ, Permission.TENANT_MEMBERS_READ, Permission.REPORTS_READ}
+) | (_ACADEMIC_ADMIN)
 # Teachers see the structure; their own classes and rosters come through relationship checks
 # (teacher_assignments), not through ROSTER_READ.
 _TEACHER = frozenset({Permission.TENANT_READ, Permission.ACADEMICS_READ})
@@ -125,8 +134,10 @@ TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
         {
             Permission.TENANT_READ,
             Permission.TENANT_MEMBERS_READ,
+            Permission.TENANT_CONSENTS_READ,
             Permission.ACADEMICS_READ,
             Permission.ROSTER_READ,
+            Permission.REPORTS_READ,
         }
     ),
     "teacher": _TEACHER,

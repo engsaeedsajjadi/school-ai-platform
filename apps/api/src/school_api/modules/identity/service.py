@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,7 +18,7 @@ from school_api.core.security import (
 )
 from school_api.db.context import set_user
 from school_api.modules.identity.models import AuthSession, User
-from school_api.modules.identity.schemas import MembershipOut, UserOut
+from school_api.modules.identity.schemas import Locale, MembershipOut, Theme, UserOut
 from school_api.modules.tenancy.models import Membership, Tenant
 
 
@@ -125,6 +126,19 @@ def revoke_session(session: AuthSession, reason: str) -> None:
         session.revoked_reason = reason
 
 
+def revoke_other_sessions(db: Session, user_id: uuid.UUID, keep: uuid.UUID) -> int:
+    sessions = db.scalars(
+        select(AuthSession).where(
+            AuthSession.user_id == user_id,
+            AuthSession.revoked_at.is_(None),
+            AuthSession.id != keep,
+        )
+    ).all()
+    for session in sessions:
+        revoke_session(session, "password_changed")
+    return len(sessions)
+
+
 def active_memberships(db: Session, user_id: uuid.UUID) -> list[tuple[Membership, Tenant]]:
     rows = db.execute(
         select(Membership, Tenant)
@@ -143,6 +157,7 @@ def user_out(db: Session, user: User) -> UserOut:
         id=user.id,
         email=user.email,
         display_name=user.display_name,
+        phone=user.phone,
         platform_role=user.platform_role,
         permissions=sorted(p.value for p in platform_permissions(user.platform_role)),
         memberships=[
@@ -156,4 +171,7 @@ def user_out(db: Session, user: User) -> UserOut:
             for m, t in active_memberships(db, user.id)
         ],
         mfa_enabled=user.mfa_enabled_at is not None,
+        must_change_password=user.must_change_password,
+        locale=cast(Locale, user.locale),
+        theme=cast(Theme, user.theme),
     )

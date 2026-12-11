@@ -3,6 +3,7 @@
 import { useCallback, useState, type FormEvent } from "react";
 
 import { academics, type MyClass, type Region, type RegionInput, type RegionKind, type School } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 import { regionKindLabels, regionParentKind } from "@/lib/messages";
 
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
@@ -46,7 +47,7 @@ export function RegionsSection({
     if (Object.keys(v).length) return;
     const ok = await run(async () => {
       const r = await academics.createRegion(tenantId, input);
-      return `${regionKindLabels[r.kind]} «${r.name}» ثبت شد.`;
+      return tr(`${regionKindLabels[r.kind]} «${r.name}» ثبت شد.`, `${regionKindLabels[r.kind]} "${r.name}" was added.`);
     });
     if (ok) {
       setForm({ ...empty, kind: form.kind, parent_id: form.parent_id });
@@ -57,17 +58,17 @@ export function RegionsSection({
   async function move(school: School, regionId: string) {
     const ok = await run(async () => {
       await academics.setSchoolRegion(tenantId, school.id, regionId || null);
-      return `منطقه «${school.name}» به‌روز شد.`;
+      return tr(`منطقه «${school.name}» به‌روز شد.`, `Region of "${school.name}" updated.`);
     });
     if (ok) await reloadSchools();
   }
 
   return (
-    <Card title="مناطق">
+    <Card title={tr("مناطق", "Regions")}>
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       <Loading state={regions} empty={(d) => d.length === 0}>
         {(rows) => (
-          <Table caption="مناطق" head={["نوع", "نام", "شناسه"]}>
+          <Table caption={tr("مناطق", "Regions")} head={[tr("نوع", "Type"), tr("نام", "Name"), tr("شناسه", "Identifier")]}>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className={td}>
@@ -84,19 +85,19 @@ export function RegionsSection({
       </Loading>
       {canManage && schools.length && list.length ? (
         <div className="mt-5">
-          <Table caption="منطقه هر مدرسه" head={["مدرسه", "منطقه"]}>
+          <Table caption={tr("منطقه هر مدرسه", "Region of each school")} head={[tr("مدرسه", "School"), tr("منطقه", "Region")]}>
             {schools.map((s) => (
               <tr key={s.id}>
                 <td className={td}>{s.name}</td>
                 <td className={td}>
                   <select
-                    aria-label={`منطقه ${s.name}`}
+                    aria-label={tr(`منطقه ${s.name}`, `Region of ${s.name}`)}
                     className="min-h-11 max-w-full min-w-0 rounded-[var(--radius-md)] border border-border bg-surface px-2 text-sm"
                     value={s.region_id ?? ""}
                     disabled={busy}
                     onChange={(e) => void move(s, e.target.value)}
                   >
-                    <option value="">بدون منطقه</option>
+                    <option value="">{tr("بدون منطقه", "No region")}</option>
                     {list.map((r) => (
                       <option key={r.id} value={r.id}>
                         {path(r)}
@@ -110,10 +111,10 @@ export function RegionsSection({
         </div>
       ) : null}
       {canManage ? (
-        <form onSubmit={submit} noValidate aria-label="افزودن منطقه" className="mt-5 grid gap-4 sm:grid-cols-4">
+        <form onSubmit={submit} noValidate aria-label={tr("افزودن منطقه", "Add region")} className="mt-5 grid gap-4 sm:grid-cols-4">
           <Select
             id="region-kind"
-            label="نوع"
+            label={tr("نوع", "Type")}
             value={form.kind}
             onChange={(e) => setForm({ ...form, kind: e.target.value as RegionKind, parent_id: null })}
           >
@@ -123,17 +124,17 @@ export function RegionsSection({
               </option>
             ))}
           </Select>
-          <Field id="region-name" label="نام" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
-          <Field id="region-code" label="شناسه (لاتین)" dir="ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
+          <Field id="region-name" label={tr("نام", "Name")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
+          <Field id="region-code" label={tr("شناسه (لاتین)", "Identifier (Latin)")} dir="ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
           <Select
             id="region-parent"
-            label="زیرمجموعه"
+            label={tr("زیرمجموعه", "Under")}
             value={form.parent_id ?? ""}
             disabled={!regionParentKind[form.kind]}
             onChange={(e) => setForm({ ...form, parent_id: e.target.value || null })}
             error={errors.parent_id}
           >
-            <option value="">{regionParentKind[form.kind] ? "انتخاب کنید" : "—"}</option>
+            <option value="">{regionParentKind[form.kind] ? tr("انتخاب کنید", "Choose") : "—"}</option>
             {parents.map((r) => (
               <option key={r.id} value={r.id}>
                 {path(r)}
@@ -142,7 +143,7 @@ export function RegionsSection({
           </Select>
           <div className="sm:col-span-4">
             <Button type="submit" busy={busy}>
-              افزودن منطقه
+              {tr("افزودن منطقه", "Add region")}
             </Button>
           </div>
         </form>
@@ -157,17 +158,17 @@ export function MyClassesSection({ tenantId, schools }: { tenantId: string; scho
   const schoolName = (id: string) => schools.find((s) => s.id === id)?.name ?? "—";
   if (classes.kind === "ok" && classes.data.length === 0) return null;
   return (
-    <Card title="کلاس‌های من">
+    <Card title={tr("کلاس‌های من", "My classes")}>
       <Loading state={classes}>
         {(rows) => (
-          <Table caption="کلاس‌های من" head={["کلاس", "درس", "مدرسه", "سال تحصیلی", "نقش"]}>
+          <Table caption={tr("کلاس‌های من", "My classes")} head={[tr("کلاس", "Class"), tr("درس", "Subject"), tr("مدرسه", "School"), tr("سال تحصیلی", "Academic year"), tr("نقش", "Role")]}>
             {rows.map((c) => (
               <tr key={`${c.classroom_id}-${c.subject_id ?? "student"}`}>
                 <td className={td}>{c.classroom_name}</td>
                 <td className={td}>{c.subject_name ?? "—"}</td>
                 <td className={td}>{schoolName(c.school_id)}</td>
                 <td className={td}>{c.academic_year_name}</td>
-                <td className={td}>{c.role === "teacher" ? "معلم" : "دانش‌آموز"}</td>
+                <td className={td}>{c.role === "teacher" ? tr("معلم", "Teacher") : tr("دانش‌آموز", "Student")}</td>
               </tr>
             ))}
           </Table>

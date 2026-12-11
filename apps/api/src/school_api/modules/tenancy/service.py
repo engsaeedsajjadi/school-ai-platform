@@ -14,10 +14,12 @@ from school_api.modules.identity.models import User
 from school_api.modules.identity.service import find_user_by_email, normalize_email
 from school_api.modules.tenancy.deps import TenantAccess
 from school_api.modules.tenancy.models import (
+    CONSENT_TYPES,
     REGION_PARENT_KIND,
     REGION_SCOPED_ROLES,
     SCHOOL_SCOPED_ROLES,
     TENANT_WIDE_ROLES,
+    ConsentRecord,
     GuardianStudentRelation,
     Membership,
     Organization,
@@ -27,9 +29,14 @@ from school_api.modules.tenancy.models import (
     Tenant,
 )
 from school_api.modules.tenancy.schemas import (
+    ChildConsentsOut,
     ChildOut,
+    ConsentDecisionIn,
+    ConsentRecordOut,
+    ConsentStateOut,
     GuardianRelationCreate,
     GuardianRelationOut,
+    GuardianRelationVerify,
     MemberCreate,
     MemberOut,
     RegionCreate,
@@ -460,24 +467,71 @@ def list_guardian_relations(db: Session, access: TenantAccess) -> list[GuardianR
             relationship=r.relationship,
             status=r.status,
             created_at=r.created_at,
+            verified_at=r.verified_at,
+            verification_method=r.verification_method,
         )
         for r, g_name, s_name in rows
         if allowed_students is None or r.student_user_id in allowed_students
     ]
 
 
-def revoke_guardian_relation(
+def _students_in_scope(
+    db: Session, access: TenantAccess, permission: Permission
+) -> set[uuid.UUID] | None:
+    """Students whose school is in the caller's scope for a permission; None = whole tenant."""
+    scope = access.scope_for(permission)
+    if scope is None:
+        return None
+    return set(
+        db.scalars(
+            select(Membership.user_id).where(
+                Membership.tenant_id == access.tenant.id,
+                Membership.role == "student",
+                Membership.school_id.in_(scope),
+            )
+        ).all()
+    )
+
+
+def _locked_relation(
     db: Session, access: TenantAccess, relation_id: uuid.UUID
 ) -> GuardianStudentRelation:
+    """The relation, row-locked so verify and revoke cannot interleave, if in the caller's scope."""
     relation = db.scalar(
-        select(GuardianStudentRelation).where(
+        select(GuardianStudentRelation)
+        .where(
             GuardianStudentRelation.id == relation_id,
             GuardianStudentRelation.tenant_id == access.tenant.id,
         )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
-    visible = {r.id for r in list_guardian_relations(db, access)}
-    if relation is None or relation.id not in visible:
+    allowed = _students_in_scope(db, access, Permission.TENANT_GUARDIANS_MANAGE)
+    if relation is None or (allowed is not None and relation.student_user_id not in allowed):
         raise not_found("relation")
+    return relation
+
+
+def verify_guardian_relation(
+    db: Session, access: TenantAccess, relation_id: uuid.UUID, body: GuardianRelationVerify
+) -> GuardianStudentRelation:
+    relation = _locked_relation(db, access, relation_id)
+    if relation.status != "pending":
+        raise AppError(
+            409, "conflict", "Only a pending relation can be verified", {"field": "status"}
+        )
+    relation.status = "active"
+    relation.verified_at = datetime.now(UTC)
+    relation.verified_by_user_id = access.principal.user.id
+    relation.verification_method = body.method
+    relation.verification_note = body.note
+    return relation
+
+
+def revoke_guardian_relation(
+    db: Session, access: TenantAccess, relation_id: uuid.UUID
+) -> GuardianStudentRelation:
+    relation = _locked_relation(db, access, relation_id)
     if relation.status != "revoked":
         relation.status = "revoked"
         relation.revoked_at = datetime.now(UTC)
@@ -517,6 +571,139 @@ def my_children(db: Session, access: TenantAccess) -> list[ChildOut]:
                 )
             )
     return children
+
+
+# --- Consent records (D-17, D-26) ---------------------------------------------------------
+
+# Bumped whenever the consent text shown to guardians (apps/web consent page) changes.
+CONSENT_POLICY_VERSION = "2026-12-1"
+
+
+def _active_relation_for(
+    db: Session, access: TenantAccess, student_user_id: uuid.UUID
+) -> GuardianStudentRelation:
+    """The caller's active relation to the child, within their guardian scope, or 404."""
+    child = next((c for c in my_children(db, access) if c.student_user_id == student_user_id), None)
+    relation = db.scalar(
+        select(GuardianStudentRelation).where(
+            GuardianStudentRelation.tenant_id == access.tenant.id,
+            GuardianStudentRelation.guardian_user_id == access.principal.user.id,
+            GuardianStudentRelation.student_user_id == student_user_id,
+            GuardianStudentRelation.status == "active",
+        )
+    )
+    if child is None or relation is None:
+        raise not_found("child")
+    return relation
+
+
+def _latest_decisions(
+    db: Session, tenant_id: uuid.UUID, student_user_id: uuid.UUID
+) -> dict[str, ConsentRecord]:
+    """Latest decision per consent type, counting only guardians whose relation is active."""
+    rows = db.scalars(
+        select(ConsentRecord)
+        .join(GuardianStudentRelation, GuardianStudentRelation.id == ConsentRecord.relation_id)
+        .where(
+            ConsentRecord.tenant_id == tenant_id,
+            ConsentRecord.student_user_id == student_user_id,
+            GuardianStudentRelation.status == "active",
+        )
+        .order_by(ConsentRecord.created_at.desc())
+    ).all()
+    latest: dict[str, ConsentRecord] = {}
+    for record in rows:
+        latest.setdefault(record.consent_type, record)
+    return latest
+
+
+def has_consent(
+    db: Session, tenant_id: uuid.UUID, student_user_id: uuid.UUID, consent_type: str
+) -> bool:
+    """For features that need consent: True only if the latest valid decision is a grant."""
+    record = _latest_decisions(db, tenant_id, student_user_id).get(consent_type)
+    return record is not None and record.decision == "granted"
+
+
+def child_consents(
+    db: Session, access: TenantAccess, student_user_id: uuid.UUID
+) -> ChildConsentsOut:
+    _active_relation_for(db, access, student_user_id)
+    latest = _latest_decisions(db, access.tenant.id, student_user_id)
+    me = access.principal.user.id
+    return ChildConsentsOut(
+        student_user_id=student_user_id,
+        policy_version=CONSENT_POLICY_VERSION,
+        consents=[
+            ConsentStateOut(
+                consent_type=t,
+                state=latest[t].decision if t in latest else "none",
+                decided_at=latest[t].created_at if t in latest else None,
+                decided_by_me=t in latest and latest[t].guardian_user_id == me,
+            )
+            for t in CONSENT_TYPES
+        ],
+    )
+
+
+def record_consent(
+    db: Session, access: TenantAccess, student_user_id: uuid.UUID, body: ConsentDecisionIn
+) -> ConsentRecord:
+    relation = _active_relation_for(db, access, student_user_id)
+    if body.policy_version != CONSENT_POLICY_VERSION:
+        raise AppError(
+            409,
+            "policy_outdated",
+            "The consent text has changed; reload and review it again",
+            {"field": "policy_version", "current": CONSENT_POLICY_VERSION},
+        )
+    record = ConsentRecord(
+        tenant_id=access.tenant.id,
+        student_user_id=student_user_id,
+        guardian_user_id=access.principal.user.id,
+        relation_id=relation.id,
+        consent_type=body.consent_type,
+        decision=body.decision,
+        policy_version=body.policy_version,
+    )
+    db.add(record)
+    db.flush()
+    return record
+
+
+def consent_history(
+    db: Session, access: TenantAccess, student_user_id: uuid.UUID | None
+) -> list[ConsentRecordOut]:
+    """Staff view: every decision for students in the caller's scope, newest first."""
+    guardian = User.__table__.alias("guardian")
+    student = User.__table__.alias("student")
+    query = (
+        select(ConsentRecord, guardian.c.display_name, student.c.display_name)
+        .join(guardian, guardian.c.id == ConsentRecord.guardian_user_id)
+        .join(student, student.c.id == ConsentRecord.student_user_id)
+        .where(ConsentRecord.tenant_id == access.tenant.id)
+        .order_by(ConsentRecord.created_at.desc())
+        .limit(500)
+    )
+    if student_user_id is not None:
+        query = query.where(ConsentRecord.student_user_id == student_user_id)
+    allowed = _students_in_scope(db, access, Permission.TENANT_CONSENTS_READ)
+    if allowed is not None:
+        query = query.where(ConsentRecord.student_user_id.in_(allowed))
+    return [
+        ConsentRecordOut(
+            id=r.id,
+            student_user_id=r.student_user_id,
+            student_name=s_name,
+            guardian_user_id=r.guardian_user_id,
+            guardian_name=g_name,
+            consent_type=r.consent_type,
+            decision=r.decision,
+            policy_version=r.policy_version,
+            created_at=r.created_at,
+        )
+        for r, g_name, s_name in db.execute(query).all()
+    ]
 
 
 # --- Support access -------------------------------------------------------------------------

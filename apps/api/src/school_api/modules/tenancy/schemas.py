@@ -164,7 +164,57 @@ class GuardianRelationOut(BaseModel):
     student_user_id: uuid.UUID
     student_name: str
     relationship: str
-    status: str
+    status: Literal["pending", "active", "revoked"]
+    created_at: datetime
+    verified_at: datetime | None
+    verification_method: str | None
+
+
+VerificationMethod = Literal["in_person_documents", "school_records", "official_letter"]
+ConsentType = Literal["data_processing", "class_recording", "ai_tutoring", "media_publication"]
+
+
+class GuardianRelationVerify(BaseModel):
+    """Staff confirm the relation after checking evidence; how is recorded, not the documents."""
+
+    model_config = ConfigDict(extra="forbid")
+    method: VerificationMethod
+    note: Annotated[
+        str | None, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+    ] = None
+
+
+class ConsentDecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    consent_type: ConsentType
+    decision: Literal["granted", "withdrawn"]
+    # The policy version the guardian was shown; a stale page cannot record consent.
+    policy_version: Annotated[str, StringConstraints(min_length=1, max_length=32)]
+
+
+class ConsentStateOut(BaseModel):
+    consent_type: ConsentType
+    # "none": no guardian has decided yet; features treat it like withdrawn.
+    state: Literal["granted", "withdrawn", "none"]
+    decided_at: datetime | None
+    decided_by_me: bool
+
+
+class ChildConsentsOut(BaseModel):
+    student_user_id: uuid.UUID
+    policy_version: str
+    consents: list[ConsentStateOut]
+
+
+class ConsentRecordOut(BaseModel):
+    id: uuid.UUID
+    student_user_id: uuid.UUID
+    student_name: str
+    guardian_user_id: uuid.UUID
+    guardian_name: str
+    consent_type: ConsentType
+    decision: Literal["granted", "withdrawn"]
+    policy_version: str
     created_at: datetime
 
 

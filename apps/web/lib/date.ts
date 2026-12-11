@@ -1,8 +1,16 @@
 /**
- * The single place where instants become Persian (Jalali) text for the UI.
- * The backend stores and returns UTC ISO-8601; nothing else in the UI formats dates.
+ * The single place where instants become text for the UI: Jalali with Persian digits in the
+ * Persian interface, Gregorian in the English one (D-13). Typed dates are always Jalali, the
+ * school calendar. The backend stores and returns UTC ISO-8601; nothing else formats dates.
  */
+import { activeLocale } from "./i18n";
+
 export const DEFAULT_TIME_ZONE = "Asia/Tehran";
+
+/** Persian: Jalali calendar, Persian digits. English: Gregorian, e.g. "10 December 2026". */
+function displayLocale(): string {
+  return activeLocale() === "en" ? "en-GB-u-ca-gregory-nu-latn" : "fa-IR-u-ca-persian-nu-arabext";
+}
 
 function toDate(value: string | Date): Date {
   const d = typeof value === "string" ? new Date(value) : value;
@@ -12,7 +20,7 @@ function toDate(value: string | Date): Date {
 
 /** e.g. "۱۹ آذر ۱۴۰۵" */
 export function formatJalaliDate(value: string | Date, timeZone = DEFAULT_TIME_ZONE): string {
-  return new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-arabext", {
+  return new Intl.DateTimeFormat(displayLocale(), {
     timeZone,
     year: "numeric",
     month: "long",
@@ -22,7 +30,7 @@ export function formatJalaliDate(value: string | Date, timeZone = DEFAULT_TIME_Z
 
 /** e.g. "۱۹ آذر ۱۴۰۵، ۲۱:۲۱" in the given zone (24-hour clock). */
 export function formatJalaliDateTime(value: string | Date, timeZone = DEFAULT_TIME_ZONE): string {
-  return new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-arabext", {
+  return new Intl.DateTimeFormat(displayLocale(), {
     timeZone,
     year: "numeric",
     month: "long",
@@ -48,7 +56,9 @@ export function jalaliParts(
   return { year: get("year"), month: get("month"), day: get("day") };
 }
 
+/** Digits for display: Persian digits in the Persian interface, unchanged in English. */
 export function toPersianDigits(value: number | string): string {
+  if (activeLocale() === "en") return String(value);
   return String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)] ?? d);
 }
 

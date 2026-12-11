@@ -137,6 +137,25 @@ def openapi_document() -> str:
     return json.dumps(create_app().openapi(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
+def run_worker(once: bool = False) -> int:
+    """Runs as the application role, like the API: RLS applies to every job's work."""
+    import signal
+    import threading
+
+    from school_api.modules.imports import service as _imports  # noqa: F401  # registers handlers
+    from school_api.modules.jobs import service as jobs
+
+    make_session = get_sessionmaker()
+    if once:
+        print(f"Ran {jobs.run_pending(make_session)} job(s).")
+        return 0
+    stop = threading.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
+    jobs.run_forever(make_session, stop)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="school-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -147,7 +166,11 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("grant-app-role", help="Grant the runtime DB role access (run as owner)")
     g.add_argument("--role", required=True)
     sub.add_parser("seed-dev", help="Create fake demo data (development/test only)")
+    w = sub.add_parser("worker", help="Run background jobs (imports) until stopped")
+    w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
     args = parser.parse_args(argv)
+    if args.command == "worker":
+        return run_worker(once=args.once)
     if args.command == "bootstrap-admin":
         return bootstrap_admin(args.email, args.display_name)
     if args.command == "grant-app-role":

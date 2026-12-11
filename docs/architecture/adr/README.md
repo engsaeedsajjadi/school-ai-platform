@@ -16,3 +16,5 @@
 | [0009](0009-platform-operators-no-implicit-tenant-access.md) | اپراتور پلتفرم بدون دسترسی ضمنی به داده tenant | Accepted |
 | [0010](0010-mfa-totp.md) | ورود دومرحله‌ای TOTP و رمزنگاری راز | Accepted |
 | [0011](0011-time-bound-support-access.md) | دسترسی زمان‌دار پشتیبانی با اجازه tenant | Accepted |
+| [0012](0012-background-jobs-postgres-queue.md) | کارهای پس‌زمینه با صف PostgreSQL | Accepted |
+| [0013](0013-ui-kit-i18n-and-theming.md) | کیت رابط، دوزبانگی fa/en و حالت روشن/تیره | Accepted |

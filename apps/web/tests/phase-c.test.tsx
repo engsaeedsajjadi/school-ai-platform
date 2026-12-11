@@ -22,6 +22,10 @@ const user: User = {
   permissions: [],
   memberships: [],
   mfa_enabled: false,
+  must_change_password: false,
+  locale: "fa",
+  theme: "system",
+  phone: null,
 };
 
 describe("two-step login", () => {

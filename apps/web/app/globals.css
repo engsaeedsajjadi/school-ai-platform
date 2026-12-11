@@ -24,8 +24,30 @@
   --motion-fast: 120ms;
 }
 
+/* Dark tokens: chosen in the account menu, or following the system when no choice is made.
+   Listed twice: once for an explicit choice, once for following the system. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #111614;
+  --color-surface: #1a211f;
+  --color-surface-muted: #222b28;
+  --color-border: #33403c;
+  --color-text: #e8ece9;
+  --color-text-muted: #a3aeaa;
+  --color-primary: #5cc0b4;
+  --color-primary-strong: #82d6cb;
+  --color-on-primary: #08211e;
+  --color-accent: #e5895f;
+  --color-success: #6fcf97;
+  --color-danger: #f2a19b;
+  --color-danger-bg: #3a1d1b;
+  --color-focus: #8ab4ff;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --color-bg: #111614;
     --color-surface: #1a211f;
     --color-surface-muted: #222b28;
@@ -42,6 +64,10 @@
     --color-focus: #8ab4ff;
     --shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
   }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @theme inline {

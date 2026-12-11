@@ -3,6 +3,8 @@
  * an HttpOnly cookie the browser sends to /api/v1/auth/* (same origin via Next.js rewrites).
  */
 
+import type { Locale, Theme } from "./i18n";
+
 export type Membership = {
   tenant_id: string;
   tenant_name: string;
@@ -15,10 +17,14 @@ export type User = {
   id: string;
   email: string;
   display_name: string;
+  phone: string | null;
   platform_role: string | null;
   permissions: string[];
   memberships: Membership[];
   mfa_enabled: boolean;
+  must_change_password: boolean;
+  locale: Locale;
+  theme: Theme;
 };
 
 export type TokenResponse = {
@@ -98,8 +104,109 @@ export type GuardianRelation = {
   student_user_id: string;
   student_name: string;
   relationship: GuardianRelationship;
-  status: "active" | "revoked";
+  status: "pending" | "active" | "revoked";
   created_at: string;
+  verified_at: string | null;
+  verification_method: VerificationMethod | null;
+};
+
+export type VerificationMethod = "in_person_documents" | "school_records" | "official_letter";
+export type ConsentType = "data_processing" | "class_recording" | "ai_tutoring" | "media_publication";
+export type ConsentDecision = "granted" | "withdrawn";
+
+export type StudentProfile = { student_number: string | null; birth_date: string | null };
+export type TeacherProfile = { employee_number: string | null; specialty: string | null; qualification: string | null };
+export type PersonProfile = {
+  user_id: string;
+  display_name: string;
+  email: string;
+  phone: string | null;
+  roles: string[];
+  student: StudentProfile | null;
+  teacher: TeacherProfile | null;
+  can_edit: boolean;
+};
+
+export type ImportKind = "students" | "teachers";
+export type ImportStatus = "validating" | "validated" | "invalid" | "committing" | "committed" | "failed";
+
+export type ImportBatch = {
+  id: string;
+  school_id: string;
+  kind: ImportKind;
+  status: ImportStatus;
+  file_name: string;
+  total_rows: number;
+  valid_rows: number;
+  invalid_rows: number;
+  created_accounts: number;
+  linked_accounts: number;
+  error: string | null;
+  credentials_available: boolean;
+  created_by_me: boolean;
+  created_at: string;
+};
+
+export type ImportRow = {
+  row_number: number;
+  display_name: string | null;
+  email: string | null;
+  phone: string | null;
+  status: "valid" | "invalid" | "skipped" | "created" | "linked";
+  issues: string[];
+};
+
+export type ImportBatchDetail = ImportBatch & { rows: ImportRow[] };
+
+export type ChildConsents = {
+  student_user_id: string;
+  policy_version: string;
+  consents: { consent_type: ConsentType; state: ConsentDecision | "none"; decided_at: string | null; decided_by_me: boolean }[];
+};
+
+export type ConsentRecord = {
+  id: string;
+  student_user_id: string;
+  student_name: string;
+  guardian_user_id: string;
+  guardian_name: string;
+  consent_type: ConsentType;
+  decision: ConsentDecision;
+  policy_version: string;
+  created_at: string;
+};
+
+export type ReportCounts = {
+  students: number;
+  teachers: number;
+  classrooms: number;
+  enrollments: number;
+  unenrolled_students: number;
+  classrooms_without_teacher: number;
+  guardians_verified: number;
+  guardians_pending: number;
+};
+
+export type ReportOverview = {
+  generated_at: string;
+  tenant_wide: boolean;
+  totals: ReportCounts;
+  regions: {
+    region_id: string;
+    name: string;
+    kind: RegionKind;
+    parent_id: string | null;
+    school_count: number;
+    counts: ReportCounts;
+  }[];
+  schools: {
+    school_id: string;
+    name: string;
+    code: string;
+    region_id: string | null;
+    has_active_year: boolean;
+    counts: ReportCounts;
+  }[];
 };
 
 export type Child = {
@@ -202,7 +309,8 @@ async function toApiError(res: Response): Promise<ApiError> {
 async function send(path: string, init: RequestInit, withAuth: boolean): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
-  if (init.body !== undefined) headers.set("Content-Type", "application/json");
+  // FormData (file upload) sets its own multipart Content-Type with the boundary.
+  if (init.body !== undefined && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (withAuth && accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   try {
     return await fetch(`${BASE}${path}`, { ...init, headers, credentials: "same-origin" });
@@ -254,7 +362,7 @@ export function refreshSession(): Promise<TokenResponse | null> {
   return refreshInFlight;
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function authorised(path: string, init: RequestInit): Promise<Response> {
   let res = await send(path, init, true);
   if (res.status === 401 && accessToken !== null) {
     const refreshed = await refreshSession();
@@ -262,8 +370,18 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     else sessionLostListeners.forEach((listener) => listener());
   }
   if (!res.ok) throw await toApiError(res);
+  return res;
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await authorised(path, init);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** A file answer (spreadsheet template, CSV) with the same auth and refresh handling. */
+export async function requestFile(path: string, init: RequestInit = {}): Promise<Blob> {
+  return (await authorised(path, init)).blob();
 }
 
 export async function login(email: string, password: string): Promise<LoginResult> {
@@ -385,6 +503,13 @@ export const api = {
   bootstrapTenant: (input: TenantBootstrapInput) =>
     request<TenantBootstrapResult>("/platform/tenants", { method: "POST", body: JSON.stringify(input) }),
 
+  updateMe: (input: { display_name?: string; phone?: string | null; locale?: Locale; theme?: Theme }) =>
+    request<User>("/auth/me", { method: "PATCH", body: JSON.stringify(input) }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<User>("/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    }),
   totpSetup: () => request<TotpSetup>("/auth/mfa/totp/setup", { method: "POST" }),
   // Changing a factor needs the account password too, so a stolen session cannot do it.
   totpEnable: (code: string, password: string) =>
@@ -423,7 +548,53 @@ export const api = {
     request<GuardianRelation>(`${t(tenantId)}/guardian-relations/${encodeURIComponent(id)}/revoke`, {
       method: "POST",
     }),
+  verifyGuardianRelation: (tenantId: string, id: string, input: { method: VerificationMethod; note?: string }) =>
+    request<GuardianRelation>(`${t(tenantId)}/guardian-relations/${encodeURIComponent(id)}/verify`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   myChildren: (tenantId: string) => request<Child[]>(`${t(tenantId)}/my-children`),
+  childConsents: (tenantId: string, studentId: string) =>
+    request<ChildConsents>(`${t(tenantId)}/my-children/${encodeURIComponent(studentId)}/consents`),
+  recordConsent: (
+    tenantId: string,
+    studentId: string,
+    input: { consent_type: ConsentType; decision: ConsentDecision; policy_version: string },
+  ) =>
+    request<ChildConsents>(`${t(tenantId)}/my-children/${encodeURIComponent(studentId)}/consents`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  consentHistory: (tenantId: string) => request<ConsentRecord[]>(`${t(tenantId)}/consents`),
+  reportOverview: (tenantId: string) => request<ReportOverview>(`${t(tenantId)}/reports/overview`),
+  personProfile: (tenantId: string, userId: string) =>
+    request<PersonProfile>(`${t(tenantId)}/people/${encodeURIComponent(userId)}/profile`),
+  saveStudentProfile: (tenantId: string, userId: string, input: StudentProfile) =>
+    request<PersonProfile>(`${t(tenantId)}/people/${encodeURIComponent(userId)}/profile/student`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  saveTeacherProfile: (tenantId: string, userId: string, input: TeacherProfile) =>
+    request<PersonProfile>(`${t(tenantId)}/people/${encodeURIComponent(userId)}/profile/teacher`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  listImports: (tenantId: string) => request<ImportBatch[]>(`${t(tenantId)}/imports`),
+  getImport: (tenantId: string, id: string) =>
+    request<ImportBatchDetail>(`${t(tenantId)}/imports/${encodeURIComponent(id)}`),
+  uploadImport: (tenantId: string, input: { kind: ImportKind; schoolId: string; file: File }) => {
+    const form = new FormData();
+    form.append("kind", input.kind);
+    form.append("school_id", input.schoolId);
+    form.append("file", input.file);
+    return request<ImportBatch>(`${t(tenantId)}/imports`, { method: "POST", body: form });
+  },
+  commitImport: (tenantId: string, id: string) =>
+    request<ImportBatch>(`${t(tenantId)}/imports/${encodeURIComponent(id)}/commit`, { method: "POST" }),
+  importTemplate: (tenantId: string, kind: ImportKind) =>
+    requestFile(`${t(tenantId)}/imports/template?kind=${kind}`),
+  takeImportCredentials: (tenantId: string, id: string) =>
+    requestFile(`${t(tenantId)}/imports/${encodeURIComponent(id)}/credentials`, { method: "POST" }),
   listSupportGrants: (tenantId: string) => request<SupportGrant[]>(`${t(tenantId)}/support-grants`),
   createSupportGrant: (tenantId: string, input: SupportGrantInput) =>
     request<SupportGrant>(`${t(tenantId)}/support-grants`, { method: "POST", body: JSON.stringify(input) }),

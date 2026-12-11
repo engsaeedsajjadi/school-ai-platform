@@ -1,9 +1,13 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from school_api.core.security import MIN_PASSWORD_LENGTH
+
 Email = Annotated[EmailStr, Field(max_length=320)]
+Locale = Literal["fa", "en"]
+Theme = Literal["system", "light", "dark"]
 
 
 class LoginRequest(BaseModel):
@@ -24,10 +28,33 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str
+    phone: str | None
     platform_role: str | None
     permissions: list[str]
     memberships: list[MembershipOut]
     mfa_enabled: bool
+    must_change_password: bool
+    locale: Locale
+    theme: Theme
+
+
+class UserUpdate(BaseModel):
+    """Self-service: the name shown to others and the mobile number (null removes it)."""
+
+    model_config = ConfigDict(extra="forbid")
+    display_name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
+        | None
+    ) = None
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)] | None = None
+    locale: Locale | None = None
+    theme: Theme | None = None
+
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
+    new_password: Annotated[str, StringConstraints(min_length=MIN_PASSWORD_LENGTH, max_length=1024)]
 
 
 class TokenResponse(BaseModel):

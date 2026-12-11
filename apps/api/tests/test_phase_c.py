@@ -364,6 +364,16 @@ def test_teacher_cannot_manage_members(client: TestClient, world: World) -> None
 # --- Guardians -------------------------------------------------------------------------------
 
 
+def verify(client: TestClient, token: str, tenant_id: object, relation_id: str) -> None:
+    r = client.post(
+        tenant_url(tenant_id, f"/guardian-relations/{relation_id}/verify"),
+        json={"method": "in_person_documents"},
+        headers=auth(token),
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "active"
+
+
 @pytest.fixture
 def family(world: World, db: Session) -> dict[str, object]:
     parent = make_user(db, "parent@a.example.com")
@@ -391,8 +401,13 @@ def test_guardian_sees_only_linked_children(
         headers=auth(owner),
     )
     assert r.status_code == 201, r.text
+    assert r.json()["status"] == "pending"
     relation_id = r.json()["id"]
     token = login(client, "parent@a.example.com")
+    # A pending relation gives no access; staff verification does.
+    kids = client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json()
+    assert kids == []
+    verify(client, owner, world.tenant_a.id, relation_id)
     kids = client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json()
     assert [k["student_user_id"] for k in kids] == [str(world.student_a.id)]
     # the parent cannot manage relations or list members
@@ -424,8 +439,10 @@ def test_guardian_sees_only_linked_children(
         "relationship": "mother",
     }
     url = tenant_url(world.tenant_a.id, "/guardian-relations")
-    assert client.post(url, json=body, headers=auth(owner)).status_code == 201
+    again = client.post(url, json=body, headers=auth(owner))
+    assert again.status_code == 201
     assert client.post(url, json=body, headers=auth(owner)).status_code == 409
+    verify(client, owner, world.tenant_a.id, again.json()["id"])
     statuses = sorted(r["status"] for r in client.get(url, headers=auth(owner)).json())
     assert statuses == ["active", "revoked"]
     kids = client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json()
@@ -455,6 +472,7 @@ def test_school_scoped_guardian_sees_children_of_that_school_only(
             headers=auth(owner),
         )
         assert r.status_code == 201, r.text
+        verify(client, owner, world.tenant_a.id, r.json()["id"])
     token = login(client, "scoped-parent@a.example.com")
     kids = client.get(tenant_url(world.tenant_a.id, "/my-children"), headers=auth(token)).json()
     assert [(k["student_user_id"], k["school_ids"]) for k in kids] == [

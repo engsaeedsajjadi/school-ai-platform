@@ -58,9 +58,10 @@ from school_api.modules.tenancy.models import (
 API_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-battery-staple"
 TABLES = (
+    "student_profiles, teacher_profiles, import_rows, import_batches, background_jobs, "
     "teacher_assignments, enrollments, classrooms, subjects, fields, grade_levels, terms, "
-    "academic_years, support_access_grants, guardian_student_relations, memberships, schools, "
-    "regions, auth_sessions, audit_events, tenants, organizations, users"
+    "academic_years, support_access_grants, consent_records, guardian_student_relations, "
+    "memberships, schools, regions, auth_sessions, audit_events, tenants, organizations, users"
 )
 admin_engine: Engine = create_engine(ADMIN_URL)
 AdminSession = sessionmaker(bind=admin_engine, expire_on_commit=False)
@@ -109,9 +110,12 @@ def _clean_state() -> Iterator[None]:
     yield
     with admin_engine.begin() as conn:
         # The append-only trigger is lifted only for test cleanup, by the table owner.
-        conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_no_truncate"))
+        append_only = ("audit_events", "consent_records")
+        for table in append_only:
+            conn.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER {table}_no_truncate"))
         conn.execute(text(f"TRUNCATE {TABLES} CASCADE"))
-        conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_no_truncate"))
+        for table in append_only:
+            conn.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER {table}_no_truncate"))
     get_redis().flushdb()
 
 

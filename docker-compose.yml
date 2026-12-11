@@ -79,6 +79,20 @@ services:
       - "127.0.0.1:8000:8000"
     stop_grace_period: 25s
 
+  # Background jobs (imports; ADR-0012). Same image and database role as the API.
+  worker:
+    build: ./apps/api
+    command: ["school-api", "worker"]
+    environment:
+      <<: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+    stop_grace_period: 30s
+    restart: unless-stopped
+
   web:
     build:
       context: .

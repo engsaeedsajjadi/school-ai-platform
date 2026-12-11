@@ -5,7 +5,7 @@ read from SCHOOL_SEED_PASSWORD, so no credential lives in the repository.
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -139,6 +139,10 @@ def seed(db: Session, settings: Settings, password: str) -> Tenant:
                 guardian_user_id=users[guardian].id,
                 student_user_id=users[student].id,
                 relationship=relationship,
+                # Demo links are shown as already verified at the school office.
+                status="active",
+                verified_at=datetime.now(UTC),
+                verification_method="school_records",
             )
         )
     db.flush()

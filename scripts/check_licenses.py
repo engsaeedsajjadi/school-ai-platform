@@ -34,6 +34,8 @@ IGNORED_PACKAGES = {"school-api", "pip-licenses", "prettytable", "wcwidth"}
 ALIASES = {
     "MIT License": "MIT", "Apache Software License": "Apache-2.0", "BSD License": "BSD-3-Clause",
     "The Unlicense (Unlicense)": "Unlicense", "ISC License (ISCL)": "ISC",
+    # defusedxml: the PSF License Agreement, an allowed permissive license.
+    "PSFL": "PSF-2.0", "Python Software Foundation License": "PSF-2.0",
 }
 
 

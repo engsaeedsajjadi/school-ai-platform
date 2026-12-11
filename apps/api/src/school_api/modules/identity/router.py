@@ -1,14 +1,17 @@
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, Header, Request, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, error_responses, unauthorized
+from school_api.core.phone import normalize_phone
 from school_api.core.rate_limit import LoginLockedError, LoginRateLimiter
 from school_api.core.redis import get_redis
 from school_api.core.security import (
     decode_mfa_token,
+    hash_password,
     issue_access_token,
     issue_mfa_token,
     verify_password,
@@ -16,16 +19,22 @@ from school_api.core.security import (
 from school_api.db.session import get_db
 from school_api.modules.audit import service as audit
 from school_api.modules.identity import mfa, service
-from school_api.modules.identity.deps import Principal, get_principal
+from school_api.modules.identity.deps import (
+    Principal,
+    get_principal,
+    get_principal_allowing_password_change,
+)
 from school_api.modules.identity.models import AuthSession, User
 from school_api.modules.identity.schemas import (
     LoginRequest,
     MfaChallenge,
     MfaVerifyRequest,
+    PasswordChange,
     TokenResponse,
     TotpConfirm,
     TotpSetup,
     UserOut,
+    UserUpdate,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"], responses=error_responses(401, 403, 429, 503))
@@ -185,7 +194,7 @@ def refresh(
 @router.post("/logout", status_code=204)
 def logout(
     response: Response,
-    principal: Principal = Depends(get_principal),
+    principal: Principal = Depends(get_principal_allowing_password_change),
     db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> Response:
@@ -207,13 +216,87 @@ def logout(
 
 @router.get("/me", response_model=UserOut)
 def me(
-    principal: Principal = Depends(get_principal), db: Session = Depends(get_db, scope="function")
+    principal: Principal = Depends(get_principal_allowing_password_change),
+    db: Session = Depends(get_db, scope="function"),
 ) -> UserOut:
     return service.user_out(db, principal.user)
 
 
+@router.patch("/me", response_model=UserOut)
+def update_me(
+    body: UserUpdate,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db, scope="function"),
+) -> UserOut:
+    user = db.get(User, principal.user.id, with_for_update=True)
+    assert user is not None  # noqa: S101  # get_principal loaded it
+    changed: list[str] = []
+    if body.display_name is not None and body.display_name != user.display_name:
+        user.display_name = body.display_name
+        changed.append("display_name")
+    if "phone" in body.model_fields_set:
+        phone = None
+        if body.phone:
+            phone = normalize_phone(body.phone)
+            if phone is None:
+                raise AppError(
+                    422, "validation_error", "Not a valid mobile number", {"field": "phone"}
+                )
+        if phone != user.phone:
+            taken = phone is not None and db.scalar(
+                select(User.id).where(User.phone == phone, User.id != user.id)
+            )
+            if taken:
+                raise AppError(
+                    409, "conflict", "This number belongs to another account", {"field": "phone"}
+                )
+            user.phone = phone
+            changed.append("phone")
+    for field in ("locale", "theme"):
+        value = getattr(body, field)
+        if value is not None and value != getattr(user, field):
+            setattr(user, field, value)
+            changed.append(field)
+    if changed:
+        audit.record(
+            db,
+            "auth.profile_updated",
+            "success",
+            actor_user_id=user.id,
+            details={"fields": changed},
+        )
+    return service.user_out(db, user)
+
+
 def get_mfa_limiter(settings: Settings = Depends(get_settings)) -> mfa.MfaAttemptLimiter:
     return mfa.MfaAttemptLimiter(get_redis(), settings)
+
+
+@router.post("/password", response_model=UserOut)
+def change_password(
+    body: PasswordChange,
+    principal: Principal = Depends(get_principal_allowing_password_change),
+    db: Session = Depends(get_db, scope="function"),
+    limiter: mfa.MfaAttemptLimiter = Depends(get_mfa_limiter),
+) -> UserOut:
+    """Change the password with the current one. Wrong guesses count against the same
+    fail-closed per-user limiter as MFA codes, so a stolen access token cannot be used to
+    brute-force the password. Every other session of the user is signed out."""
+    limiter.reserve(principal.user.id)
+    user = db.get(User, principal.user.id, with_for_update=True)
+    assert user is not None  # noqa: S101  # get_principal loaded it
+    if not verify_password(user.password_hash, body.current_password):
+        audit.record(db, "auth.password_changed", "failure", actor_user_id=user.id)
+        db.commit()
+        raise AppError(422, "invalid_password", "The current password is not correct")
+    limiter.succeeded(user.id)
+    if verify_password(user.password_hash, body.new_password):
+        raise AppError(422, "password_unchanged", "Choose a password you have not used here")
+    user.password_hash = hash_password(body.new_password)
+    user.must_change_password = False
+    service.revoke_other_sessions(db, user.id, keep=principal.session_id)
+    audit.record(db, "auth.password_changed", "success", actor_user_id=user.id)
+    return service.user_out(db, user)
 
 
 @router.post("/mfa/verify", response_model=TokenResponse)

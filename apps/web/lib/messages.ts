@@ -1,5 +1,7 @@
-/** Persian user-facing messages, keyed by the API error code. */
-const byCode: Record<string, string> = {
+import { localized } from "./i18n";
+
+/** User-facing messages in both interface languages, keyed by the API error code. */
+const byCode = localized({
   unauthorized: "ایمیل یا رمز عبور درست نیست.",
   too_many_attempts: "تلاش‌های ناموفق زیاد بود. چند دقیقه بعد دوباره امتحان کنید.",
   service_unavailable: "سرویس موقتاً در دسترس نیست. کمی بعد دوباره امتحان کنید.",
@@ -12,15 +14,44 @@ const byCode: Record<string, string> = {
   invalid_password_or_code: "رمز عبور یا کد تأیید درست نیست، یا این کد قبلاً استفاده شده است.",
   mfa_required: "این کار به ورود دومرحله‌ای نیاز دارد. ابتدا تأیید دومرحله‌ای را فعال کنید و دوباره وارد شوید.",
   not_configured: "این قابلیت روی سرور پیکربندی نشده است. با مدیر سامانه تماس بگیرید.",
+  invalid_password: "رمز عبور فعلی درست نیست.",
+  password_unchanged: "رمز جدید باید با رمز فعلی فرق داشته باشد.",
+  password_change_required: "ابتدا رمز موقت خود را عوض کنید.",
+  file_too_large: "حجم فایل بیشتر از ۲ مگابایت است.",
+  not_xlsx: "فقط فایل اکسل با پسوند ‎.xlsx‎ پذیرفته می‌شود.",
+  credentials_gone: "رمزهای موقت قبلاً دریافت شده یا مهلت ۲۴ ساعته آن گذشته است.",
+  policy_outdated: "متن رضایت‌نامه به‌روز شده است. صفحه را دوباره بارگذاری کنید و متن جدید را بخوانید.",
   network_error: "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.",
   internal_error: "خطای غیرمنتظره‌ای رخ داد. کد پیگیری را به پشتیبانی بدهید.",
-};
+}, {
+  unauthorized: "The email or password is not correct.",
+  too_many_attempts: "Too many failed attempts. Try again in a few minutes.",
+  service_unavailable: "The service is temporarily unavailable. Try again shortly.",
+  forbidden: "You are not allowed to do this.",
+  not_found: "The requested item was not found.",
+  conflict: "This identifier is already registered.",
+  validation_error: "The information entered is not valid.",
+  csrf_check_failed: "The request was not valid. Reload the page.",
+  invalid_code: "The verification code is wrong or has already been used.",
+  invalid_password_or_code: "The password or verification code is wrong, or the code has already been used.",
+  mfa_required: "This action needs two-step sign-in. Turn on two-step verification first, then sign in again.",
+  not_configured: "This feature is not configured on the server. Contact your system administrator.",
+  invalid_password: "The current password is not correct.",
+  password_unchanged: "The new password must differ from the current one.",
+  password_change_required: "Change your temporary password first.",
+  file_too_large: "The file is larger than 2 MB.",
+  not_xlsx: "Only Excel files (.xlsx) are accepted.",
+  credentials_gone: "The temporary passwords were already downloaded or their 24-hour window has passed.",
+  policy_outdated: "The consent text has been updated. Reload the page and read the new text.",
+  network_error: "Could not reach the server. Check your internet connection.",
+  internal_error: "An unexpected error occurred. Give the reference code to support.",
+});
 
 export function messageFor(code: string): string {
   return byCode[code] ?? byCode.internal_error!;
 }
 
-export const roleLabels: Record<string, string> = {
+export const roleLabels = localized({
   platform_super_admin: "مدیر ارشد پلتفرم",
   organization_owner: "مالک سازمان",
   organization_admin: "مدیر سازمان",
@@ -35,7 +66,22 @@ export const roleLabels: Record<string, string> = {
   content_manager: "مدیر محتوا",
   auditor: "حسابرس",
   support_agent: "کارشناس پشتیبانی",
-};
+}, {
+  platform_super_admin: "Platform super admin",
+  organization_owner: "Organization owner",
+  organization_admin: "Organization admin",
+  school_admin: "School admin",
+  principal: "Principal",
+  academic_deputy: "Academic deputy",
+  regional_admin: "Regional admin",
+  teacher: "Teacher",
+  student: "Student",
+  parent_guardian: "Parent / guardian",
+  counselor: "Counselor",
+  content_manager: "Content manager",
+  auditor: "Auditor",
+  support_agent: "Support agent",
+});
 
 /** Roles a tenant admin can assign, in the order shown in forms. */
 export const tenantRoles = [
@@ -65,11 +111,15 @@ export const schoolScopedRoles = new Set<string>([
 /** Roles that belong to one region (and every school below it). */
 export const regionScopedRoles = new Set<string>(["regional_admin"]);
 
-export const regionKindLabels: Record<string, string> = {
+export const regionKindLabels = localized({
   province: "استان",
   region: "منطقه",
   district: "ناحیه",
-};
+}, {
+  province: "Province",
+  region: "Region",
+  district: "District",
+});
 
 /** The kind a region's parent must be (mirrors the API rule). */
 export const regionParentKind: Record<string, string | null> = {
@@ -78,21 +128,180 @@ export const regionParentKind: Record<string, string | null> = {
   district: "region",
 };
 
-export const yearStatusLabels: Record<string, string> = {
+export const yearStatusLabels = localized({
   planned: "برنامه‌ریزی‌شده",
   active: "فعال",
   archived: "بایگانی",
-};
+}, {
+  planned: "Planned",
+  active: "Active",
+  archived: "Archived",
+});
 
-export const enrollmentStatusLabels: Record<string, string> = {
+export const enrollmentStatusLabels = localized({
   active: "حاضر در کلاس",
   transferred: "منتقل‌شده",
   withdrawn: "خارج‌شده",
-};
+}, {
+  active: "In class",
+  transferred: "Transferred",
+  withdrawn: "Withdrawn",
+});
 
-export const relationshipLabels: Record<string, string> = {
+export const relationshipLabels = localized({
   mother: "مادر",
   father: "پدر",
   legal_guardian: "سرپرست قانونی",
   other: "سایر",
-};
+}, {
+  mother: "Mother",
+  father: "Father",
+  legal_guardian: "Legal guardian",
+  other: "Other",
+});
+
+export const relationStatusLabels = localized({
+  pending: "در انتظار تأیید",
+  active: "تأییدشده",
+  revoked: "لغوشده",
+}, {
+  pending: "Awaiting verification",
+  active: "Verified",
+  revoked: "Revoked",
+});
+
+export const verificationMethodLabels = localized({
+  in_person_documents: "بررسی حضوری مدارک",
+  school_records: "سوابق پرونده مدرسه",
+  official_letter: "نامه رسمی",
+}, {
+  in_person_documents: "Documents checked in person",
+  school_records: "School records",
+  official_letter: "Official letter",
+});
+
+/** What each consent covers, shown to the guardian before deciding (policy 2026-12-1). */
+export const consentTexts = localized({
+  data_processing: {
+    title: "پردازش اطلاعات آموزشی",
+    body: "ثبت و نگهداری اطلاعات آموزشی فرزند (کلاس، حضور، نمره و تکالیف) در سامانه مدرسه، فقط برای ارائه خدمات آموزشی.",
+  },
+  class_recording: {
+    title: "ضبط کلاس آنلاین",
+    body: "ضبط صدا و تصویر کلاس‌های آنلاینی که فرزند در آن حضور دارد، برای بازبینی دانش‌آموزان همان کلاس. ضبط بدون این رضایت برای فرزند شما انجام نمی‌شود.",
+  },
+  ai_tutoring: {
+    title: "دستیار آموزشی هوش مصنوعی",
+    body: "استفاده فرزند از دستیار آموزشی هوش مصنوعی. اطلاعات شناسایی فرزند به ارائه‌دهنده خارجی ارسال نمی‌شود.",
+  },
+  media_publication: {
+    title: "انتشار تصویر در فضای مدرسه",
+    body: "انتشار عکس یا ویدئوی فعالیت‌های مدرسه که فرزند در آن دیده می‌شود، فقط در فضای داخلی مدرسه.",
+  },
+}, {
+  data_processing: {
+    title: "Processing of educational data",
+    body: "Recording and keeping the child's educational data (class, attendance, grades and assignments) in the school system, only to provide educational services.",
+  },
+  class_recording: {
+    title: "Online class recording",
+    body: "Recording audio and video of online classes the child attends, for review by students of the same class. Without this consent your child is not recorded.",
+  },
+  ai_tutoring: {
+    title: "AI learning assistant",
+    body: "The child's use of the AI learning assistant. The child's identifying data is not sent to an external provider.",
+  },
+  media_publication: {
+    title: "Publishing images within the school",
+    body: "Publishing photos or videos of school activities in which the child appears, only inside the school's own space.",
+  },
+});
+
+export const consentStateLabels = localized({
+  granted: "رضایت داده شده",
+  withdrawn: "رضایت داده نشده",
+  none: "هنوز تصمیمی ثبت نشده",
+}, {
+  granted: "Consent given",
+  withdrawn: "Consent not given",
+  none: "No decision yet",
+});
+
+export const importStatusLabels = localized({
+  validating: "در حال بررسی",
+  validated: "آماده ثبت",
+  invalid: "نامعتبر",
+  committing: "در حال ثبت",
+  committed: "ثبت شد",
+  failed: "خطا در پردازش",
+}, {
+  validating: "Checking",
+  validated: "Ready to commit",
+  invalid: "Invalid",
+  committing: "Committing",
+  committed: "Committed",
+  failed: "Processing failed",
+});
+
+export const importKindLabels = localized({
+  students: "دانش‌آموزان",
+  teachers: "معلمان",
+}, {
+  students: "Students",
+  teachers: "Teachers",
+});
+
+export const importRowStatusLabels = localized({
+  valid: "معتبر",
+  invalid: "نامعتبر",
+  skipped: "نادیده (عضو است)",
+  created: "حساب جدید",
+  linked: "وصل به حساب موجود",
+}, {
+  valid: "Valid",
+  invalid: "Invalid",
+  skipped: "Skipped (already a member)",
+  created: "New account",
+  linked: "Linked to existing account",
+});
+
+/** Row issues and whole-file errors reported by the import validation. */
+export const importIssueLabels = localized({
+  name_required: "نام خالی است",
+  name_too_long: "نام بیش از ۲۰۰ نویسه است",
+  email_required: "ایمیل خالی است",
+  email_invalid: "ایمیل معتبر نیست",
+  email_duplicate_in_file: "این ایمیل در فایل تکراری است",
+  phone_invalid: "شماره موبایل معتبر نیست",
+  phone_duplicate_in_file: "این شماره در فایل تکراری است",
+  phone_taken: "این شماره برای حساب دیگری ثبت شده است",
+  account_disabled: "حساب این ایمیل غیرفعال است",
+  already_member: "قبلاً با همین نقش عضو است",
+  existing_account: "حساب موجود است؛ فقط نقش اضافه می‌شود",
+  not_xlsx: "فایل اکسل (‎.xlsx‎) معتبر نیست",
+  file_too_large: "فایل بیش از حد بزرگ است",
+  missing_columns: "ستون‌های «نام و نام خانوادگی» و «ایمیل» پیدا نشد",
+  empty_file: "فایل هیچ ردیفی ندارد",
+  too_many_rows: "بیش از ۲٬۰۰۰ ردیف؛ فایل را تقسیم کنید",
+  no_valid_rows: "هیچ ردیف معتبری ندارد",
+  processing_failed: "پردازش با خطا متوقف شد؛ دوباره بارگذاری کنید",
+}, {
+  name_required: "Name is empty",
+  name_too_long: "Name is longer than 200 characters",
+  email_required: "Email is empty",
+  email_invalid: "Email is not valid",
+  email_duplicate_in_file: "This email appears twice in the file",
+  phone_invalid: "Mobile number is not valid",
+  phone_duplicate_in_file: "This number appears twice in the file",
+  phone_taken: "This number belongs to another account",
+  account_disabled: "The account for this email is disabled",
+  already_member: "Already a member with this role",
+  existing_account: "Account exists; only the role is added",
+  not_xlsx: "Not a valid Excel (.xlsx) file",
+  file_too_large: "The file is too large",
+  missing_columns: "The \"Full name\" and \"Email\" columns were not found",
+  empty_file: "The file has no rows",
+  too_many_rows: "More than 2,000 rows; split the file",
+  no_valid_rows: "No valid rows",
+  processing_failed: "Processing stopped with an error; upload again",
+});
