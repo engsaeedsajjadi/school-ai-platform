@@ -36,6 +36,10 @@ class Permission(StrEnum):
     PLANNING_MANAGE = "academics.planning.manage"
     # Aggregate counts of the schools in scope (school, region, organization levels).
     REPORTS_READ = "reports.read"
+    # Learning content and learning paths of a whole school (phase 5).
+    LMS_CONTENT_MANAGE = "lms.content.manage"
+    # Author content for one's own classes: needs a teacher assignment (relationship check).
+    LMS_CONTENT_AUTHOR = "lms.content.author"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -76,6 +80,7 @@ _ACADEMIC_ADMIN = frozenset(
         Permission.TEACHING_ASSIGNMENTS_MANAGE,
         Permission.ROSTER_READ,
         Permission.PLANNING_MANAGE,
+        Permission.LMS_CONTENT_MANAGE,
     }
 )
 _ORG_ADMIN = (
@@ -124,7 +129,9 @@ _ACADEMIC_DEPUTY = frozenset(
 ) | (_ACADEMIC_ADMIN)
 # Teachers see the structure; their own classes and rosters come through relationship checks
 # (teacher_assignments), not through ROSTER_READ.
-_TEACHER = frozenset({Permission.TENANT_READ, Permission.ACADEMICS_READ})
+_TEACHER = frozenset(
+    {Permission.TENANT_READ, Permission.ACADEMICS_READ, Permission.LMS_CONTENT_AUTHOR}
+)
 
 TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     "organization_owner": _ORG_ADMIN,
@@ -149,7 +156,10 @@ TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     "counselor": frozenset(
         {Permission.TENANT_READ, Permission.ACADEMICS_READ, Permission.ROSTER_READ}
     ),
-    "content_manager": _READ,
+    # Manages the learning content of the school(s) in scope; no people or structure writes.
+    "content_manager": frozenset(
+        {Permission.TENANT_READ, Permission.ACADEMICS_READ, Permission.LMS_CONTENT_MANAGE}
+    ),
 }
 
 _SCHOOL_LEVEL_GRANTABLE = frozenset(

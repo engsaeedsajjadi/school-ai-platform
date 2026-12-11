@@ -16,7 +16,7 @@ MEMBERS_ALLOWED = {
     "academic_deputy",
     "auditor",
 }
-ACADEMICS_READ = MEMBERS_ALLOWED | {"teacher", "counselor"}
+ACADEMICS_READ = MEMBERS_ALLOWED | {"teacher", "counselor", "content_manager"}
 ACADEMICS_MANAGE = {
     "organization_owner",
     "organization_admin",
@@ -25,6 +25,9 @@ ACADEMICS_MANAGE = {
     "academic_deputy",
 }
 REGIONS_MANAGE = {"organization_owner", "organization_admin"}
+# Phase 5: content of the whole school; teachers author for their own classes.
+CONTENT_MANAGE = ACADEMICS_MANAGE | {"content_manager"}
+CONTENT_ACCESS = CONTENT_MANAGE | {"teacher"}
 
 
 @pytest.mark.parametrize("role", TENANT_ROLES)
@@ -68,5 +71,18 @@ def test_tenant_endpoints_by_role(role: str, client: TestClient, db: Session) ->
     assert client.get(f"{base}/my-timetable", headers=h).status_code == 200
     calendar = client.get(f"{sbase}/calendar?from=2027-01-01&to=2027-01-07", headers=h)
     assert calendar.status_code == 200, (role, calendar.text)
+    # Phase 5: content management needs a content permission; learning is open to members
+    # (what they see comes from their classes).
+    assert client.get(f"{sbase}/contents", headers=h).status_code == (
+        200 if role in CONTENT_ACCESS else 403
+    )
+    content = client.post(
+        f"{sbase}/contents", headers=h, json={"kind": "lesson", "title": "درس", "body": "متن"}
+    )
+    # A teacher without classes gets 422 (they must publish to one of their classes).
+    expected = 201 if role in CONTENT_MANAGE else 422 if role == "teacher" else 403
+    assert content.status_code == expected, (role, content.text)
+    assert client.get(f"{base}/learning/contents", headers=h).status_code == 200
+    assert client.get(f"{base}/sync/changes", headers=h).status_code == 200
     for path in ("/api/v1/platform/tenants",):
         assert client.get(path, headers=h).status_code == 403

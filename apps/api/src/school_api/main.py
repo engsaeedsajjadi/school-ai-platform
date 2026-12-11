@@ -7,6 +7,8 @@ from school_api.core.middleware import RequestContextMiddleware
 from school_api.modules.academics.router import router as academics_router
 from school_api.modules.identity.router import router as auth_router
 from school_api.modules.imports.router import router as imports_router
+from school_api.modules.lms.router import files_router
+from school_api.modules.lms.router import router as lms_router
 from school_api.modules.planning.router import router as planning_router
 from school_api.modules.platform.router import router as health_router
 from school_api.modules.profiles.router import router as profiles_router
@@ -36,6 +38,8 @@ def create_app() -> FastAPI:
         tenant_router,
         academics_router,
         planning_router,
+        lms_router,
+        files_router,
         imports_router,
         profiles_router,
         reports_router,

@@ -553,7 +553,11 @@ def update_course(db: Session, school: School, course_id: uuid.UUID, body: Cours
 
 
 def delete_course(db: Session, school: School, course_id: uuid.UUID) -> Course:
+    from school_api.modules.lms.service import course_in_use
+
     row = get_course(db, school, course_id)
+    if course_in_use(db, row.id):
+        raise _conflict("course_id", "Learning content or paths use this course")
     db.delete(row)
     db.flush()
     return row
@@ -632,8 +636,12 @@ def _renumber(db: Session, units: list[CurriculumUnit]) -> None:
 def delete_unit(
     db: Session, school: School, course_id: uuid.UUID, unit_id: uuid.UUID
 ) -> CurriculumUnit:
+    from school_api.modules.lms.service import unit_in_use
+
     course = get_course(db, school, course_id, lock=True)
     row = _unit(db, school, course, unit_id)
+    if unit_in_use(db, row.id):
+        raise _conflict("unit_id", "Learning content is filed under this unit")
     db.delete(row)
     db.flush()
     _renumber(db, list_units(db, school, course.id))

@@ -43,6 +43,20 @@ class Settings(BaseSettings):
     mfa_max_failures: int = Field(default=5, ge=1)
     support_grant_max_hours: int = Field(default=72, ge=1, le=720)
 
+    # S3-compatible object storage for learning content (phase 5, ADR-0015). Files never go
+    # in the database. Unset endpoint/bucket = uploads answer 503 storage_unavailable.
+    storage_endpoint_url: str | None = None
+    storage_region: str = "us-east-1"
+    storage_bucket: str | None = None
+    storage_access_key: SecretStr | None = None
+    storage_secret_key: SecretStr | None = None
+    content_max_upload_mb: int = Field(default=500, ge=1, le=5120)
+    # Lifetime of a signed file URL. A video keeps requesting ranges while it plays, so this
+    # bounds how long one URL can be used, not how long a download may take to start.
+    file_url_ttl_seconds: int = Field(default=3600, ge=60, le=6 * 3600)
+    # How long a device may keep a content file for offline use before it must re-check.
+    offline_ttl_days: int = Field(default=14, ge=1, le=60)
+
     log_level: str = "INFO"
 
     @model_validator(mode="after")
