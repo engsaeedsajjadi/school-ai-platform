@@ -3,6 +3,8 @@
 # environment. Not for production: see deploy/ and docs/operations for real deployments.
 set -eu
 dir=$(mktemp -d)
+# The image runs as a non-root user: it must be able to enter the folder and read the file.
+chmod 755 "$dir"
 printf '{"identities":[{"name":"school","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' \
   "$SCHOOL_STORAGE_ACCESS_KEY" "$SCHOOL_STORAGE_SECRET_KEY" > "$dir/s3.json"
 chmod 644 "$dir/s3.json"
