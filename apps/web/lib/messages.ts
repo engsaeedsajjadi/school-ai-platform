@@ -8,6 +8,7 @@ const byCode = localized({
   forbidden: "اجازه انجام این کار را ندارید.",
   not_found: "مورد درخواستی پیدا نشد.",
   conflict: "این شناسه قبلاً ثبت شده است.",
+  schedule_conflict: "این زنگ با زنگ دیگری از همین برنامه تداخل دارد.",
   validation_error: "اطلاعات واردشده معتبر نیست.",
   csrf_check_failed: "درخواست نامعتبر بود. صفحه را دوباره بارگذاری کنید.",
   invalid_code: "کد تأیید درست نیست یا قبلاً استفاده شده است.",
@@ -30,6 +31,7 @@ const byCode = localized({
   forbidden: "You are not allowed to do this.",
   not_found: "The requested item was not found.",
   conflict: "This identifier is already registered.",
+  schedule_conflict: "This period overlaps another period of the same schedule.",
   validation_error: "The information entered is not valid.",
   csrf_check_failed: "The request was not valid. Reload the page.",
   invalid_code: "The verification code is wrong or has already been used.",
@@ -305,3 +307,24 @@ export const importIssueLabels = localized({
   no_valid_rows: "No valid rows",
   processing_failed: "Processing stopped with an error; upload again",
 });
+
+/** Iranian week order: index 0 = Saturday. */
+export const weekdayLabels = localized(
+  { "0": "شنبه", "1": "یکشنبه", "2": "دوشنبه", "3": "سه‌شنبه", "4": "چهارشنبه", "5": "پنجشنبه", "6": "جمعه" },
+  { "0": "Saturday", "1": "Sunday", "2": "Monday", "3": "Tuesday", "4": "Wednesday", "5": "Thursday", "6": "Friday" },
+);
+
+export const scheduleStatusLabels = localized(
+  { draft: "پیش‌نویس", active: "فعال", archived: "بایگانی" },
+  { draft: "Draft", active: "Active", archived: "Archived" },
+);
+
+export const conflictKindLabels = localized(
+  { classroom: "همان کلاس", teacher: "همان معلم", room: "همان مکان" },
+  { classroom: "same class", teacher: "same teacher", room: "same room" },
+);
+
+export const holidayKindLabels = localized(
+  { official: "رسمی", school: "مدرسه" },
+  { official: "Official", school: "School" },
+);

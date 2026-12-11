@@ -32,6 +32,8 @@ class Permission(StrEnum):
     ENROLLMENTS_MANAGE = "academics.enrollments.manage"
     TEACHING_ASSIGNMENTS_MANAGE = "academics.assignments.manage"
     ROSTER_READ = "academics.roster.read"
+    # Weekly schedules, holidays, courses and curriculum units (phase 4).
+    PLANNING_MANAGE = "academics.planning.manage"
     # Aggregate counts of the schools in scope (school, region, organization levels).
     REPORTS_READ = "reports.read"
 
@@ -73,6 +75,7 @@ _ACADEMIC_ADMIN = frozenset(
         Permission.ENROLLMENTS_MANAGE,
         Permission.TEACHING_ASSIGNMENTS_MANAGE,
         Permission.ROSTER_READ,
+        Permission.PLANNING_MANAGE,
     }
 )
 _ORG_ADMIN = (

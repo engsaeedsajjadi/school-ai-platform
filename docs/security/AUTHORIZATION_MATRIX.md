@@ -33,6 +33,12 @@
 | `POST …/classrooms/{cid}/enrollments`، `POST …/enrollments/{eid}/transfer`، `…/withdraw` | `academics.enrollments.manage` + scope | 401 | **404** | 403 + audit |
 | `POST/DELETE …/teacher-assignments` | `academics.assignments.manage` + scope | 401 | **404** | 403 + audit |
 | `GET /tenants/{id}/reports/overview` | `reports.read`؛ فقط شمارش‌های تجمیعی مدارس در scope (بدون نام یا شناسه افراد)؛ منطقه فقط وقتی گزارش می‌شود که همه مدارس زیرشاخه‌اش در scope باشند | 401 | **404** | 403 |
+| `GET /schools/{sid}/schedules`، `…/schedules/{id}/entries`، `/holidays`، `/courses`، `…/courses/{cid}/units` | `academics.read` + مدرسه در scope | 401 | **404** | 403 |
+| `POST/PATCH/DELETE` برنامه‌ها، زنگ‌ها، تعطیلات مدرسه، دوره‌ها و سرفصل‌ها؛ `PUT …/units/order` | `academics.planning.manage` + scope | 401 | **404** | 403 + audit |
+| `GET /tenants/{id}/holidays` | `tenant.read` (تعطیلات سراسری) | 401 | **404** | 403 |
+| `POST/DELETE /tenants/{id}/holidays` | `academics.planning.manage` با scope **کل tenant** (مدیر مدرسه: 403) | 401 | **404** | 403 + audit |
+| `GET /schools/{sid}/calendar` | `tenant.read` + عضویت در همان مدرسه (یا `academics.read` در آن)؛ دانش‌آموز و ولی هم می‌بینند؛ حداکثر ۹۲ روز | 401 | **404** | 404 |
+| `GET /tenants/{id}/my-timetable` | `tenant.read`؛ فقط زنگ‌های برنامه **فعال** که کاربر معلم آن است یا در کلاسش ثبت‌نام فعال دارد؛ برنامه نیمسالی فقط در بازه نیمسال | 401 | **404** | — |
 | `GET /tenants/{id}/my-classes` | `tenant.read`؛ فقط کلاس‌هایی که کاربر درس می‌دهد یا در آن ثبت‌نام فعال دارد (سال غیر بایگانی) | 401 | **404** | — |
 
 ## نقش ← permission
@@ -56,17 +62,19 @@
 
 ## نقش ← permissionهای آموزشی (فاز 3a)
 
-ستون‌ها: AR = `academics.read`، AM = `academics.manage`، EM = `academics.enrollments.manage`، TA = `academics.assignments.manage`، RR = `academics.roster.read`، RG = `tenant.regions.manage`.
+ستون‌ها: AR = `academics.read`، AM = `academics.manage`، EM = `academics.enrollments.manage`، TA = `academics.assignments.manage`، RR = `academics.roster.read`، PM = `academics.planning.manage` (فاز 4)، RG = `tenant.regions.manage`.
 
-| نقش | AR | AM | EM | TA | RR | RG |
-|---|---|---|---|---|---|---|
-| organization_owner، organization_admin | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| school_admin، principal، academic_deputy (مدرسه خود) | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ |
-| regional_admin (مدارس منطقه) | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ |
-| auditor | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ |
-| counselor (مدرسه خود) | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ |
-| teacher (مدرسه خود) | ✓ | ✗ | ✗ | ✗ | فقط کلاس‌های تخصیص‌یافته (رابطه) | ✗ |
-| student، parent_guardian، content_manager | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| نقش | AR | AM | EM | TA | RR | PM | RG |
+|---|---|---|---|---|---|---|---|
+| organization_owner، organization_admin | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (تعطیلات سراسری هم) | ✓ |
+| school_admin، principal، academic_deputy (مدرسه خود) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (فقط مدرسه خود) | ✗ |
+| regional_admin (مدارس منطقه) | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| auditor | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| counselor (مدرسه خود) | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| teacher (مدرسه خود) | ✓ | ✗ | ✗ | ✗ | فقط کلاس‌های تخصیص‌یافته (رابطه) | ✗ | ✗ |
+| student، parent_guardian، content_manager | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+
+برنامه شخصی (`my-timetable`) و تقویم مدرسه برای معلم و دانش‌آموز از راه رابطه و عضویت باز است، نه از راه `academics.read`.
 
 دانش‌آموز فقط از `my-classes` کلاس خود را می‌بیند و هرگز فهرست کلاس را نمی‌خواند. `tenant.regions.manage` و همه permissionهای نوشتنی آموزشی (AM، EM، TA) جزو permissionهای مدیریتی‌اند و در صورت فعال بودن سیاست، MFA می‌خواهند؛ خواندن (AR، RR) بدون MFA مجاز است.
 

@@ -53,5 +53,20 @@ def test_tenant_endpoints_by_role(role: str, client: TestClient, db: Session) ->
     )
     assert region.status_code == (201 if role in REGIONS_MANAGE else 403), region.text
     assert client.get(f"{base}/my-classes", headers=h).status_code == 200
+    # Phase 4: planning is written by academic managers; schedules read like the structure;
+    # the calendar and one's own timetable are open to every member of the school.
+    sbase = f"{base}/schools/{school.id}"
+    assert client.get(f"{sbase}/schedules", headers=h).status_code == (
+        200 if role in ACADEMICS_READ else 403
+    )
+    holiday = client.post(
+        f"{sbase}/holidays",
+        headers=h,
+        json={"name": "تعطیل", "starts_on": "2027-01-01", "ends_on": "2027-01-01"},
+    )
+    assert holiday.status_code == (201 if role in ACADEMICS_MANAGE else 403), holiday.text
+    assert client.get(f"{base}/my-timetable", headers=h).status_code == 200
+    calendar = client.get(f"{sbase}/calendar?from=2027-01-01&to=2027-01-07", headers=h)
+    assert calendar.status_code == 200, (role, calendar.text)
     for path in ("/api/v1/platform/tenants",):
         assert client.get(path, headers=h).status_code == 403

@@ -86,6 +86,7 @@ class Term(SchoolOwned, Base):
     __table_args__ = (
         _school_fk(),
         _parent_fk("academic_year_id", "academic_years"),
+        UniqueConstraint("tenant_id", "school_id", "id", name="uq_terms_scope_id"),
         UniqueConstraint("academic_year_id", "name"),
         CheckConstraint("ends_on > starts_on", name="dates_ordered"),
     )
@@ -210,6 +211,16 @@ class TeacherAssignment(SchoolOwned, Base):
         _parent_fk("classroom_id", "classrooms"),
         _parent_fk("subject_id", "subjects"),
         UniqueConstraint("classroom_id", "subject_id", "teacher_user_id"),
+        # Target of schedule_entries' composite key, so a timetable slot always carries the
+        # classroom and teacher of its assignment (phase 4 conflict constraints use them).
+        UniqueConstraint(
+            "tenant_id",
+            "school_id",
+            "id",
+            "classroom_id",
+            "teacher_user_id",
+            name="uq_teacher_assignments_scope_slot",
+        ),
         Index("ix_teacher_assignments_teacher", "teacher_user_id"),
     )
 

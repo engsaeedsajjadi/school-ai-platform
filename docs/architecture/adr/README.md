@@ -18,3 +18,4 @@
 | [0011](0011-time-bound-support-access.md) | دسترسی زمان‌دار پشتیبانی با اجازه tenant | Accepted |
 | [0012](0012-background-jobs-postgres-queue.md) | کارهای پس‌زمینه با صف PostgreSQL | Accepted |
 | [0013](0013-ui-kit-i18n-and-theming.md) | کیت رابط، دوزبانگی fa/en و حالت روشن/تیره | Accepted |
+| [0014](0014-timetable-conflicts-in-the-database.md) | تداخل برنامه هفتگی در خود پایگاه داده رد می‌شود | Accepted |

@@ -105,3 +105,42 @@ export function jalaliInputValue(isoDate: string): string {
   const p = jalaliParts(new Date(`${isoDate}T00:00:00Z`), "UTC");
   return `${p.year}/${String(p.month).padStart(2, "0")}/${String(p.day).padStart(2, "0")}`;
 }
+
+/** The Jalali month that contains `value` (default: now, in the school's time zone). */
+export function jalaliMonthOf(value: string | Date = new Date(), timeZone = DEFAULT_TIME_ZONE): { year: number; month: number } {
+  const p = jalaliParts(value, timeZone);
+  return { year: p.year, month: p.month };
+}
+
+/** One Jalali month step forward or back. */
+export function shiftJalaliMonth(m: { year: number; month: number }, delta: number): { year: number; month: number } {
+  const index = m.year * 12 + (m.month - 1) + delta;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** First and last day of a Jalali month as API dates ("YYYY-MM-DD"). */
+export function jalaliMonthRange(year: number, month: number): { from: string; to: string } {
+  const from = jalaliToIsoDate(year, month, 1);
+  const last = [31, 30, 29].map((d) => jalaliToIsoDate(year, month, d)).find((d) => d !== null);
+  if (!from || !last) throw new RangeError(`Invalid Jalali month: ${year}/${month}`);
+  return { from, to: last };
+}
+
+/** e.g. "آذر ۱۴۰۵" (in English "Azar 1405 AP"): the school calendar is Jalali in both. */
+export function formatJalaliMonth(year: number, month: number): string {
+  const locale = activeLocale() === "en" ? "en-u-ca-persian-nu-latn" : "fa-IR-u-ca-persian-nu-arabext";
+  const { from } = jalaliMonthRange(year, month);
+  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", year: "numeric", month: "long" }).format(
+    new Date(`${from}T00:00:00Z`),
+  );
+}
+
+/** The Jalali day of the month of an API date, with display digits. */
+export function jalaliDayOfMonth(isoDate: string): string {
+  return toPersianDigits(jalaliParts(new Date(`${isoDate}T00:00:00Z`), "UTC").day);
+}
+
+/** "07:30" with display digits ("۰۷:۳۰" in Persian). */
+export function formatClock(clock: string): string {
+  return toPersianDigits(clock);
+}

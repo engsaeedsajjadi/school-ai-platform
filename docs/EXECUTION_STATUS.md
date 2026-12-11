@@ -1,8 +1,45 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-11 (UTC)
-Branch فاز جاری: `feat/phase-3b-school-management` (PR #4، روی PR #3 ← #2 ← #1)
-فاز جاری: **3 — School Management** با 3a (PR #3) و 3b (PR #4) کامل شد و آماده بازبینی است. فاز بعد: 4 (LMS). نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-4-academic-planning` (PR #5، روی PR #4 ← #3 ← #2 ← #1)
+فاز جاری: **4 — Academic Planning** پیاده و تست شد و آماده بازبینی است (فاز 3 در PR #3 و #4). فاز بعد: 5 (LMS و آفلاین). نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 4 — آنچه ساخته شد
+
+| بخش | محتوا |
+|---|---|
+| برنامه هفتگی (D-27، ADR-0014) | `schedules` برای یک سال یا نیمسال، چند پیش‌نویس و فقط یک برنامه فعال (فعال‌کردن، قبلی را بایگانی می‌کند؛ بایگانی فقط‌خواندنی). `schedule_entries` روی تخصیص معلم (کلاس + درس + معلم)، روز هفته شمسی و ساعت شروع/پایان و مکان. |
+| تشخیص تداخل | سه exclusion constraint با `btree_gist` تداخل همان کلاس، همان معلم و همان مکان را در پایگاه داده رد می‌کنند؛ API پیش از درج، زنگ‌های متداخل را با `409 schedule_conflict` و نوع تداخل برمی‌گرداند. زنگ‌های پشت‌سرهم مجازند. تخصیصی که زنگ دارد حذف نمی‌شود. |
+| تعطیلات (D-29) | سطح مدرسه و سراسری tenant؛ تعطیلی سراسری فقط با مجوز برنامه‌ریزی در کل tenant. |
+| تقویم (D-28) | `GET …/calendar` روز به روز: روز هفته (شنبه = ۰)، جمعه تعطیل، تعطیلات، نیمسال، روز آموزشی؛ برای همه اعضای مدرسه (دانش‌آموز و ولی هم). UI ماه شمسی را با ارقام فارسی نشان می‌دهد. |
+| برنامه شخصی | `GET /my-timetable` برای معلم و دانش‌آموز از برنامه‌های **فعال**؛ برنامه نیمسالی فقط در بازه نیمسال (منطقه زمانی مدرسه). |
+| دوره و سرفصل (D-30) | `courses` (درس × پایه × سال) و `curriculum_units` با ترتیب پیوسته (افزودن به انتها، جابه‌جایی، حذف با شماره‌گذاری دوباره). |
+| مجوز | `academics.planning.manage` برای مدیر سازمان، مدیر مدرسه، مدیر آموزشگاه و معاون آموزشی؛ خواندن با `academics.read`. همه نوشتن‌ها audit می‌شوند. |
+| داده | migration 0008 (پنج جدول، RLS اجباری، قیدهای یکتای ترکیبی جدید روی `terms` و `teacher_assignments`)؛ تست عمومی RLS برای همه جدول‌های دارای `tenant_id`. |
+| وب | بخش «برنامه‌ریزی آموزشی»: برنامه‌ها و زنگ‌ها با نمای روزهای هفته و فیلتر کلاس، نمایش زنگ متداخل، تعطیلات با تاریخ شمسی، تقویم ماهانه شمسی، دوره‌ها و سرفصل‌ها با جابه‌جایی؛ بخش «برنامه هفتگی من» برای معلم و دانش‌آموز. ورود ساعت با ارقام فارسی هم پذیرفته می‌شود. |
+
+## فاز 4 — نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-11)
+
+| بررسی | نتیجه |
+|---|---|
+| pytest (PostgreSQL واقعی، نقش غیرمدیر با RLS) | ۲۰۷ تست پاس (۲۰ تست جدید فاز 4، به‌علاوه ماتریس مجوز برای همه نقش‌ها) |
+| ruff، ruff format، mypy (src و tests) | تمیز |
+| alembic upgrade / check / downgrade 0007 / upgrade | موفق؛ `alembic check` بدون تفاوت |
+| Vitest | ۷۰ تست در ۱۲ فایل پاس (۸ تست جدید، با axe) |
+| tsc، ESLint | تمیز |
+| Playwright E2E (پایگاه داده تازه، دسکتاپ و موبایل) | ۱۶ از ۱۶ پاس؛ سناریوی جدید: ساخت برنامه، رد زنگ متداخل با نمایش «همان معلم»، فعال‌سازی، تعطیلی با تاریخ شمسی، دوره و جابه‌جایی سرفصل، برنامه شخصی معلم (هر دو کلاس) و دانش‌آموز (فقط کلاس خود) |
+| gitleaks | بدون نشتی |
+| وابستگی جدید | هیچ بسته جدیدی؛ فقط افزونه `btree_gist` از contrib خود PostgreSQL (PostgreSQL License) |
+
+## فاز 4 — Done / Not Done
+
+- Done: برنامه هفتگی واقعی ثبت و مشاهده می‌شود (کادر، معلم، دانش‌آموز)؛ تداخل کلاس، معلم و مکان شناسایی و رد می‌شود (API و پایگاه داده)؛ تاریخ‌ها و تقویم شمسی درست نمایش داده می‌شوند؛ تعطیلات، تقویم، دوره‌ها و سرفصل‌ها.
+- Not Done (آگاهانه، D-31): برنامه فرزند برای ولی (فاز 8)، تداخل معلم بین دو مدرسه، الگوی زنگ ثابت مدرسه، تنظیم آخر هفته برای هر مدرسه (D-28)، فهرست آماده تعطیلات رسمی (D-29).
+
+## فاز 4 — ریسک‌ها و تصمیم‌های باز
+
+- تست E2E «زبان و تم» زیر بار موازی دو بار خطای contrast گرفت و در اجرای جداگانه و اجرای کامل بعدی پاس شد؛ احتمالاً نمونه‌برداری axe در میانه transition رنگ است. زیر نظر است.
+- همه تصمیم‌های این فاز «Assumed» هستند (D-27 تا D-31) و با تأیید مالک محصول «Decided» می‌شوند.
 
 ## فاز 3b — آنچه ساخته شد
 
@@ -231,7 +268,7 @@ Not Done (صریح):
 | 1 — Foundation | monorepo، web، API، PostgreSQL، Redis/Valkey، Compose، Alembic، logging، health، CI | TESTED (CI سبز) | #1 | Worker، MinIO و Monitoring در Compose هنگام نیاز (فاز 3، 5، 13)؛ shared types در فاز 11 (D-10) |
 | 2 — Identity & Multi-Tenancy | users، organizations، memberships، roles، permissions، session، tenant context، RLS، audit | TESTED | `feat/phase-c-identity-tenancy` / #2 | نقش‌های `regional_admin` و `academic_deputy` (D-02)، فیلد تلفن (D-08) ← فاز 3 |
 | 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | TESTED محلی (3a و 3b) | PR #3 (3a)، PR #4 (3b) | — |
-| 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | NOT STARTED | | |
+| 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | TESTED محلی | `feat/phase-4-academic-planning` / PR #5 | برنامه فرزند برای ولی (فاز 8)، موارد D-31 |
 | 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، MinIO + signed URL، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | NOT STARTED | | |
 | 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | NOT STARTED | | |
 | 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | NOT STARTED | | |

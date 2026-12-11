@@ -29,7 +29,7 @@ def test_downgrade_and_upgrade_roundtrip() -> None:
     command.upgrade(cfg, "head")
     _ensure_app_role()  # tables were re-created: grant the app role again
     with get_engine().connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0007"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0008"
 
 
 def test_upgrade_backfills_school_for_v1_school_roles() -> None:

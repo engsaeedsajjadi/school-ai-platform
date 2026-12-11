@@ -530,6 +530,11 @@ def delete_assignment(db: Session, school: School, assignment_id: uuid.UUID) -> 
     )
     if row is None:
         raise not_found("assignment")
+    # Local import: planning depends on academics, not the other way round at import time.
+    from school_api.modules.planning.service import assignment_is_scheduled
+
+    if assignment_is_scheduled(db, school, row.id):
+        raise _conflict("assignment_id", "This assignment has timetable entries; remove them first")
     db.delete(row)
     db.flush()
     return row

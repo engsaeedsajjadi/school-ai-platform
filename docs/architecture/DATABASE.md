@@ -1,6 +1,6 @@
 # Database (PostgreSQL 16)
 
-منبع حقیقت: مدل‌های SQLAlchemy در `apps/api/src/school_api/modules/*/models.py` و migrationهای `apps/api/migrations/versions/` (`0001` تا `0003`). تست `test_models_match_migrations` تضمین می‌کند این دو از هم جدا نشوند.
+منبع حقیقت: مدل‌های SQLAlchemy در `apps/api/src/school_api/modules/*/models.py` و migrationهای `apps/api/migrations/versions/` (`0001` تا `0008`). تست `test_models_match_migrations` تضمین می‌کند این دو از هم جدا نشوند.
 
 ## اصول
 - **مرز داده = tenant** (ADR-0003). هر جدول tenant-owned ستون `tenant_id` دارد و RLS (ENABLE + FORCE) با شرط `tenant_id = current_setting('app.tenant_id')` روی آن فعال است. API با نقشی اجرا می‌شود که NOSUPERUSER و NOBYPASSRLS است.
@@ -8,7 +8,7 @@
 - **تاریخچه حذف نمی‌شود**: ثبت‌نام با `status` و `ended_at` بسته می‌شود؛ `audit_events` فقط قابل افزودن است (trigger).
 - زمان‌ها `timestamptz` در UTC؛ تاریخ‌های تقویمی (شروع/پایان سال و نیمسال) نوع `date` میلادی‌اند و فقط در UI شمسی نمایش داده می‌شوند.
 
-## ERD (فاز 3a)
+## ERD (فاز 3a و 4)
 
 ```mermaid
 erDiagram
@@ -38,6 +38,16 @@ erDiagram
     classrooms ||--o{ teacher_assignments : has
     subjects ||--o{ teacher_assignments : has
     users ||--o{ teacher_assignments : "teacher"
+    academic_years ||--o{ schedules : has
+    terms ||--o{ schedules : "optional"
+    schedules ||--o{ schedule_entries : has
+    teacher_assignments ||--o{ schedule_entries : "class + subject + teacher"
+    tenants ||--o{ holidays : "tenant-wide"
+    schools ||--o{ holidays : "school"
+    academic_years ||--o{ courses : has
+    subjects ||--o{ courses : has
+    grade_levels ||--o{ courses : has
+    courses ||--o{ curriculum_units : "ordered"
 ```
 
 ## قیدهای مهم
@@ -53,9 +63,14 @@ erDiagram
 | `classrooms` | ظرفیت ۱ تا ۲۰۰، نام یکتا در سال | |
 | `enrollments` | `(status = 'active') = (ended_at IS NULL)`، index یکتای جزئی «یک ثبت‌نام فعال برای هر دانش‌آموز در هر سال» | D-25؛ ظرفیت با قفل ردیف کلاس (`SELECT … FOR UPDATE`) کنترل می‌شود |
 | `teacher_assignments` | یکتا `(classroom, subject, teacher)` | |
+| `schedules` | index یکتای جزئی «یک برنامه فعال در هر سال و نیمسال» (`COALESCE(term_id, nil)`) | D-27 |
+| `schedule_entries` | FK ترکیبی `(tenant, school, teacher_assignment_id, classroom_id, teacher_user_id)` به تخصیص؛ سه **exclusion constraint** با `btree_gist`: هم‌پوشانی `int4range(start_minute, end_minute)` در یک روز برای همان کلاس، همان معلم یا همان مکان رد می‌شود | ADR-0014؛ بازه‌ها نیم‌باز‌اند، پس زنگ‌های پشت‌سرهم تداخل ندارند |
+| `holidays` | `ends_on >= starts_on`، حداکثر ۶۲ روز؛ `school_id` خالی یعنی همه مدارس tenant | D-29 |
+| `courses` | یکتا `(academic_year, subject, grade_level)` | D-30 |
+| `curriculum_units` | یکتا `(course_id, position)` **DEFERRABLE INITIALLY DEFERRED** تا جابه‌جایی ترتیب در یک تراکنش ممکن باشد | |
 
 ## RLS
-جدول‌های دارای RLS: `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002) و `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003). هنوز بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003).
+جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003).
 
 ## Migration
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).

@@ -30,6 +30,7 @@ import { assignableSchools, validateMember, validateSchool, validateSupportGrant
 import { AcademicsSection } from "./AcademicsSection";
 import { ChildrenSection, ConsentHistorySection, GuardiansSection } from "./GuardiansSection";
 import { ImportsSection } from "./ImportsSection";
+import { MyTimetableSection, PlanningSection } from "./PlanningSection";
 import { ProfilePanel } from "./ProfilePanel";
 import { ReportsSection } from "./ReportsSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
@@ -88,6 +89,9 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       {a.roles.some((r) => r === "teacher" || r === "student") ? (
         <MyClassesSection tenantId={tenantId} schools={schoolList} />
       ) : null}
+      {a.roles.some((r) => r === "teacher" || r === "student") ? (
+        <MyTimetableSection tenantId={tenantId} schools={schoolList} />
+      ) : null}
       {can("tenant.regions.manage") || (regions.kind === "ok" && regions.data.length > 0 && can("tenant.members.manage")) ? (
         <RegionsSection
           tenantId={tenantId}
@@ -109,6 +113,9 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
           }}
           membersVersion={membersVersion}
         />
+      ) : null}
+      {can("academics.read") ? (
+        <PlanningSection tenantId={tenantId} schools={schoolList} canManage={can("academics.planning.manage")} />
       ) : null}
       {can("tenant.members.read") ? (
         <MembersSection
