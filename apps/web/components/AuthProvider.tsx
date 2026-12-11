@@ -12,6 +12,7 @@ import {
   type MfaChallenge,
   type User,
 } from "@/lib/api";
+import { wipeOfflineData } from "@/lib/offline/store";
 
 type AuthState =
   | { status: "loading"; user: null }
@@ -82,6 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await apiLogout();
     } finally {
+      // Signing out removes this device's offline copy (data, key and kept files).
+      await wipeOfflineData().catch(() => undefined);
       setState({ status: "anonymous", user: null });
     }
   }, []);

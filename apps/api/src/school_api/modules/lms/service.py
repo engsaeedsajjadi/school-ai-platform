@@ -496,7 +496,7 @@ def _hash_and_size(f: IO[bytes], limit: int) -> tuple[str, int]:
     while chunk := f.read(1024 * 1024):
         size += len(chunk)
         if size > limit:
-            raise AppError(413, "file_too_large", f"The file is larger than {limit // 2**20} MB")
+            raise AppError(413, "content_too_large", f"The file is larger than {limit // 2**20} MB")
         digest.update(chunk)
     f.seek(0)
     return digest.hexdigest(), size

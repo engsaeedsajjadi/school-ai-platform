@@ -788,6 +788,221 @@ export const planning = {
     }),
 };
 
+// --- Phase 5: learning content, learning paths, progress and offline sync -------------------
+
+export type ContentKind = "video" | "audio" | "pdf" | "slide" | "handout" | "image" | "lesson";
+export type ContentStatus = "draft" | "published" | "archived";
+export type ContentVersion = {
+  id: string;
+  version: number;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  sha256: string;
+  created_at: string;
+};
+export type Content = {
+  id: string;
+  school_id: string;
+  kind: ContentKind;
+  title: string;
+  description: string | null;
+  body: string | null;
+  course_id: string | null;
+  course_title: string | null;
+  unit_id: string | null;
+  unit_title: string | null;
+  subject_id: string | null;
+  subject_name: string | null;
+  grade_level_id: string | null;
+  status: ContentStatus;
+  required: boolean;
+  downloadable: boolean;
+  available_from: string | null;
+  available_until: string | null;
+  current_version: ContentVersion | null;
+  classroom_ids: string[];
+  created_by_user_id: string | null;
+  editable: boolean;
+  created_at: string;
+  updated_at: string | null;
+  row_version: number;
+};
+export type ContentInput = {
+  kind: ContentKind;
+  title: string;
+  description?: string | null;
+  body?: string | null;
+  course_id?: string | null;
+  unit_id?: string | null;
+  required?: boolean;
+  downloadable?: boolean;
+  available_from?: string | null;
+  available_until?: string | null;
+  classroom_ids: string[];
+};
+export type ContentPatch = Partial<Omit<ContentInput, "kind">> & {
+  status?: ContentStatus;
+  current_version_id?: string;
+};
+export type ProgressReportRow = {
+  student_user_id: string;
+  student_name: string;
+  classroom_id: string;
+  percent: number;
+  completed_at: string | null;
+  view_count: number;
+  time_spent_seconds: number;
+  last_viewed_at: string | null;
+};
+export type PathStatus = "draft" | "published" | "archived";
+export type PathItem = { content_id: string; title: string; kind: ContentKind; position: number; required: boolean };
+export type LearningPath = {
+  id: string;
+  school_id: string;
+  title: string;
+  description: string | null;
+  course_id: string | null;
+  status: PathStatus;
+  items: PathItem[];
+  editable: boolean;
+  created_at: string;
+  updated_at: string | null;
+  row_version: number;
+};
+export type PathItemInput = { content_id: string; required: boolean };
+export type PathInput = { title: string; description?: string | null; course_id?: string | null; items: PathItemInput[] };
+
+/** What a learner's device mirrors (see /sync/changes). */
+export type LearnerContent = {
+  id: string;
+  school_id: string;
+  kind: ContentKind;
+  title: string;
+  description: string | null;
+  body: string | null;
+  course_id: string | null;
+  course_title: string | null;
+  unit_id: string | null;
+  unit_title: string | null;
+  unit_position: number | null;
+  subject_name: string | null;
+  required: boolean;
+  downloadable: boolean;
+  available_until: string | null;
+  version: ContentVersion | null;
+  updated_at: string | null;
+  row_version: number;
+};
+export type LearnerPath = {
+  id: string;
+  school_id: string;
+  title: string;
+  description: string | null;
+  course_title: string | null;
+  items: { content_id: string; position: number; required: boolean }[];
+  row_version: number;
+};
+export type Progress = {
+  content_id: string;
+  percent: number;
+  position_seconds: number;
+  time_spent_seconds: number;
+  view_count: number;
+  first_viewed_at: string | null;
+  last_viewed_at: string | null;
+  completed_at: string | null;
+  updated_at: string | null;
+  row_version: number;
+};
+export type Note = { content_id: string; body: string; updated_at: string | null; row_version: number };
+export type ProgressOp = {
+  kind: "progress";
+  op_id: string;
+  content_id: string;
+  occurred_at: string;
+  percent?: number;
+  position_seconds?: number;
+  time_spent_seconds?: number;
+  viewed?: boolean;
+  completed?: boolean;
+};
+export type NoteOp = {
+  kind: "note";
+  op_id: string;
+  content_id: string;
+  occurred_at: string;
+  body: string;
+  base_version: number;
+};
+export type SyncOp = ProgressOp | NoteOp;
+export type SyncResult = {
+  op_id: string;
+  status: "applied" | "conflict" | "rejected";
+  duplicate: boolean;
+  error: string | null;
+  progress: Progress | null;
+  note: Note | null;
+};
+export type Changes = {
+  cursor: string;
+  full: boolean;
+  server_time: string;
+  contents: LearnerContent[];
+  content_ids: string[];
+  paths: LearnerPath[];
+  path_ids: string[];
+  progress: Progress[];
+  notes: Note[];
+};
+export type Download = {
+  url: string;
+  expires_at: string;
+  version: ContentVersion;
+  offline_expires_at: string | null;
+};
+
+const q = (params: Record<string, string | undefined>) => {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) sp.set(k, v);
+  const str = sp.toString();
+  return str ? `?${str}` : "";
+};
+
+export const lms = {
+  listContents: (tid: string, sid: string, filter: { course_id?: string; status?: string } = {}) =>
+    request<Content[]>(`${s(tid, sid)}/contents${q(filter)}`),
+  createContent: (tid: string, sid: string, input: ContentInput) => post<Content>(`${s(tid, sid)}/contents`, input),
+  updateContent: (tid: string, sid: string, id: string, patch: ContentPatch) =>
+    request<Content>(`${s(tid, sid)}/contents/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteContent: (tid: string, sid: string, id: string) =>
+    request<void>(`${s(tid, sid)}/contents/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  listVersions: (tid: string, sid: string, id: string) =>
+    request<ContentVersion[]>(`${s(tid, sid)}/contents/${encodeURIComponent(id)}/versions`),
+  uploadVersion: (tid: string, sid: string, id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<ContentVersion>(`${s(tid, sid)}/contents/${encodeURIComponent(id)}/versions`, { method: "POST", body: form });
+  },
+  progressReport: (tid: string, sid: string, id: string) =>
+    request<ProgressReportRow[]>(`${s(tid, sid)}/contents/${encodeURIComponent(id)}/progress-report`),
+  listPaths: (tid: string, sid: string) => request<LearningPath[]>(`${s(tid, sid)}/learning-paths`),
+  createPath: (tid: string, sid: string, input: PathInput) => post<LearningPath>(`${s(tid, sid)}/learning-paths`, input),
+  updatePath: (tid: string, sid: string, id: string, patch: Partial<PathInput> & { status?: PathStatus }) =>
+    request<LearningPath>(`${s(tid, sid)}/learning-paths/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deletePath: (tid: string, sid: string, id: string) =>
+    request<void>(`${s(tid, sid)}/learning-paths/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  download: (tid: string, id: string, purpose: "view" | "offline") =>
+    post<Download>(`${t(tid)}/learning/contents/${encodeURIComponent(id)}/download`, { purpose }),
+  sync: (tid: string, clientId: string, operations: SyncOp[]) =>
+    post<{ results: SyncResult[]; server_time: string }>(`${t(tid)}/sync`, { client_id: clientId, operations }),
+  changes: (tid: string, cursor: string | null) =>
+    request<Changes>(`${t(tid)}/sync/changes${q({ cursor: cursor ?? undefined })}`),
+};
+
 function s(tenantId: string, schoolId: string): string {
   return `${t(tenantId)}/schools/${encodeURIComponent(schoolId)}`;
 }

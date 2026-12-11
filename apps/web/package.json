@@ -30,6 +30,7 @@
     "axe-core": "4.14.1",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
+    "fake-indexeddb": "6.2.9",
     "jsdom": "31.1.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
