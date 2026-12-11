@@ -44,6 +44,10 @@ class Permission(StrEnum):
     ASSESSMENT_MANAGE = "assessment.manage"
     # Set, collect and grade work for one's own teacher assignments (relationship check).
     ASSESSMENT_AUTHOR = "assessment.author"
+    # Live classes of a whole school: schedule for any class, moderate, recordings (phase 7).
+    LIVE_MANAGE = "live.manage"
+    # Host live classes for one's own teacher assignments (relationship check).
+    LIVE_HOST = "live.host"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -86,6 +90,7 @@ _ACADEMIC_ADMIN = frozenset(
         Permission.PLANNING_MANAGE,
         Permission.LMS_CONTENT_MANAGE,
         Permission.ASSESSMENT_MANAGE,
+        Permission.LIVE_MANAGE,
     }
 )
 _ORG_ADMIN = (
@@ -140,6 +145,7 @@ _TEACHER = frozenset(
         Permission.ACADEMICS_READ,
         Permission.LMS_CONTENT_AUTHOR,
         Permission.ASSESSMENT_AUTHOR,
+        Permission.LIVE_HOST,
     }
 )
 

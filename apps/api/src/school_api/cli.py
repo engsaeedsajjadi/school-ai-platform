@@ -172,6 +172,24 @@ def storage_init() -> int:
     return 0
 
 
+def purge_recordings() -> int:
+    """Delete class recordings past their retention date, tenant by tenant (run daily)."""
+    from school_api.core.config import get_settings
+    from school_api.modules.live.service import purge_expired_recordings
+    from school_api.modules.tenancy.models import Tenant
+
+    settings = get_settings()
+    total = 0
+    make_session = get_sessionmaker()
+    with make_session() as db:
+        tenant_ids = list(db.scalars(select(Tenant.id)))
+    for tenant_id in tenant_ids:
+        with make_session() as db, db.begin():
+            total += purge_expired_recordings(db, settings, tenant_id)
+    print(f"Purged {total} recording(s).")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="school-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -183,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--role", required=True)
     sub.add_parser("seed-dev", help="Create fake demo data (development/test only)")
     sub.add_parser("storage-init", help="Create the content bucket if it is missing")
+    sub.add_parser("purge-recordings", help="Delete class recordings past their retention")
     w = sub.add_parser("worker", help="Run background jobs (imports) until stopped")
     w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
     args = parser.parse_args(argv)
@@ -194,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         return grant_app_role(args.role)
     if args.command == "storage-init":
         return storage_init()
+    if args.command == "purge-recordings":
+        return purge_recordings()
     if args.command == "seed-dev":
         return seed_dev()
     if args.command == "openapi":
