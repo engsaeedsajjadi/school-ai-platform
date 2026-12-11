@@ -19,6 +19,7 @@
 | `csrf_check_failed` | 403 | هدر `X-Requested-With` نیست |
 | `not_found` | 404 | وجود ندارد **یا** در scope شما نیست |
 | `conflict` | 409 | مثلاً slug تکراری |
+| `schedule_conflict` | 409 | زنگ برنامه هفتگی با زنگ دیگری از همان برنامه تداخل دارد؛ `details.conflicts` نوع تداخل (`classroom`، `teacher`، `room`) و زنگ موجود را می‌دهد |
 | `too_many_attempts` | 429 | با هدر `Retry-After` |
 | `service_unavailable` | 503 | وابستگی (مثلاً Redis) در دسترس نیست |
 | `internal_error` | 500 | با correlation id گزارش شود |
