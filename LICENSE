@@ -1,0 +1,15 @@
+Copyright (c) 2026 the School AI Platform project owner (github.com/engsaeedsajjadi).
+All rights reserved.
+
+This repository is public so that its work can be reviewed while the project is
+being built. Being able to read the source does not grant any licence to it.
+
+No permission is granted to use, copy, modify, merge, publish, distribute,
+sublicense, sell or deploy this software or any part of it, in source or binary
+form, without prior written permission from the copyright holder.
+
+Third-party components keep their own licences; see docs/security for the
+dependency licence review.
+
+This is a provisional default (docs/DECISION_LOG.md, D-20). The project owner may
+replace it with another licence at any time.

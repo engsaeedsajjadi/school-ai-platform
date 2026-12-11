@@ -1,8 +1,46 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-11 (UTC)
-Branch فاز جاری: `feat/phase-5-lms-offline` (PR #6، روی PR #5 ← #4 ← #3 ← #2 ← #1)
-فاز جاری: **5 — LMS و یادگیری آفلاین** پیاده و تست شد و آماده بازبینی است (فاز 4 در PR #5). فاز بعد: 6 (تکلیف و ارزشیابی). نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-6a-assignments` (PR #7، روی `main`). PRهای #1 تا #6 (فازهای 0 تا 5) در `main` ادغام شده‌اند.
+فاز جاری: **6a — تکلیف، ارسال، روبریک و نمره** پیاده و تست شد. بعدی: **6b** (بانک سؤال و آزمون، D-41). نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 6a — آنچه ساخته شد
+
+| بخش (نسخه ۲، بند ۸) | محتوا |
+|---|---|
+| Assignments | تکلیف فردی یا گروهی روی یکی از تخصیص‌های معلم؛ برای کل کلاس یا دانش‌آموزان انتخابی با **یادداشت ویژه** هر کدام؛ مهلت (باید در آینده باشد)، پذیرش با تأخیر تا زمان مشخص یا تا بسته شدن؛ پیش‌نویس، انتشار، بستن؛ حذف فقط پیش از اولین ارسال. |
+| Attachments | پیوست معلم و فایل‌های ارسال در object storage فاز 5 با تشخیص نوع واقعی (PDF، DOCX، PPTX، تصویر؛ در ارسال صدا هم)، سقف حجم و تعداد قابل تنظیم؛ دانلود فقط با لینک کوتاه‌عمر که هر بار مجوز را می‌سنجد. |
+| Submissions | هر ارسال یک **نسخه تغییرناپذیر** (متن، عکس دست‌نوشته، فایل، صدا)؛ ویرایش تا مهلت = نسخه جدید؛ **idempotent** با `client_op_id` (تکرار هم‌زمان نسخه دوم نمی‌سازد)؛ وضعیت ارسال شده، برگشت برای اصلاح (با یادداشت و مهلت دوباره) و نمره‌خورده؛ علامت تأخیر. |
+| Rubrics | روبریک با معیارهای مرتب و امتیاز؛ پس از استفاده منجمد (فقط بایگانی). |
+| Grades | نمره عددی یا جمع امتیاز معیارها با بازخورد؛ همیشه ثبت انسانی (ADR-0017)؛ تغییر نمره **دلیل** می‌خواهد، در audit و تاریخچه append-only (trigger) می‌ماند؛ کار گروهی یک نمره برای همه اعضا (D-42). |
+| گزارش | وضعیت ارسال هر دانش‌آموز یا گروه، تعداد ارسال، تأخیر، ارسال‌نشده و نمره‌خورده در هر تکلیف و در گزارش مدرسه. |
+| داده | migration 0010: ۱۳ جدول با RLS اجباری، trigger `grade_events_append_only`. |
+| وب | «تکالیف و نمره‌ها» برای معلم و کادر (ساخت، گروه‌ها، پیوست، انتشار، بررسی نسخه‌ها، برگرداندن، نمره با روبریک، تاریخچه نمره، روبریک‌ها، گزارش)؛ «تکالیف من» برای دانش‌آموز (یادداشت ویژه، پیوست‌ها، معیارها، ارسال متن و فایل از گوشی، نسخه‌ها، بازخورد و نمره). |
+| مجوز (D-43) | `assessment.manage` و `assessment.author` ← [AUTHORIZATION_MATRIX](security/AUTHORIZATION_MATRIX.md). |
+
+## فاز 6a — نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-11)
+
+| بررسی | نتیجه |
+|---|---|
+| pytest (PostgreSQL واقعی با نقش غیرمدیر و RLS، SeaweedFS واقعی) | ۲۴۴ تست پاس (۱۳ تست جدید تکلیف: cross-tenant، معلم کلاس دیگر، دانش‌آموز خارج از مخاطب، مهلت و تأخیر، ارسال هم‌زمان idempotent با ۴ رشته، فایل جعلی، نمره با روبریک، تغییر نمره بدون دلیل، trigger append-only، روبریک منجمد، گروه) |
+| ruff، ruff format، mypy | تمیز |
+| alembic upgrade / check / downgrade 0009 / upgrade | موفق؛ `alembic check` بدون تفاوت |
+| Vitest | ۸۴ تست در ۱۵ فایل پاس (جدید: اعتبارسنجی تکلیف و نمره روبریک، ارسال دوباره با همان `client_op_id` پس از قطع شبکه؛ با axe) |
+| tsc، ESLint، `next build` | تمیز |
+| Playwright E2E (دسکتاپ و موبایل) | ۲۰ از ۲۰ پاس. سناریوی جدید: معلم روبریک و تکلیف با پیوست و یادداشت ویژه می‌سازد و منتشر می‌کند؛ دانش‌آموز متن و عکس می‌فرستد و فایل را با لینک کوتاه‌عمر باز می‌کند؛ معلم برمی‌گرداند؛ دانش‌آموز نسخه ۲ را می‌فرستد؛ معلم با روبریک نمره می‌دهد، تغییر بدون دلیل رد می‌شود و با دلیل ثبت و در تاریخچه دیده می‌شود؛ دانش‌آموز نمره و بازخورد را می‌بیند و ارسال بسته است. |
+| gitleaks | بدون نشتی |
+| وابستگی جدید | ندارد |
+
+## فاز 6a — Done / Not Done
+
+- Done: چرخه کامل تکلیف (ساخت، انتشار، ارسال، برگشت، ارسال دوباره، نمره، تغییر نمره با دلیل)؛ نسخه‌ها نگه داشته می‌شوند؛ نوع و حجم فایل کنترل می‌شود؛ دسترسی فایل با لینک امضاشده؛ تغییر نمره audit می‌شود؛ معلم فقط کلاس‌های خود را می‌بیند؛ نمره فقط انسانی (پایه تأیید معلم برای AI).
+- Not Done (آگاهانه، D-45): بانک سؤال و آزمون (6b)؛ پیشنهاد نمره با AI (فاز 9)؛ نمای ولی (فاز 8)؛ ارسال آفلاین تکلیف (فاز 11)؛ اعلان مهلت و نمره (فاز 8)؛ HEIC.
+
+## فاز 6a — ریسک‌ها و پیش‌فرض‌ها
+
+- طبق دستور مالک (D-39)، موارد باز با پیش‌فرض قابل تغییر بسته شدند: LICENSE «همه حقوق محفوظ» (D-20)، نظارت منطقه‌ای فقط داخل tenant، آستانه قفل حساب از env، آخر هفته جمعه و تعطیلات از UI (D-40).
+- نسخه‌ها و فایل‌های ارسال حذف نمی‌شوند؛ مدت نگهداری در فاز 12 (Data Retention) تعیین می‌شود.
+- فایل‌ها برای ویروس اسکن نمی‌شوند (مثل فاز 5)؛ فقط نوع واقعی بررسی و فایل اجرایی/HTML رد می‌شود.
 
 ## فاز 5 — آنچه ساخته شد
 
@@ -306,13 +344,13 @@ Not Done (صریح):
 
 | فاز | محدوده (نسخه ۲) | وضعیت | Branch / PR | آنچه از نسخه ۲ هنوز مانده |
 |---|---|---|---|---|
-| 0 — Audit & Planning | audit، dependency matrix، threat model، ADR، execution status | TESTED | `feat/foundation-health-auth-tenant` / #1 | Repository Map و سندهای SRS/ARCHITECTURE (فاز 3 به بعد، D-11) |
-| 1 — Foundation | monorepo، web، API، PostgreSQL، Redis/Valkey، Compose، Alembic، logging، health، CI | TESTED (CI سبز) | #1 | Monitoring در Compose (فاز 13)؛ Worker در فاز 3 و object storage در فاز 5 اضافه شدند؛ shared types در فاز 11 (D-10) |
-| 2 — Identity & Multi-Tenancy | users، organizations، memberships، roles، permissions، session، tenant context، RLS، audit | TESTED | `feat/phase-c-identity-tenancy` / #2 | نقش‌های `regional_admin` و `academic_deputy` (D-02)، فیلد تلفن (D-08) ← فاز 3 |
-| 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | TESTED محلی (3a و 3b) | PR #3 (3a)، PR #4 (3b) | — |
-| 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | TESTED محلی | `feat/phase-4-academic-planning` / PR #5 | برنامه فرزند برای ولی (فاز 8)، موارد D-31 |
-| 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، object storage + لینک امضاشده، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | TESTED محلی | `feat/phase-5-lms-offline` / PR #6 | تمرین تعاملی و آزمون (فاز 6)، نمای ولی (فاز 8)، transcode/HLS و اسکن ویروس (فاز 13) |
-| 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | NOT STARTED | | |
+| 0 — Audit & Planning | audit، dependency matrix، threat model، ADR، execution status | DONE (ادغام در main) | `feat/foundation-health-auth-tenant` / #1 | Repository Map و سندهای SRS/ARCHITECTURE (فاز 3 به بعد، D-11) |
+| 1 — Foundation | monorepo، web، API، PostgreSQL، Redis/Valkey، Compose، Alembic، logging، health، CI | DONE (ادغام در main) | #1 | Monitoring در Compose (فاز 13)؛ Worker در فاز 3 و object storage در فاز 5 اضافه شدند؛ shared types در فاز 11 (D-10) |
+| 2 — Identity & Multi-Tenancy | users، organizations، memberships، roles، permissions، session، tenant context، RLS، audit | DONE (ادغام در main) | `feat/phase-c-identity-tenancy` / #2 | نقش‌های `regional_admin` و `academic_deputy` (D-02)، فیلد تلفن (D-08) ← فاز 3 |
+| 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | DONE (ادغام در main) | PR #3 (3a)، PR #4 (3b) | — |
+| 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | DONE (ادغام در main) | `feat/phase-4-academic-planning` / PR #5 | برنامه فرزند برای ولی (فاز 8)، موارد D-31 |
+| 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، object storage + لینک امضاشده، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | DONE (ادغام در main) | `feat/phase-5-lms-offline` / PR #6 | تمرین تعاملی و آزمون (فاز 6)، نمای ولی (فاز 8)، transcode/HLS و اسکن ویروس (فاز 13) |
+| 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | IN PROGRESS: 6a TESTED | `feat/phase-6a-assignments` / PR #7 | 6b: بانک سؤال، آزمون، attempt، نمره خودکار و دستی، تحلیل (D-41) |
 | 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | NOT STARTED | | |
 | 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | NOT STARTED | | |
 | 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | NOT STARTED | | |
