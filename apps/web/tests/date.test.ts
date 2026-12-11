@@ -33,3 +33,32 @@ describe("Jalali date utility", () => {
     expect(toPersianDigits("2025-12")).toBe("۲۰۲۵-۱۲");
   });
 });
+
+describe("Jalali date input", () => {
+  it("converts Jalali calendar dates to ISO dates", async () => {
+    const { jalaliToIsoDate, parseJalaliDate } = await import("@/lib/date");
+    expect(jalaliToIsoDate(1404, 1, 1)).toBe("2025-03-21");
+    expect(jalaliToIsoDate(1405, 7, 1)).toBe("2026-09-23");
+    expect(jalaliToIsoDate(1403, 12, 30)).toBe("2025-03-20"); // leap year
+    expect(jalaliToIsoDate(1404, 12, 30)).toBeNull(); // 1404 is not a leap year
+    expect(jalaliToIsoDate(1405, 13, 1)).toBeNull();
+    expect(parseJalaliDate("۱۴۰۵/۰۷/۰۱")).toBe("2026-09-23");
+    expect(parseJalaliDate("1405-7-1")).toBe("2026-09-23");
+    expect(parseJalaliDate("1405/07")).toBeNull();
+    expect(parseJalaliDate("hello")).toBeNull();
+  });
+
+  it("round-trips every day of a year", async () => {
+    const { jalaliInputValue, parseJalaliDate } = await import("@/lib/date");
+    const start = Date.UTC(2026, 2, 21);
+    for (let i = 0; i < 366; i++) {
+      const iso = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
+      expect(parseJalaliDate(jalaliInputValue(iso))).toBe(iso);
+    }
+  });
+
+  it("shows API calendar dates without a time-zone shift", async () => {
+    const { formatJalaliDay } = await import("@/lib/date");
+    expect(formatJalaliDay("2026-09-23")).toBe("۱ مهر ۱۴۰۵");
+  });
+});

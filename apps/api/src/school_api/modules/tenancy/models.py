@@ -21,7 +21,8 @@ TENANT_ROLES = (
     "organization_admin",
     "school_admin",
     "principal",
-    "vice_principal",
+    "academic_deputy",
+    "regional_admin",
     "teacher",
     "student",
     "parent_guardian",
@@ -33,12 +34,21 @@ TENANT_ROLES = (
 SCHOOL_SCOPED_ROLES = (
     "school_admin",
     "principal",
-    "vice_principal",
+    "academic_deputy",
     "teacher",
     "student",
     "counselor",
 )
 TENANT_WIDE_ROLES = ("organization_owner", "organization_admin")
+# Roles scoped to a region (province, region or district) and every school below it.
+REGION_SCOPED_ROLES = ("regional_admin",)
+REGION_KINDS = ("province", "region", "district")
+# Which kind of region may be the parent of which (None = top level).
+REGION_PARENT_KIND: dict[str, str | None] = {
+    "province": None,
+    "region": "province",
+    "district": "region",
+}
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$"
 GUARDIAN_RELATIONSHIPS = ("mother", "father", "legal_guardian", "other")
 
@@ -72,6 +82,34 @@ class Tenant(UUIDPk, CreatedAt, Base):
     )
 
 
+class Region(UUIDPk, CreatedAt, Base):
+    """Province, region or district inside a tenant. Row-level security: migration 0003."""
+
+    __tablename__ = "regions"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "code"),
+        UniqueConstraint("tenant_id", "id", name="uq_regions_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "parent_id"],
+            ["regions.tenant_id", "regions.id"],
+            name="fk_regions_tenant_parent",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(_in_list("kind", REGION_KINDS), name="kind_valid"),
+        CheckConstraint(f"code ~ '{SLUG_PATTERN}'", name="code_format"),
+        CheckConstraint("parent_id IS NULL OR parent_id <> id", name="not_own_parent"),
+        Index("ix_regions_tenant_parent", "tenant_id", "parent_id"),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    code: Mapped[str] = mapped_column(String(63), nullable=False)
+
+
 class School(UUIDPk, CreatedAt, Base):
     """A school (campus) inside a tenant. Row-level security: see migration 0002."""
 
@@ -83,11 +121,19 @@ class School(UUIDPk, CreatedAt, Base):
         UniqueConstraint("tenant_id", "id", name="uq_schools_tenant_id_id"),
         CheckConstraint(_in_list("status", ("active", "archived")), name="status_valid"),
         CheckConstraint(f"code ~ '{SLUG_PATTERN}'", name="code_format"),
+        ForeignKeyConstraint(
+            ["tenant_id", "region_id"],
+            ["regions.tenant_id", "regions.id"],
+            name="fk_schools_tenant_region",
+            ondelete="RESTRICT",
+        ),
+        Index("ix_schools_tenant_region", "tenant_id", "region_id"),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
     )
+    region_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     code: Mapped[str] = mapped_column(String(63), nullable=False)
     timezone: Mapped[str] = mapped_column(
@@ -106,13 +152,20 @@ class Membership(UUIDPk, CreatedAt, Base):
             "user_id",
             "role",
             "school_id",
-            name="uq_memberships_tenant_user_role_school",
+            "region_id",
+            name="uq_memberships_tenant_user_role_scope",
             postgresql_nulls_not_distinct=True,
         ),
         ForeignKeyConstraint(
             ["tenant_id", "school_id"],
             ["schools.tenant_id", "schools.id"],
             name="fk_memberships_tenant_school",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "region_id"],
+            ["regions.tenant_id", "regions.id"],
+            name="fk_memberships_tenant_region",
             ondelete="CASCADE",
         ),
         CheckConstraint(_in_list("role", TENANT_ROLES), name="role_valid"),
@@ -125,6 +178,15 @@ class Membership(UUIDPk, CreatedAt, Base):
             f"NOT ({_in_list('role', TENANT_WIDE_ROLES)}) OR school_id IS NULL",
             name="tenant_role_has_no_school",
         ),
+        CheckConstraint(
+            f"({_in_list('role', REGION_SCOPED_ROLES)}) = "
+            "(region_id IS NOT NULL AND school_id IS NULL)",
+            name="region_role_has_region",
+        ),
+        CheckConstraint(
+            f"region_id IS NULL OR ({_in_list('role', REGION_SCOPED_ROLES)})",
+            name="region_only_for_region_roles",
+        ),
         Index("ix_memberships_user_id", "user_id"),
     )
 
@@ -135,6 +197,7 @@ class Membership(UUIDPk, CreatedAt, Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     school_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    region_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     role: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="active", server_default="active"

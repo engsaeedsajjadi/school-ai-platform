@@ -1,8 +1,53 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-10 (UTC)
-Branch فاز جاری: `feat/phase-c-identity-tenancy` (روی `feat/foundation-health-auth-tenant`، PR #1)
-فاز جاری: **C — Identity & tenancy** (= فاز 2 سند مرجع نسخه ۲). نقشه راه جدید در بخش ۶ و تعارض‌ها در [DECISION_LOG](DECISION_LOG.md). فازهای A و B در بخش‌های ۱ تا ۵ (تاریخچه) آمده‌اند.
+Branch فاز جاری: `feat/phase-3-school-management` (روی `feat/phase-c-identity-tenancy`، PR #2، که خودش روی PR #1 است)
+فاز جاری: **3 — School Management، بخش 3a** (D-22). بخش 3b (import اکسل، تأیید ولی و رضایت‌ها، پروفایل‌ها، گزارش‌ها، i18n/Dark) PR بعدی است. نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 3a — آنچه ساخته شد
+
+| لایه | محتوا |
+|---|---|
+| داده | migration `0003`: `regions` (استان/منطقه/ناحیه، درختی)، `schools.region_id`، `memberships.region_id` با CHECKهای scope، `users.phone` (E.164)، و ۸ جدول آموزشی: `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` با FK ترکیبی `(tenant_id, school_id, …)`. migration داده `vice_principal → academic_deputy`. downgrade کامل ← [DATABASE](architecture/DATABASE.md) |
+| RLS | روی هر ۹ جدول جدید (ENABLE + FORCE) |
+| نقش‌ها و scope | `academic_deputy` (اجرای امور آموزشی یک مدرسه)، `regional_admin` (همه مدارس زیرشاخه یک منطقه، در هر درخواست محاسبه می‌شود)؛ ۶ permission جدید ← [AUTHORIZATION_MATRIX](security/AUTHORIZATION_MATRIX.md) |
+| API | مناطق (ثبت با قاعده نوع والد، فهرست، انتساب مدرسه)؛ سال تحصیلی (ثبت، فعال‌سازی با بایگانی سال قبلی)، نیمسال (داخل سال، بدون هم‌پوشانی)، پایه، رشته، درس، کلاس با ظرفیت؛ ثبت‌نام (قفل ردیف برای ظرفیت، یک کلاس فعال در هر سال، فقط دانش‌آموز فعال همان مدرسه)، انتقال داخل سال، خروج از کلاس؛ تخصیص معلم (فقط معلم فعال همان مدرسه)؛ فهرست کلاس برای کادر مجاز یا معلمِ همان کلاس؛ `my-classes` برای معلم و دانش‌آموز. همه تغییرها audit. |
+| Web | ورود تاریخ شمسی (ارقام فارسی یا لاتین، اعتبارسنجی با تقویم شمسی مرورگر، بدون جابه‌جایی منطقه زمانی)؛ بخش «ساختار آموزشی» با انتخاب مدرسه؛ کلاس‌ها، فهرست دانش‌آموزان، ثبت‌نام، انتقال، خروج؛ تخصیص معلم؛ «مناطق» و انتساب مدرسه؛ «کلاس‌های من»؛ انتخاب منطقه برای مدیر منطقه در فرم عضو. |
+| Seed | `seed-dev` اکنون منطقه، معاون آموزشی، مدیر منطقه، سال فعال با دو نیمسال، پایه دهم، دو درس، یک کلاس با دو دانش‌آموز و دو تخصیص معلم می‌سازد (همه ساختگی، `demo.example.com`). |
+
+## فاز 3a — نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-10)
+
+| فرمان | نتیجه |
+|---|---|
+| `ruff check` / `ruff format --check` / `mypy` strict (src + tests) | پاس |
+| `pytest` روی PostgreSQL 16 + Redis 7، API با نقش غیر superuser | **131 passed** (شاخه فاز C: 105). ۲۲ تست جدید فاز 3 + ماتریس نقش‌ها روی endpointهای آموزشی + تست قرارداد `get_db` |
+| `alembic upgrade head` / `check` / `downgrade 0002` / `upgrade head` روی دیتابیس جدا | پاس؛ round-trip `base ↔ head` داخل تست‌ها |
+| `pnpm lint` / `typecheck` | پاس |
+| `pnpm test` (Vitest + axe-core) | **49 passed** (فاز C: 39)؛ شامل round-trip تبدیل تاریخ برای ۳۶۶ روز |
+| `pnpm build` | موفق |
+| Playwright روی stack واقعی (API با نقش `school_app`، RLS فعال، دیتابیس تازه)، دسکتاپ و موبایل | **8 passed**. E2E سه باگ واقعی پیدا کرد که رفع شد: (۱) فهرست دانش‌آموز/معلم پس از افزودن عضو کهنه می‌ماند (حالا PersonPicker با جست‌وجوی سمت سرور)؛ (۲) commit تراکنش بعد از ارسال پاسخ انجام می‌شد و بارگذاری بلافاصله عضو جدید را نمی‌دید (حالا `get_db` با `scope="function"`)؛ (۳) روی موبایل نام طولانی در فهرست انتخاب صفحه را ۶۰۶px عریض می‌کرد و دکمه «افزودن عضو» لمس‌پذیر نبود (کنترل‌ها `w-full min-w-0`؛ E2E حالا عرض صفحه را بررسی می‌کند). |
+| `pip-audit` / `pnpm audit` / gitleaks (۳۲ commit) | بدون آسیب‌پذیری / بدون آسیب‌پذیری / بدون نشت |
+| وابستگی جدید | **هیچ**. تبدیل تاریخ شمسی با `Intl` خود مرورگر انجام می‌شود. |
+
+## فاز 3a — Done / Not Done
+
+Done (با شواهد بالا): مناطق و مدیر منطقه، معاون آموزشی، ساختار آموزشی کامل یک مدرسه، ثبت‌نام با تاریخچه، تخصیص معلم و دسترسی رابطه‌محور معلم، «کلاس‌های من»، UI متصل به API واقعی، seed.
+
+Not Done در 3a (برنامه‌ریزی‌شده برای **3b**، D-22):
+- **import اکسل** (mapping، preview، اعتبارسنجی، تکراری‌ها، پردازش پس‌زمینه، گزارش خطا) و ADR کار پس‌زمینه (D-15).
+- **تأیید رابطه ولی** (`pending/active`) و **`consent_records`** (D-17).
+- **پروفایل معلم و دانش‌آموز** (کد ملی/شماره دانش‌آموزی با حداقل‌سازی داده و رمزنگاری فیلدهای حساس)، ویرایش تلفن (D-08).
+- **گزارش‌های چندسطحی** (مدرسه/منطقه/سازمان).
+- **i18n فارسی/انگلیسی و Light/Dark دستی** (D-13، D-14) و ADR رابط کاربری (D-12).
+
+محدودیت‌های شناخته‌شده 3a:
+- ویرایش/بایگانی سال، کلاس، درس، پایه و منطقه هنوز نیست (فقط ایجاد و فهرست؛ سال با فعال‌سازی سال بعد بایگانی می‌شود).
+- انتقال بین مدرسه‌ها پشتیبانی نمی‌شود (فقط داخل همان سال و مدرسه).
+
+## فاز 3a — ریسک‌ها و تصمیم‌های باز
+1. **نظارت منطقه‌ای بین سازمان‌ها** (D-03): فعلاً فقط داخل یک tenant. اگر اداره منطقه باید بر مدارسِ tenantهای مستقل نظارت کند، تصمیم معماری جداگانه لازم است.
+2. **قفل هدفمند حساب** (S5) و **LICENSE** (D-20) همچنان باز.
+3. PRهای #1 و #2 هنوز merge نشده‌اند؛ این branch روی آن‌ها stack شده و پس از merge آن‌ها rebase می‌شود.
 
 ## فاز C — آنچه ساخته شد
 
@@ -142,7 +187,7 @@ Not Done (صریح):
 | 0 — Audit & Planning | audit، dependency matrix، threat model، ADR، execution status | TESTED | `feat/foundation-health-auth-tenant` / #1 | Repository Map و سندهای SRS/ARCHITECTURE (فاز 3 به بعد، D-11) |
 | 1 — Foundation | monorepo، web، API، PostgreSQL، Redis/Valkey، Compose، Alembic، logging، health، CI | TESTED (CI سبز) | #1 | Worker، MinIO و Monitoring در Compose هنگام نیاز (فاز 3، 5، 13)؛ shared types در فاز 11 (D-10) |
 | 2 — Identity & Multi-Tenancy | users، organizations، memberships، roles، permissions، session، tenant context، RLS، audit | TESTED | `feat/phase-c-identity-tenancy` / #2 | نقش‌های `regional_admin` و `academic_deputy` (D-02)، فیلد تلفن (D-08) ← فاز 3 |
-| 3 — School Management | regions (استان/منطقه/ناحیه)، schools، academic years و terms، grades، fields، classrooms، subjects، پروفایل معلم و دانش‌آموز، guardians با تأیید و رضایت، enrollments، teacher assignments، **Excel import** (mapping، preview، validation، تکراری‌ها، پردازش پس‌زمینه، گزارش)، گزارش‌های چندسطحی، i18n فارسی/انگلیسی و Light/Dark | NOT STARTED (بعدی) | `feat/phase-3-school-management` | — |
+| 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | IN PROGRESS (3a: TESTED محلی) | `feat/phase-3-school-management` / PR بعد از #2 | **3b**: Excel import، تأیید ولی و consent، پروفایل‌ها، گزارش‌های چندسطحی، i18n و Light/Dark (D-22) |
 | 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | NOT STARTED | | |
 | 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، MinIO + signed URL، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | NOT STARTED | | |
 | 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | NOT STARTED | | |
@@ -160,7 +205,8 @@ Not Done (صریح):
 |---|---|
 | README، EXECUTION_STATUS، ADRها، Threat Model، Authorization Matrix، Local Development Guide، OPEN_SOURCE_AUDIT | موجود (مسیرهای فعلی، D-11) |
 | Backup/Restore Guide | حداقلی در LOCAL_SETUP؛ کامل در فاز 12 |
-| SRS، ARCHITECTURE، DATABASE + ERD، API + نمونه‌ها، SECURITY، UX_DESIGN، TEST_STRATEGY | NOT STARTED → از فاز 3، هم‌زمان با کد |
+| DATABASE + ERD | IMPLEMENTED (فاز 3a): [architecture/DATABASE.md](architecture/DATABASE.md) |
+| SRS، ARCHITECTURE، API + نمونه‌ها، SECURITY، UX_DESIGN، TEST_STRATEGY | NOT STARTED → از فاز 3b به بعد، هم‌زمان با کد |
 | AI_DESIGN | فاز 9 |
 | DEPLOYMENT، On-Premise Installation Guide، Release Checklist | فاز 12 و 13 |
 | Data Retention Policy | فاز 3 (همراه رضایت‌ها و داده دانش‌آموز) |

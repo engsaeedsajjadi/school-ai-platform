@@ -1,8 +1,8 @@
 # Authorization Matrix
 
-منبع حقیقت در کد: `apps/api/src/school_api/core/authz.py` (نقش ← permission، نقش‌های قابل اعطا) و `apps/api/src/school_api/modules/tenancy/deps.py` (scope، support grant، MFA). اجرای این جدول: `tests/test_authz_matrix.py`، `tests/test_tenancy.py`، `tests/test_phase_c.py` و `tests/test_rls.py`.
+منبع حقیقت در کد: `apps/api/src/school_api/core/authz.py` (نقش ← permission، نقش‌های قابل اعطا) و `apps/api/src/school_api/modules/tenancy/deps.py` (scope، support grant، MFA). اجرای این جدول: `tests/test_authz_matrix.py`، `tests/test_tenancy.py`، `tests/test_phase_c.py` ، `tests/test_phase_3.py` و `tests/test_rls.py`.
 
-قاعده کلی: مجوز = نقش دارای permission **و** scope معتبر (membership فعال در tenant فعال، و برای نقش‌های مدرسه‌ای فقط همان مدرسه) **و** در صورت فعال بودن سیاست، ورود دومرحله‌ای برای کارهای مدیریتی. frontend هیچ تصمیم دسترسی نمی‌گیرد؛ فقط بر اساس `GET /tenants/{id}/access` چیزی را نشان می‌دهد یا پنهان می‌کند. لایه دوم: PostgreSQL RLS روی جدول‌های tenant-owned (ADR-0003).
+قاعده کلی: مجوز = نقش دارای permission **و** scope معتبر (membership فعال در tenant فعال؛ برای نقش‌های مدرسه‌ای فقط همان مدرسه؛ برای `regional_admin` همه مدارسی که در زیرشاخه منطقه او هستند، که در هر درخواست از دیتابیس محاسبه می‌شود) **و** در صورت فعال بودن سیاست، ورود دومرحله‌ای برای کارهای مدیریتی. frontend هیچ تصمیم دسترسی نمی‌گیرد؛ فقط بر اساس `GET /tenants/{id}/access` چیزی را نشان می‌دهد یا پنهان می‌کند. لایه دوم: PostgreSQL RLS روی جدول‌های tenant-owned (ADR-0003).
 
 ## Endpointها
 
@@ -23,6 +23,14 @@
 | `GET/POST /guardian-relations`، `POST …/{rid}/revoke` | `tenant.guardians.manage` + scope دانش‌آموز | 401 | **404** | 403 + audit |
 | `GET /tenants/{id}/my-children` | `guardian.children.read` (فقط رابطه‌های فعال خود ولی) | 401 | **404** | 403 |
 | `GET/POST /support-grants`، `POST …/{gid}/revoke` | `tenant.support.grant` | 401 | **404** | 403 + audit |
+| `GET /tenants/{id}/regions` | `tenant.read` | 401 | **404** | 403 |
+| `POST /regions`، `PATCH /schools/{sid}/region` | `tenant.regions.manage` | 401 | **404** | 403 + audit |
+| `GET /schools/{sid}/academic-years`، `…/terms`، `/grade-levels`، `/fields`، `/subjects`، `/classrooms`، `/teacher-assignments` | `academics.read` + مدرسه در scope (خارج از scope: 404) | 401 | **404** | 403 + audit |
+| `POST` همان مسیرها و `POST …/academic-years/{yid}/activate` | `academics.manage` + scope | 401 | **404** | 403 + audit |
+| `GET /schools/{sid}/classrooms/{cid}/enrollments` (فهرست کلاس) | `academics.read` و (`academics.roster.read` در آن مدرسه **یا** معلمِ تخصیص‌یافته به همان کلاس با membership فعال) | 401 | **404** | 403 |
+| `POST …/classrooms/{cid}/enrollments`، `POST …/enrollments/{eid}/transfer`، `…/withdraw` | `academics.enrollments.manage` + scope | 401 | **404** | 403 + audit |
+| `POST/DELETE …/teacher-assignments` | `academics.assignments.manage` + scope | 401 | **404** | 403 + audit |
+| `GET /tenants/{id}/my-classes` | `tenant.read`؛ فقط کلاس‌هایی که کاربر درس می‌دهد یا در آن ثبت‌نام فعال دارد (سال غیر بایگانی) | 401 | **404** | — |
 
 ## نقش ← permission
 
@@ -32,14 +40,32 @@
 |---|---|---|---|---|---|---|---|---|---|
 | organization_owner | کل tenant | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | همه |
 | organization_admin | کل tenant | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | همه به‌جز owner و org admin |
-| school_admin | یک مدرسه | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | معاون، معلم، دانش‌آموز، ولی، مشاور، مدیر محتوا — فقط در مدرسه خود |
+| regional_admin | مدارس زیرشاخه یک منطقه | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | مدیر مدرسه، مدیر آموزشگاه، معاون آموزشی، معلم، دانش‌آموز، ولی، مشاور، مدیر محتوا — فقط در مدارس منطقه؛ نه regional_admin دیگر |
+| school_admin | یک مدرسه | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | معاون آموزشی، معلم، دانش‌آموز، ولی، مشاور، مدیر محتوا — فقط در مدرسه خود |
 | principal | یک مدرسه | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | مثل school_admin |
 | auditor | tenant یا مدرسه | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | — |
-| vice_principal، teacher، student، counselor | یک مدرسه | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — |
+| academic_deputy | یک مدرسه | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | — |
+| teacher، student، counselor | یک مدرسه | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — |
 | content_manager | tenant یا مدرسه | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — |
 | parent_guardian | tenant | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | — |
 | platform_super_admin | پلتفرم | فقط `platform.tenants.*`؛ **بدون** دسترسی ضمنی به داده tenant (ADR-0009) |
 | support_agent | پلتفرم | هیچ؛ فقط با grant زمان‌دار tenant: R و MR، فقط‌خواندنی، هر استفاده audit `support.access` (ADR-0011) |
+
+## نقش ← permissionهای آموزشی (فاز 3a)
+
+ستون‌ها: AR = `academics.read`، AM = `academics.manage`، EM = `academics.enrollments.manage`، TA = `academics.assignments.manage`، RR = `academics.roster.read`، RG = `tenant.regions.manage`.
+
+| نقش | AR | AM | EM | TA | RR | RG |
+|---|---|---|---|---|---|---|
+| organization_owner، organization_admin | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| school_admin، principal، academic_deputy (مدرسه خود) | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ |
+| regional_admin (مدارس منطقه) | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ |
+| auditor | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ |
+| counselor (مدرسه خود) | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ |
+| teacher (مدرسه خود) | ✓ | ✗ | ✗ | ✗ | فقط کلاس‌های تخصیص‌یافته (رابطه) | ✗ |
+| student، parent_guardian، content_manager | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+
+دانش‌آموز فقط از `my-classes` کلاس خود را می‌بیند و هرگز فهرست کلاس را نمی‌خواند. `tenant.regions.manage` و همه permissionهای نوشتنی آموزشی (AM، EM، TA) جزو permissionهای مدیریتی‌اند و در صورت فعال بودن سیاست، MFA می‌خواهند؛ خواندن (AR، RR) بدون MFA مجاز است.
 
 ## قواعد اضافی
 - مدیر نمی‌تواند membership خودش را تعلیق کند (جلوگیری از قفل شدن tenant).
@@ -55,6 +81,9 @@
 - support agent بدون grant: 404؛ با grant منقضی یا لغوشده: 404؛ با grant فعال: فقط خواندن، نوشتن 403.
 - فیلد اضافی در body رد می‌شود (422، `extra=forbid`)؛ tenant یا membership معلق: دسترسی فوراً قطع می‌شود.
 - RLS: بدون tenant context هیچ ردیفی دیده نمی‌شود؛ نوشتن یا جابه‌جایی ردیف به tenant دیگر توسط دیتابیس رد می‌شود.
+- فاز 3a: مدیر منطقه فقط مدارس زیرشاخه منطقه را می‌بیند و با خروج مدرسه از منطقه دسترسی فوراً قطع می‌شود؛ عضو خارج از منطقه نمی‌سازد؛ org admin یا مدیر منطقه دیگر نمی‌سازد؛ ساختار آموزشی را تغییر نمی‌دهد (403).
+- فاز 3a: مدیر مدرسه B داده آموزشی مدرسه A را نمی‌بیند (404)؛ معاون آموزشی ثبت‌نام می‌کند ولی عضو نمی‌سازد؛ معلم فقط فهرست کلاس تخصیص‌یافته را می‌بیند و با حذف تخصیص یا تعلیق membership دسترسی قطع می‌شود؛ معلم نمی‌تواند خودش را تخصیص دهد؛ دانش‌آموز فهرست کلاس نمی‌بیند.
+- فاز 3a: tenant دیگر با شناسه مدرسه/کلاس این tenant: 404 (هم از مسیر tenant دیگر، هم از مسیر خود)؛ والد (پایه، سال، رشته، کلاس) از مدرسه دیگر: 404 در API و رد توسط FK ترکیبی در دیتابیس؛ RLS روی هر ۹ جدول جدید.
 - MFA: token مرحله اول به‌جای access token پذیرفته نمی‌شود؛ کد تکراری (replay) رد می‌شود؛ تلاش‌های اشتباه محدود می‌شوند.
 
 ---

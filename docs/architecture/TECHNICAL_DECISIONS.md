@@ -133,7 +133,8 @@ School AI Platform یک پلتفرم AI-native و چندمستاجری برای 
 - organization_admin
 - school_admin
 - principal
-- vice_principal
+- regional_admin (همه مدارس زیرشاخه یک منطقه؛ فاز 3a)
+- academic_deputy (جایگزین vice_principal؛ فاز 3a، D-02)
 - teacher
 - student
 - parent_guardian

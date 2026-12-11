@@ -4,7 +4,9 @@ The frontend never decides access; every check runs server-side. The matrix is m
 docs/security/AUTHORIZATION_MATRIX.md and exercised by tests/test_authz_matrix.py.
 
 Scope rules:
-- A membership with school_id = NULL covers the whole tenant; otherwise only that school.
+- A membership with school_id = NULL and region_id = NULL covers the whole tenant.
+- A membership with school_id covers only that school.
+- A membership with region_id (regional_admin) covers every school in that region's subtree.
 - Parent access to a child needs an active guardian_student_relation (relationship check).
 - Grantable roles are bounded: nobody can hand out more than they hold.
 """
@@ -22,6 +24,12 @@ class Permission(StrEnum):
     TENANT_GUARDIANS_MANAGE = "tenant.guardians.manage"
     TENANT_SUPPORT_GRANT = "tenant.support.grant"
     GUARDIAN_CHILDREN_READ = "guardian.children.read"
+    TENANT_REGIONS_MANAGE = "tenant.regions.manage"
+    ACADEMICS_READ = "academics.read"
+    ACADEMICS_MANAGE = "academics.manage"
+    ENROLLMENTS_MANAGE = "academics.enrollments.manage"
+    TEACHING_ASSIGNMENTS_MANAGE = "academics.assignments.manage"
+    ROSTER_READ = "academics.roster.read"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -32,6 +40,11 @@ ADMIN_PERMISSIONS = frozenset(
         Permission.TENANT_SCHOOLS_MANAGE,
         Permission.TENANT_GUARDIANS_MANAGE,
         Permission.TENANT_SUPPORT_GRANT,
+        Permission.TENANT_REGIONS_MANAGE,
+        # Academic writes: structure, enrollments, and teacher assignments (which open rosters).
+        Permission.ACADEMICS_MANAGE,
+        Permission.ENROLLMENTS_MANAGE,
+        Permission.TEACHING_ASSIGNMENTS_MANAGE,
     }
 )
 
@@ -48,47 +61,93 @@ PLATFORM_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
 SUPPORT_GRANT_PERMISSIONS = frozenset({Permission.TENANT_READ, Permission.TENANT_MEMBERS_READ})
 
 _READ = frozenset({Permission.TENANT_READ})
-_ORG_ADMIN = frozenset(
+# Academic data of the schools in scope: structure, rosters and who teaches what.
+_ACADEMIC_ADMIN = frozenset(
+    {
+        Permission.ACADEMICS_READ,
+        Permission.ACADEMICS_MANAGE,
+        Permission.ENROLLMENTS_MANAGE,
+        Permission.TEACHING_ASSIGNMENTS_MANAGE,
+        Permission.ROSTER_READ,
+    }
+)
+_ORG_ADMIN = (
+    frozenset(
+        {
+            Permission.TENANT_READ,
+            Permission.TENANT_MEMBERS_READ,
+            Permission.TENANT_MEMBERS_MANAGE,
+            Permission.TENANT_SCHOOLS_MANAGE,
+            Permission.TENANT_REGIONS_MANAGE,
+            Permission.TENANT_GUARDIANS_MANAGE,
+            Permission.TENANT_SUPPORT_GRANT,
+        }
+    )
+    | _ACADEMIC_ADMIN
+)
+_SCHOOL_ADMIN = (
+    frozenset(
+        {
+            Permission.TENANT_READ,
+            Permission.TENANT_MEMBERS_READ,
+            Permission.TENANT_MEMBERS_MANAGE,
+            Permission.TENANT_GUARDIANS_MANAGE,
+        }
+    )
+    | _ACADEMIC_ADMIN
+)
+# Regional oversight: read people and academic data of the region's schools, and staff them.
+_REGIONAL_ADMIN = frozenset(
     {
         Permission.TENANT_READ,
         Permission.TENANT_MEMBERS_READ,
         Permission.TENANT_MEMBERS_MANAGE,
-        Permission.TENANT_SCHOOLS_MANAGE,
-        Permission.TENANT_GUARDIANS_MANAGE,
-        Permission.TENANT_SUPPORT_GRANT,
+        Permission.ACADEMICS_READ,
+        Permission.ROSTER_READ,
     }
 )
-_SCHOOL_ADMIN = frozenset(
-    {
-        Permission.TENANT_READ,
-        Permission.TENANT_MEMBERS_READ,
-        Permission.TENANT_MEMBERS_MANAGE,
-        Permission.TENANT_GUARDIANS_MANAGE,
-    }
+# The academic deputy (معاون آموزشی) runs the academic structure of one school.
+_ACADEMIC_DEPUTY = frozenset({Permission.TENANT_READ, Permission.TENANT_MEMBERS_READ}) | (
+    _ACADEMIC_ADMIN
 )
+# Teachers see the structure; their own classes and rosters come through relationship checks
+# (teacher_assignments), not through ROSTER_READ.
+_TEACHER = frozenset({Permission.TENANT_READ, Permission.ACADEMICS_READ})
 
 TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     "organization_owner": _ORG_ADMIN,
     "organization_admin": _ORG_ADMIN,
+    "regional_admin": _REGIONAL_ADMIN,
     "school_admin": _SCHOOL_ADMIN,
     "principal": _SCHOOL_ADMIN,
-    "auditor": frozenset({Permission.TENANT_READ, Permission.TENANT_MEMBERS_READ}),
-    "vice_principal": _READ,
-    "teacher": _READ,
+    "academic_deputy": _ACADEMIC_DEPUTY,
+    "auditor": frozenset(
+        {
+            Permission.TENANT_READ,
+            Permission.TENANT_MEMBERS_READ,
+            Permission.ACADEMICS_READ,
+            Permission.ROSTER_READ,
+        }
+    ),
+    "teacher": _TEACHER,
     "student": _READ,
     "parent_guardian": frozenset({Permission.TENANT_READ, Permission.GUARDIAN_CHILDREN_READ}),
-    "counselor": _READ,
+    "counselor": frozenset(
+        {Permission.TENANT_READ, Permission.ACADEMICS_READ, Permission.ROSTER_READ}
+    ),
     "content_manager": _READ,
 }
 
 _SCHOOL_LEVEL_GRANTABLE = frozenset(
-    {"vice_principal", "teacher", "student", "parent_guardian", "counselor", "content_manager"}
+    {"academic_deputy", "teacher", "student", "parent_guardian", "counselor", "content_manager"}
 )
 # Which roles each role may grant, suspend or reactivate.
 GRANTABLE_ROLES: dict[str, frozenset[str]] = {
     "organization_owner": frozenset(TENANT_ROLE_PERMISSIONS),
     "organization_admin": frozenset(TENANT_ROLE_PERMISSIONS)
     - {"organization_owner", "organization_admin"},
+    # A regional admin staffs the schools of the region, but cannot create other regional admins.
+    "regional_admin": _SCHOOL_LEVEL_GRANTABLE | {"school_admin", "principal"},
     "school_admin": _SCHOOL_LEVEL_GRANTABLE,
     "principal": _SCHOOL_LEVEL_GRANTABLE,
 }

@@ -46,9 +46,11 @@ from school_api.db.session import get_engine
 from school_api.main import create_app
 from school_api.modules.identity.models import User
 from school_api.modules.tenancy.models import (
+    REGION_SCOPED_ROLES,
     SCHOOL_SCOPED_ROLES,
     Membership,
     Organization,
+    Region,
     School,
     Tenant,
 )
@@ -56,8 +58,9 @@ from school_api.modules.tenancy.models import (
 API_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-battery-staple"
 TABLES = (
-    "support_access_grants, guardian_student_relations, memberships, schools, auth_sessions, "
-    "audit_events, tenants, organizations, users"
+    "teacher_assignments, enrollments, classrooms, subjects, fields, grade_levels, terms, "
+    "academic_years, support_access_grants, guardian_student_relations, memberships, schools, "
+    "regions, auth_sessions, audit_events, tenants, organizations, users"
 )
 admin_engine: Engine = create_engine(ADMIN_URL)
 AdminSession = sessionmaker(bind=admin_engine, expire_on_commit=False)
@@ -179,13 +182,41 @@ def make_school(db: Session, tenant: Tenant, code: str) -> School:
     return s
 
 
+def make_region(
+    db: Session, tenant: Tenant, code: str, kind: str = "province", parent: Region | None = None
+) -> Region:
+    r = Region(
+        tenant_id=tenant.id,
+        kind=kind,
+        name=f"Region {code}",
+        code=code,
+        parent_id=parent.id if parent else None,
+    )
+    db.add(r)
+    db.flush()
+    return r
+
+
 def grant(
-    db: Session, user: User, tenant: Tenant, role: str, school: School | None = None
+    db: Session,
+    user: User,
+    tenant: Tenant,
+    role: str,
+    school: School | None = None,
+    region: Region | None = None,
 ) -> Membership:
     if school is None and role in SCHOOL_SCOPED_ROLES:
         school = main_school(db, tenant)
+    if region is None and role in REGION_SCOPED_ROLES:
+        # A region holding the main school, so a regional admin has something in scope.
+        region = make_region(db, tenant, f"r-{uuid.uuid4().hex[:8]}")
+        main_school(db, tenant).region_id = region.id
     m = Membership(
-        tenant_id=tenant.id, user_id=user.id, role=role, school_id=school.id if school else None
+        tenant_id=tenant.id,
+        user_id=user.id,
+        role=role,
+        school_id=school.id if school else None,
+        region_id=region.id if region else None,
     )
     db.add(m)
     db.flush()

@@ -56,7 +56,7 @@ def test_seed_dev_creates_a_usable_demo_tenant(
     members = client.get(
         f"/api/v1/tenants/{tenant_id}/members", headers={"Authorization": f"Bearer {owner}"}
     ).json()
-    assert members["total"] == 10
+    assert members["total"] == 12
 
     parent = login(client, "parent1@demo.example.com", SEED_PW)
     kids = client.get(
@@ -70,6 +70,18 @@ def test_seed_dev_creates_a_usable_demo_tenant(
         f"/api/v1/tenants/{tenant_id}/members", headers={"Authorization": f"Bearer {teacher}"}
     )
     assert seen.status_code == 403
+
+    # Phase 3 demo data: a teacher sees their class, the regional admin only the region's school.
+    teacher1 = login(client, "teacher1@demo.example.com", SEED_PW)
+    classes = client.get(
+        f"/api/v1/tenants/{tenant_id}/my-classes", headers={"Authorization": f"Bearer {teacher1}"}
+    ).json()
+    assert [(c["classroom_name"], c["subject_name"]) for c in classes] == [("دهم ۱", "ریاضی ۱")]
+    regional = login(client, "regional@demo.example.com", SEED_PW)
+    schools = client.get(
+        f"/api/v1/tenants/{tenant_id}/schools", headers={"Authorization": f"Bearer {regional}"}
+    ).json()
+    assert [s["code"] for s in schools] == ["alborz"]
 
 
 def test_seed_dev_refuses_outside_development(monkeypatch: pytest.MonkeyPatch) -> None:

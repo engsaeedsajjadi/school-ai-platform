@@ -26,7 +26,8 @@ export const roleLabels: Record<string, string> = {
   organization_admin: "مدیر سازمان",
   school_admin: "مدیر مدرسه",
   principal: "مدیر آموزشگاه",
-  vice_principal: "معاون",
+  academic_deputy: "معاون آموزشی",
+  regional_admin: "مدیر منطقه",
   teacher: "معلم",
   student: "دانش‌آموز",
   parent_guardian: "ولی / سرپرست",
@@ -39,9 +40,10 @@ export const roleLabels: Record<string, string> = {
 /** Roles a tenant admin can assign, in the order shown in forms. */
 export const tenantRoles = [
   "organization_admin",
+  "regional_admin",
   "school_admin",
   "principal",
-  "vice_principal",
+  "academic_deputy",
   "teacher",
   "counselor",
   "student",
@@ -54,11 +56,39 @@ export const tenantRoles = [
 export const schoolScopedRoles = new Set<string>([
   "school_admin",
   "principal",
-  "vice_principal",
+  "academic_deputy",
   "teacher",
   "student",
   "counselor",
 ]);
+
+/** Roles that belong to one region (and every school below it). */
+export const regionScopedRoles = new Set<string>(["regional_admin"]);
+
+export const regionKindLabels: Record<string, string> = {
+  province: "استان",
+  region: "منطقه",
+  district: "ناحیه",
+};
+
+/** The kind a region's parent must be (mirrors the API rule). */
+export const regionParentKind: Record<string, string | null> = {
+  province: null,
+  region: "province",
+  district: "region",
+};
+
+export const yearStatusLabels: Record<string, string> = {
+  planned: "برنامه‌ریزی‌شده",
+  active: "فعال",
+  archived: "بایگانی",
+};
+
+export const enrollmentStatusLabels: Record<string, string> = {
+  active: "حاضر در کلاس",
+  transferred: "منتقل‌شده",
+  withdrawn: "خارج‌شده",
+};
 
 export const relationshipLabels: Record<string, string> = {
   mother: "مادر",

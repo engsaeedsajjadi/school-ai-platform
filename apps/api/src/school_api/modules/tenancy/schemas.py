@@ -57,7 +57,8 @@ TenantRole = Literal[
     "organization_admin",
     "school_admin",
     "principal",
-    "vice_principal",
+    "academic_deputy",
+    "regional_admin",
     "teacher",
     "student",
     "parent_guardian",
@@ -74,6 +75,7 @@ class TenantAccessOut(BaseModel):
     roles: list[str]
     permissions: list[str]
     school_ids: list[uuid.UUID]
+    region_ids: list[uuid.UUID]
     # Schools where the caller may add or change members; null = every school in the tenant.
     # Derived from the effective permission scope, not from which memberships carry a school.
     member_school_ids: list[uuid.UUID] | None
@@ -84,6 +86,7 @@ class SchoolCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Name
     code: Slug
+    region_id: uuid.UUID | None = None
     timezone: Annotated[str, StringConstraints(min_length=3, max_length=64)] = "Asia/Tehran"
 
     @field_validator("timezone")
@@ -97,6 +100,7 @@ class SchoolCreate(BaseModel):
 class SchoolOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    region_id: uuid.UUID | None
     name: str
     code: str
     timezone: str
@@ -112,6 +116,7 @@ class MemberCreate(BaseModel):
     display_name: Name
     role: TenantRole
     school_id: uuid.UUID | None = None
+    region_id: uuid.UUID | None = None
     initial_password: Annotated[
         str | None, Field(default=None, min_length=MIN_PASSWORD_LENGTH, max_length=1024)
     ] = None
@@ -129,6 +134,7 @@ class MemberOut(BaseModel):
     display_name: str
     role: str
     school_id: uuid.UUID | None
+    region_id: uuid.UUID | None
     status: str
 
 
@@ -187,3 +193,31 @@ class SupportGrantOut(BaseModel):
     expires_at: datetime
     revoked_at: datetime | None
     active: bool
+
+
+# --- Phase 3: regions ---------------------------------------------------------------------
+
+
+class RegionCreate(BaseModel):
+    """Province > region > district. The parent's kind must be the one above `kind`."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["province", "region", "district"]
+    name: Name
+    code: Slug
+    parent_id: uuid.UUID | None = None
+
+
+class RegionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    parent_id: uuid.UUID | None
+    kind: str
+    name: str
+    code: str
+    created_at: datetime
+
+
+class SchoolRegionUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    region_id: uuid.UUID | None

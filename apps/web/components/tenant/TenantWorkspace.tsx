@@ -1,16 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useState, type ChangeEvent, type FormEvent } from "react";
 
 import {
+  academics,
   api,
-  ApiError,
   type Child,
   type GuardianRelation,
   type GuardianRelationship,
   type Member,
   type MemberInput,
   type MemberPage,
+  type Region,
   type School,
   type SchoolInput,
   type SupportGrant,
@@ -18,64 +19,23 @@ import {
   type TenantAccess,
 } from "@/lib/api";
 import { formatJalaliDate, formatJalaliDateTime, toPersianDigits } from "@/lib/date";
-import { messageFor, relationshipLabels, roleLabels, schoolScopedRoles, tenantRoles } from "@/lib/messages";
+import {
+  regionKindLabels,
+  regionScopedRoles,
+  relationshipLabels,
+  roleLabels,
+  schoolScopedRoles,
+  tenantRoles,
+} from "@/lib/messages";
 
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
+import { AcademicsSection } from "./AcademicsSection";
 import { PersonPicker } from "./PersonPicker";
-
-type Load<T> = { kind: "loading" } | { kind: "error"; msg: string } | { kind: "ok"; data: T };
-type Notice = { tone: "danger" | "success"; text: string } | null;
-
-const errorText = (err: unknown) => messageFor(err instanceof ApiError ? err.code : "internal_error");
-
-/** Load data with a reload function; state is only set from promise callbacks. */
-function useLoad<T>(fetcher: () => Promise<T>): [Load<T>, () => Promise<void>] {
-  const [state, setState] = useState<Load<T>>({ kind: "loading" });
-  const reload = useCallback(
-    () =>
-      fetcher().then(
-        (data) => setState({ kind: "ok", data }),
-        (err: unknown) => setState({ kind: "error", msg: errorText(err) }),
-      ),
-    [fetcher],
-  );
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-  return [state, reload];
-}
-
-function Loading<T>({ state, empty, children }: { state: Load<T>; empty?: (d: T) => boolean; children: (d: T) => React.ReactNode }) {
-  if (state.kind === "loading") return <p className="text-sm text-text-muted">در حال بارگذاری…</p>;
-  if (state.kind === "error") return <Alert>{state.msg}</Alert>;
-  if (empty?.(state.data)) return <p className="text-sm text-text-muted">موردی ثبت نشده است.</p>;
-  return <>{children(state.data)}</>;
-}
-
-function Table({ caption, head, children }: { caption: string; head: string[]; children: React.ReactNode }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-start text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="text-text-muted">
-          <tr>
-            {head.map((h) => (
-              <th key={h} scope="col" className="px-2 py-2 text-start font-medium whitespace-nowrap">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
-}
+import { MyClassesSection, RegionsSection } from "./RegionsSection";
+import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
 const PAGE_SIZE = 50;
-
-const td = "border-t border-border px-2 py-2 align-middle";
 
 export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   const fetchAccess = useCallback(() => api.tenantAccess(tenantId), [tenantId]);
@@ -83,7 +43,10 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   // Shared by the schools list and the member form, so a new school is offered at once.
   const fetchSchools = useCallback(() => api.listSchools(tenantId), [tenantId]);
   const [schools, reloadSchools] = useLoad<School[]>(fetchSchools);
-  // Bumped when members change, so people pickers elsewhere refetch.
+  const fetchRegions = useCallback(() => academics.listRegions(tenantId), [tenantId]);
+  const [regions, reloadRegions] = useLoad<Region[]>(fetchRegions);
+  // Bumped whenever members change, so every people picker (guardians, enrollment, teachers)
+  // refetches and offers a person added in another section at once.
   const [membersVersion, setMembersVersion] = useState(0);
 
   if (access.kind !== "ok") {
@@ -95,6 +58,7 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   }
   const a = access.data;
   const can = (p: string) => a.permissions.includes(p);
+  const schoolList = schools.kind === "ok" ? schools.data : [];
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
@@ -116,11 +80,37 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
         reload={reloadSchools}
         canManage={can("tenant.schools.manage")}
       />
+      {a.roles.some((r) => r === "teacher" || r === "student") ? (
+        <MyClassesSection tenantId={tenantId} schools={schoolList} />
+      ) : null}
+      {can("tenant.regions.manage") || (regions.kind === "ok" && regions.data.length > 0 && can("tenant.members.manage")) ? (
+        <RegionsSection
+          tenantId={tenantId}
+          regions={regions}
+          reloadRegions={reloadRegions}
+          schools={schoolList}
+          reloadSchools={reloadSchools}
+          canManage={can("tenant.regions.manage")}
+        />
+      ) : null}
+      {can("academics.read") ? (
+        <AcademicsSection
+          tenantId={tenantId}
+          schools={schoolList}
+          perms={{
+            manage: can("academics.manage"),
+            enroll: can("academics.enrollments.manage"),
+            assign: can("academics.assignments.manage"),
+          }}
+          membersVersion={membersVersion}
+        />
+      ) : null}
       {can("tenant.members.read") ? (
         <MembersSection
           tenantId={tenantId}
           access={a}
-          schools={schools.kind === "ok" ? schools.data : []}
+          schools={schoolList}
+          regions={regions.kind === "ok" ? regions.data : []}
           canManage={can("tenant.members.manage")}
           onChanged={() => setMembersVersion((v) => v + 1)}
         />
@@ -212,12 +202,14 @@ function MembersSection({
   tenantId,
   access,
   schools: schoolList,
+  regions,
   canManage,
   onChanged,
 }: {
   tenantId: string;
   access: TenantAccess;
   schools: School[];
+  regions: Region[];
   canManage: boolean;
   onChanged: () => void;
 }) {
@@ -228,11 +220,27 @@ function MembersSection({
     await reloadPage();
     onChanged();
   };
-  const schoolName = (id: string | null) => (id ? (schoolList.find((s) => s.id === id)?.name ?? "—") : "همه مدارس");
+  const regionName = (id: string) => {
+    const r = regions.find((x) => x.id === id);
+    return r ? `${regionKindLabels[r.kind]} ${r.name}` : "—";
+  };
+  const scopeName = (m: Member) =>
+    m.region_id
+      ? regionName(m.region_id)
+      : m.school_id
+        ? (schoolList.find((s) => s.id === m.school_id)?.name ?? "—")
+        : "همه مدارس";
   // Tenant-wide admins may assign any school; school admins only their own. The API derives
   // this from the effective permission scope, so an owner who also teaches somewhere keeps all.
   const assignable = assignableSchools(access, schoolList);
-  const empty: MemberInput = { email: "", display_name: "", role: "teacher", school_id: null, initial_password: "" };
+  const empty: MemberInput = {
+    email: "",
+    display_name: "",
+    role: "teacher",
+    school_id: null,
+    region_id: null,
+    initial_password: "",
+  };
   const [form, setForm] = useState<MemberInput>(empty);
   const [errors, setErrors] = useState<Errors<MemberInput>>({});
   const [notice, setNotice] = useState<Notice>(null);
@@ -240,11 +248,16 @@ function MembersSection({
   const [rowBusy, setRowBusy] = useState<string | null>(null);
 
   const set = (key: keyof MemberInput) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setForm((f) => ({ ...f, [key]: e.target.value || (key === "school_id" ? null : "") }));
+    setForm((f) => ({ ...f, [key]: e.target.value || (key === "school_id" || key === "region_id" ? null : "") }));
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const input = { ...form, school_id: form.school_id || null, initial_password: form.initial_password || null };
+    const input = {
+      ...form,
+      school_id: form.school_id || null,
+      region_id: form.region_id || null,
+      initial_password: form.initial_password || null,
+    };
     const v = validateMember(input);
     setErrors(v);
     setNotice(null);
@@ -286,13 +299,13 @@ function MembersSection({
       <Loading state={members} empty={(d) => d.items.length === 0}>
         {(page) => (
           <>
-            <Table caption="فهرست اعضا" head={["نام", "ایمیل", "نقش", "مدرسه", "وضعیت", ...(canManage ? ["اقدام"] : [])]}>
+            <Table caption="فهرست اعضا" head={["نام", "ایمیل", "نقش", "دامنه", "وضعیت", ...(canManage ? ["اقدام"] : [])]}>
               {page.items.map((m) => (
                 <tr key={m.membership_id}>
                   <td className={td}>{m.display_name}</td>
                   <td className={td} dir="ltr">{m.email}</td>
                   <td className={td}>{roleLabels[m.role] ?? m.role}</td>
-                  <td className={td}>{schoolName(m.school_id)}</td>
+                  <td className={td}>{scopeName(m)}</td>
                   <td className={td}>
                     <Badge tone={m.status === "active" ? "success" : "danger"}>{m.status === "active" ? "فعال" : "تعلیق"}</Badge>
                   </td>
@@ -313,9 +326,7 @@ function MembersSection({
             </Table>
             <nav aria-label="صفحه‌بندی اعضا" className="mt-2 flex flex-wrap items-center gap-3 text-xs text-text-muted">
               <span>
-                {page.total === 0
-                  ? "—"
-                  : `${toPersianDigits(page.offset + 1)} تا ${toPersianDigits(page.offset + page.items.length)} از ${toPersianDigits(page.total)} عضو`}
+                {`${toPersianDigits(page.offset + 1)} تا ${toPersianDigits(page.offset + page.items.length)} از ${toPersianDigits(page.total)} عضو`}
               </span>
               {page.total > PAGE_SIZE ? (
                 <>
@@ -359,6 +370,16 @@ function MembersSection({
               </option>
             ))}
           </Select>
+          {regionScopedRoles.has(form.role) ? (
+            <Select id="member-region" label="منطقه" value={form.region_id ?? ""} onChange={set("region_id")} error={errors.region_id}>
+              <option value="">انتخاب کنید</option>
+              {regions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {regionKindLabels[r.kind]} {r.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
           <Field
             id="member-password"
             label="رمز اولیه"
