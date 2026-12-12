@@ -281,8 +281,8 @@ export function TermsPage() {
       <Section title={tr("پایان همکاری", "Ending the service")}>
         <p>
           {tr(
-            "مدرسه می‌تواند اشتراک را در هر زمان لغو کند تا در پایان دوره جاری خاتمه یابد. ضبط‌های کلاس پس از مدت نگهداری پلن پاک می‌شوند. سایر داده‌ها به درخواست مدرسه حذف می‌شوند؛ مدت نگهداری پس از پایان همکاری را مدیر سامانه در این بخش اعلام می‌کند.",
-            "A school can cancel at any time, and the subscription ends at the close of the current period. Class recordings are deleted after the plan's retention period. Other data is deleted at the school's request; the operator states here how long it is kept after the service ends.",
+            "مدرسه می‌تواند اشتراک را در هر زمان لغو کند تا در پایان دوره جاری خاتمه یابد. ضبط‌های کلاس و تاریخچه دستیار هوش مصنوعی (گفتگوها و سابقه مصرف) پس از مدت نگهداری پلن پاک می‌شوند. سایر داده‌ها به درخواست مدرسه حذف می‌شوند؛ مدت نگهداری پس از پایان همکاری را مدیر سامانه در این بخش اعلام می‌کند.",
+            "A school can cancel at any time, and the subscription ends at the close of the current period. Class recordings and the AI assistant's history (conversations and usage records) are deleted after the plan's retention period. Other data is deleted at the school's request; the operator states here how long it is kept after the service ends.",
           )}
         </p>
       </Section>

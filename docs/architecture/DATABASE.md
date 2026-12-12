@@ -1,6 +1,6 @@
 # Database (PostgreSQL 16)
 
-منبع حقیقت: مدل‌های SQLAlchemy در `apps/api/src/school_api/modules/*/models.py` و migrationهای `apps/api/migrations/versions/` (`0001` تا `0012`). تست `test_models_match_migrations` تضمین می‌کند این دو از هم جدا نشوند.
+منبع حقیقت: مدل‌های SQLAlchemy در `apps/api/src/school_api/modules/*/models.py` و migrationهای `apps/api/migrations/versions/` (`0001` تا `0017`). تست `test_models_match_migrations` تضمین می‌کند این دو از هم جدا نشوند.
 
 ## اصول
 - **مرز داده = tenant** (ADR-0003). هر جدول tenant-owned ستون `tenant_id` دارد و RLS (ENABLE + FORCE) با شرط `tenant_id = current_setting('app.tenant_id')` روی آن فعال است. API با نقشی اجرا می‌شود که NOSUPERUSER و NOBYPASSRLS است.
@@ -8,7 +8,7 @@
 - **تاریخچه حذف نمی‌شود**: ثبت‌نام با `status` و `ended_at` بسته می‌شود؛ `audit_events` فقط قابل افزودن است (trigger).
 - زمان‌ها `timestamptz` در UTC؛ تاریخ‌های تقویمی (شروع/پایان سال و نیمسال) نوع `date` میلادی‌اند و فقط در UI شمسی نمایش داده می‌شوند.
 
-## ERD (فاز 3a، 4، 5، 6a، 6b، 7، 8، 9 و 10)
+## ERD (فاز 3a، 4، 5، 6a، 6b، 7، 8، 9، 10 و 12)
 
 ```mermaid
 erDiagram
@@ -128,6 +128,12 @@ erDiagram
     users ||--o{ review_items : "SM-2 per unit"
     review_items ||--o{ review_logs : "append-only"
     users ||--o{ learning_recommendations : "per unit x kind"
+    plans ||--o{ subscriptions : "current / pending"
+    tenants ||--o| subscriptions : "one per tenant"
+    subscriptions ||--o{ invoices : "period x kind"
+    invoices ||--o{ payments : "gateway or bank transfer"
+    tenants ||--o{ billing_events : "webhook dedupe"
+    lead_requests |o--o| tenants : "approved sign-up"
 ```
 
 ## قیدهای مهم
@@ -196,9 +202,14 @@ erDiagram
 | `review_logs` | rating در فهرست مجاز (به‌اضافه `evidence_lapse`)؛ trigger `review_logs_no_update` هر UPDATE را رد می‌کند | فقط افزودنی |
 | `learning_recommendations` | index یکتای جزئی `uq_learning_recommendations_open`: یک پیشنهاد باز برای هر `(student, unit, kind)`؛ `kind` و `status` در فهرست مجاز؛ پیشنهاد بسته‌شده (جز `expired`) `decided_at` دارد | ADR-0022 |
 | `conversations`، `conversation_messages` | موضوع ۱ تا ۲۰۰ و پیام ۱ تا ۴۰۰۰ نویسه؛ FK ترکیبی tenant/school | گفتگوی ولی و مدرسه |
+| `plans` | `code` یکتا؛ ارز سه حرف بزرگ؛ `interval IN (month, year)`؛ قیمت ≥ ۰؛ دوره آزمایشی ۰ تا ۳۶۵ روز؛ `limits` شیء JSON | ADR-0024 |
+| `subscriptions` | یکتا `tenant_id` (یک اشتراک برای هر Tenant) | ADR-0024 |
+| `invoices` | `number` یکتا (از `invoice_counters`)؛ یکتا `(subscription_id, kind, period_start)` تا تمدید دو بار فاکتور نسازد؛ `total = subtotal + tax`؛ `refunded ≤ paid`؛ `kind` و `status` در فهرست مجاز | D-91 |
+| `payments` | یکتا `(provider, provider_ref)` (هر شماره پیگیری یا Session یک بار)؛ index یکتای جزئی `uq_payments_one_pending`: یک پرداخت در جریان برای هر فاکتور؛ مبلغ > ۰ | پرداخت تکراری |
+| `billing_events` | یکتا `(provider, event_id)` | webhook تکراری |
 
 ## RLS
-جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`. فاز 7 (migration 0012): `live_sessions`، `live_rooms`، `live_participants`، `live_session_events`، `live_session_consents`، `live_recordings`، `live_messages`، `live_polls`، `live_poll_options`، `live_poll_votes`، `live_hand_raises`، `live_whiteboard_ops`. فاز 8 (migration 0013): `notifications`، `notification_deliveries`، `notification_preferences`، `push_subscriptions`، `notification_broadcasts`، `notification_templates`، `attendance_records`، `guardian_link_requests`، `conversations`، `conversation_messages`. فاز 9 (migration 0014، افزونه `vector`): `ai_policies`، `ai_requests`، `ai_cache`، `ai_conversations`، `ai_messages`، `ai_drafts`، `knowledge_sources`، `knowledge_chunks`. فاز 10 (migration 0015): `unit_prerequisites`، `learner_mastery`، `learner_profiles`، `review_items`، `review_logs`، `learning_recommendations`. فاز 11 (migration 0016): `push_devices`.
+جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`. فاز 7 (migration 0012): `live_sessions`، `live_rooms`، `live_participants`، `live_session_events`، `live_session_consents`، `live_recordings`، `live_messages`، `live_polls`، `live_poll_options`، `live_poll_votes`، `live_hand_raises`، `live_whiteboard_ops`. فاز 8 (migration 0013): `notifications`، `notification_deliveries`، `notification_preferences`، `push_subscriptions`، `notification_broadcasts`، `notification_templates`، `attendance_records`، `guardian_link_requests`، `conversations`، `conversation_messages`. فاز 9 (migration 0014، افزونه `vector`): `ai_policies`، `ai_requests`، `ai_cache`، `ai_conversations`، `ai_messages`، `ai_drafts`، `knowledge_sources`، `knowledge_chunks`. فاز 10 (migration 0015): `unit_prerequisites`، `learner_mastery`، `learner_profiles`، `review_items`، `review_logs`، `learning_recommendations`. فاز 11 (migration 0016): `push_devices`. فاز 12 (migration 0017): `subscriptions`، `invoices`، `payments`، `billing_events`. جدول‌های سطح سکو بدون `tenant_id` و بدون RLS: `plans`، `platform_settings`، `invoice_counters`، `cost_entries`، `lead_requests`، `feedback_entries` (فقط مجوزهای `platform.billing.*` به آن‌ها می‌رسند).
 
 ## Migration
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).

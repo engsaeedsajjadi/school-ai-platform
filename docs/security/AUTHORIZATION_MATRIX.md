@@ -276,3 +276,15 @@ AM = `assessment.manage`، AA = `assessment.author` (D-43). دانش‌آموز 
 | `POST /api/v1/client-reports` | بدون نیاز به ورود (خطا ممکن است پیش از ورود رخ دهد)؛ محدودیت نرخ برای هر IP؛ ایمیل، شماره، token و رشته‌های شبیه کلید پیش از ثبت در لاگ حذف می‌شوند؛ اگر توکن دسترسی معتبر باشد فقط شناسه کاربر ثبت می‌شود | 202 | — | 429 در سرریز |
 
 قواعد (تست شده روی PostgreSQL): `push_devices` RLS اجباری دارد؛ توکن FCM رمزشده ذخیره می‌شود و در پاسخ API نمی‌آید؛ ثبت دوباره همان توکن (ورود تازه، شاید کاربر دیگر) ردیف قبلی را باطل و ردیف تازه می‌سازد، پس هر توکن فقط مال یک کاربر است؛ پاسخ `UNREGISTERED` از FCM دستگاه را باطل می‌کند (`tests/test_native.py`، `tests/test_client_reports.py`).
+
+## تجاری‌سازی و SaaS (فاز 12)
+
+| مسیر | نیاز | بدون ورود | tenant دیگر | نتیجه |
+|---|---|---|---|---|
+| `GET /tenants/{id}/billing`، `…/invoices`، `…/payments` | `tenant.billing.read` (مالک، مدیر سازمان، ممیز) | 401 | **404** | 403 برای نقش آموزشی |
+| `POST /tenants/{id}/billing/subscription`، `…/change`، `…/cancel`، `…/resume`، `…/invoices/{iid}/checkout` | `tenant.billing.manage` (فقط مالک سازمان) با MFA وقتی سیاست روشن است | 401 | **404** | audit هر تغییر |
+| `/platform/billing/*`، `POST /platform/tenants/{id}/status` | `platform.billing.read` برای خواندن؛ `platform.billing.manage` (MFA) برای قیمت، پرداخت دستی، Refund، ابطال و تأیید درخواست؛ `platform.tenants.manage` برای تعلیق | 401 | — | 403 برای کاربر Tenant |
+| `GET /public/plans`، `POST /public/leads`، `POST /public/feedback` | بدون ورود؛ سقف ساعتی برای هر IP (`SCHOOL_PUBLIC_FORM_MAX_PER_HOUR`)؛ تله ربات و رضایت در فرم | 200/202 | — | 429 در سرریز |
+| `POST /billing/stripe/webhook`، `GET /billing/zarinpal/callback` | بدون ورود؛ Stripe فقط با امضای معتبر در بازه ۳۰۰ ثانیه؛ زرین‌پال فقط پس از `verify` سمت سرور | — | — | 400 امضای نادرست |
+
+قواعد (تست شده روی PostgreSQL در `tests/test_billing.py`): `subscriptions`، `invoices`، `payments` و `billing_events` RLS اجباری دارند؛ Super Admin به داده آموزشی Tenant دسترسی ندارد؛ فاکتور یک Tenant با شناسه آن برای Tenant دیگر 404 است؛ پرداختی که مبلغ یا ارزِ آن با فاکتور نمی‌خواند فاکتور را نمی‌بندد؛ رویداد webhook و شماره پیگیری بانک هر کدام یک بار پذیرفته می‌شوند؛ Tenant معلق فقط می‌خواند؛ پلن بدون دستیار هوش مصنوعی یا با سهمیه تمام‌شده به هیچ مدلی نمی‌رسد.

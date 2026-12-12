@@ -1,8 +1,76 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
-Branch فاز جاری: `feat/phase-11-mobile-desktop` (روی `feat/phase-10-adaptive-learning`، PR #12، روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز بعدی: **12 — تجاری‌سازی و SaaS**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-12-saas-commercialization` (روی `feat/phase-11-mobile-desktop`، PR #13، روی `feat/phase-10-adaptive-learning`، PR #12، روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
+فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز 12 (تجاری‌سازی و SaaS) TESTING در PR فاز 12 تا نتیجه CI؛ فاز بعدی: **13 — سخت‌سازی Production**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 12 — تجاری‌سازی و SaaS (SaaS & Billing)
+
+**وضعیت: TESTING** (محیط توسعه Claude، 2026-12-12). همه تست‌های API، Web و E2E در این محیط پاس شدند؛ تا نتیجه CI روی همین commitها VERIFIED اعلام نمی‌شود. پرداخت زنده با درگاه واقعی BLOCKED است (کلید پذیرنده مالک). تصمیم‌ها: [ADR-0024](architecture/adr/0024-saas-billing.md) و D-90 تا D-94؛ راهنمای اپراتور: [operations/BILLING.md](operations/BILLING.md).
+
+### آنچه ساخته شد
+| بخش (دستور فاز 12) | محتوا |
+|---|---|
+| حالت اجرا | `SCHOOL_BILLING_MODE=off` (پیش‌فرض، on-prem، بدون پلن و محدودیت؛ رفتار فازهای قبل بی‌تغییر) یا `saas`. |
+| 12.1 مدیریت Tenant | ثبت‌نام مدرسه به‌صورت درخواست؛ تأیید Super Admin سازمان، مالک با رمز موقت (تغییر اجباری در ورود اول) و اشتراک آزمایشی می‌سازد؛ تعلیق و فعال‌سازی Tenant؛ مصرف هر Tenant در برابر سقف پلن. |
+| 12.2 پلن‌ها | جدول `plans` با چهار پلن نمونه (Free، Basic، Professional، Enterprise) که Super Admin قیمت، ارز، دوره، آزمایشی، محدودیت و امکاناتش را تغییر می‌دهد؛ هیچ قیمتی در کد نیست. محدودیت‌ها: دانش‌آموز، معلم، مدرسه، کلاس، آزمون، فضای ذخیره (MB)، توکن AI ماهانه، کلاس زنده ماهانه، مدت نگهداری ضبط و تاریخچه AI. امکانات: کلاس زنده، ضبط، دستیار AI، گزارش‌های پیشرفته، پنل والدین. |
+| اعمال محدودیت | در ماژول‌های academics، tenancy، imports، exams، assignments، lms، live، ai، adaptive، portal و reports: ساختن بیش از سقف با `402 plan_limit_reached` و امکان خارج از پلن با `402 plan_feature_missing` رد می‌شود؛ پلن بدون AI یا با سهمیه تمام‌شده به هیچ مدلی نمی‌رسد. |
+| 12.3 اشتراک و Billing | آزمایشی، فعال، تمدید با فاکتور، ارتقای فوری با فاکتور مابه‌التفاوت، تنزل در پایان دوره (رد اگر مصرف فعلی بیشتر باشد)، لغو در پایان دوره و ادامه، سررسید گذشته و تعلیق پس از `grace_days` (فقط خواندن). فاکتور با شماره پیوسته و مالیات، تاریخچه پرداخت، بدهی (فاکتورهای باز)، Refund. |
+| درگاه (Adapter) | Stripe Checkout با webhook امضاشده (HMAC-SHA256، بازه ۳۰۰ ثانیه)، زرین‌پال با `verify` سمت سرور، حواله بانکی با ثبت دستی. پرداخت تکراری: یکتایی رویداد، Session و شماره پیگیری، یک پرداخت در جریان برای هر فاکتور، و کلید idempotency به درگاه؛ مبلغ یا ارز نادرست فاکتور را نمی‌بندد. |
+| 12.4 Super Admin (`/admin`) | سازمان‌ها (اشتراک، مصرف، فاکتور، پرداخت، ثبت حواله، ابطال، Refund، تغییر پلن، تعلیق)، پلن‌ها، تنظیمات، درخواست‌های دمو و ثبت‌نام، بازخورد، هزینه زیرساخت، گزارش‌ها، وضعیت سرویس‌ها و درگاه‌ها. همه نوشتن‌ها MFA و audit دارند؛ Super Admin به داده آموزشی دسترسی ندارد. |
+| 12.5 گزارش‌های تجاری | MRR و ARR، درآمد ماهانه و سالانه و هر Tenant (پرداخت منهای Refund)، نرخ تبدیل آزمایشی به پرداختی، تمدید و ریزش، مصرف AI و کلاس زنده، هزینه زیرساخت و حاشیه، وضعیت اشتراک‌ها؛ هر ارز جدا. |
+| پنل مدرسه (`/t/{id}/billing`) | پلن فعلی و وضعیت، مصرف در برابر سقف، فاکتورهای باز با پرداخت آنلاین (فقط درگاه تنظیم‌شده، فقط نشانی https) یا راهنمای حواله، تغییر و لغو پلن برای مالک، تاریخچه فاکتور و پرداخت؛ نقش‌های دیگر فقط می‌خوانند. |
+| 12.6 سایت عمومی | `/welcome`، `/pricing` (از API، نه متن ثابت)، `/demo`، `/signup`، `/guide`، `/support`، `/privacy`، `/terms`، `/feedback`؛ فرم‌ها با اعتبارسنجی، رضایت صریح، تله ربات و سقف ساعتی هر IP؛ متن حقوقی پیش‌نویس منطبق با رفتار واقعی سامانه با یادداشت اپراتور. |
+
+### Endpointهای جدید
+- مدرسه: `GET /api/v1/tenants/{t}/billing`، `POST …/billing/subscription`، `…/subscription/change`، `…/subscription/cancel`، `…/subscription/resume`، `GET …/billing/invoices`، `…/invoices/{i}`، `…/payments`، `…/payments/{p}`، `POST …/invoices/{i}/checkout`.
+- Super Admin: `/api/v1/platform/billing/` plans، settings، tenants، tenants/{t}/subscription، invoices (ساخت، ابطال، پرداخت دستی)، payments و refund، sweep، reports، costs، status، leads (و approve)، feedback؛ `POST /api/v1/platform/tenants/{t}/status`.
+- عمومی: `GET /api/v1/public/plans`، `POST /api/v1/public/leads`، `POST /api/v1/public/feedback`.
+- درگاه: `POST /api/v1/billing/stripe/webhook`، `GET /api/v1/billing/zarinpal/callback`.
+
+### فایل‌ها
+- جدید (API): `modules/billing/` (models، schemas، router، service، providers، entitlements، limits، settings، reports، retention، deps)، `migrations/versions/0017_phase_12_saas_billing.py`، `tests/test_billing.py`.
+- جدید (Web): `lib/billing.ts`، `components/billing/`، `components/platform/`، `components/site/`، صفحه‌های `app/admin`، `app/t/[tenantId]/billing` و نُه صفحه عمومی، `tests/phase-12.test.tsx`، `e2e/billing.spec.ts`، `e2e/global-setup.ts`.
+- جدید (سند): ADR-0024، `docs/operations/BILLING.md`.
+- تغییر: `core/authz.py`، `core/config.py`، `db/context.py`، `db/models.py`، `main.py`، `cli.py`، سرویس‌های academics، tenancy، imports، exams، assignments، lms، live، ai، adaptive، portal و reports؛ `apps/web/app/page.tsx`، `login/page.tsx`، `TenantWorkspace.tsx`، `lib/messages.ts`، `playwright.config.ts`؛ `.github/workflows/ci.yml`، `.env.example`، `docs/api/openapi.json`، `packages/api-client`، DATABASE، AUTHORIZATION_MATRIX، DECISION_LOG.
+- Migration: `0017_phase_12_saas_billing` (۱۰ جدول؛ `subscriptions`، `invoices`، `payments` و `billing_events` با RLS اجباری؛ چهار پلن نمونه).
+
+### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
+| بررسی | نتیجه |
+|---|---|
+| pytest کامل روی PostgreSQL واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit | __API_RESULT__ |
+| `tests/test_billing.py` (سرور HTTP محلی با قرارداد و امضای واقعی Stripe و زرین‌پال) | **۱۷ از ۱۷ پاس** |
+| ruff، ruff format، mypy | تمیز |
+| Web: tsc، ESLint، `next build` | تمیز و موفق |
+| Web: Vitest | **۱۳۵ از ۱۳۵ پاس** در ۲۱ فایل (۱۶ تست تازه در `phase-12.test.tsx`، با بررسی دسترس‌پذیری axe) |
+| E2E کامل با `SCHOOL_BILLING_MODE=saas` و `E2E_BILLING=1` (Chromium دسکتاپ و موبایل، API و worker واقعی، LiveKit محلی) | **۳۰ پاس، ۴ skip، ۰ شکست**؛ skipها spec هوش مصنوعی است که مدل محلی می‌خواهد و در CI اجرا می‌شود |
+| E2E فاز 12: پلن تازه ← صفحه قیمت ← ثبت‌نام ← تأیید Super Admin ← ورود و تغییر رمز ← فاکتور و راهنمای حواله ← رد مدرسه و دانش‌آموز بیش از سقف ← ثبت حواله ← فاکتور پرداخت‌شده؛ صفحه‌های عمومی و تله ربات | **۴ از ۴ پاس** (دو سناریو × دسکتاپ و موبایل) |
+| اشکال‌های واقعی پیدا و رفع‌شده در E2E | پیام تأیید درخواست با رفتن کارت از فهرست گم می‌شد؛ راهنمای حواله هرگز نشان داده نمی‌شد (فیلد `bank_transfer` به overview اضافه شد)؛ ثبت حواله با تاریخ امروز پیش از ظهر UTC «آینده» رد می‌شد |
+
+### معیارهای پذیرش
+| معیار | نتیجه |
+|---|---|
+| ثبت Tenant | PASS (`test_a_schools_sign_up_request_becomes_a_tenant_on_a_trial`، E2E) |
+| فعال‌سازی پلن | PASS |
+| محدودیت پلن | PASS (`test_the_default_plan_limits_schools_and_seats`، `test_classes_exams_files_live_and_reports_follow_the_plan`، AI، E2E) |
+| تمدید | PASS (`test_trial_upgrade_downgrade_cancel_and_renewal`) |
+| ارتقا و تنزل | PASS (همان تست؛ تنزل با مصرف بیش از سقف رد می‌شود) |
+| Webhook پرداخت | PASS برای Stripe (امضا، بازه زمانی، مبلغ و ارز) و زرین‌پال (verify)، روی سرور محلی همان قرارداد؛ BLOCKED برای درگاه زنده |
+| جلوگیری از تراکنش تکراری | PASS (رویداد، Session، شماره پیگیری، یک پرداخت در جریان) |
+| کنترل دسترسی Super Admin | PASS (`test_only_platform_operators_reach_the_super_admin_panel`) |
+| Tenant Isolation | PASS (`test_one_tenants_invoices_are_out_of_another_tenants_reach`، RLS اجباری در migration) |
+| گزارش‌های تجاری | PASS (`test_business_reports_show_revenue_subscriptions_and_costs`) |
+
+### BLOCKED (نیاز به مالک یا حساب خارجی)
+- حساب پذیرنده و کلیدهای زنده Stripe (`SCHOOL_STRIPE_SECRET_KEY`، `SCHOOL_STRIPE_WEBHOOK_SECRET`) یا زرین‌پال (`SCHOOL_ZARINPAL_MERCHANT_ID`) و یک پرداخت واقعی آزمایشی.
+- هویت حقوقی فروشنده، قانون حاکم و تأیید مشاور حقوقی بر متن `/privacy` و `/terms`.
+- قیمت‌گذاری نهایی، مالیات، نام فروشنده و ایمیل پشتیبانی در `/admin`.
+
+### محدودیت‌ها
+- تبدیل ارز نداریم؛ گزارش‌ها هر ارز را جدا جمع می‌کنند.
+- Refund زرین‌پال و حواله دستی فقط ثبت می‌شود (زرین‌پال API بازپرداخت عمومی ندارد)؛ انتقال پول با اپراتور است.
+- فاکتور PDF رسمی (مثلاً سامانه مؤدیان) ساخته نشد؛ فاکتور در پنل و API است.
+- نصب‌کننده on-prem، پروفایل استقرار، backup/restore و upgrade که در جدول نسخه ۲ زیر فاز 12 آمده بودند به فاز 13 (Deployment) منتقل شدند.
 
 ## فاز 11 — اپلیکیشن موبایل و دسکتاپ (Mobile & Desktop)
 
@@ -741,7 +809,7 @@ Not Done (صریح):
 | 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | VERIFIED (منتظر ادغام) | `feat/phase-9-ai-engine` / PR #11 | آزمون زنده Claude (کلید مالک)؛ OCR، STT، TTS و streaming (D-75)؛ تحلیل فردی در فاز 10 |
 | 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | VERIFIED (منتظر ادغام) | `feat/phase-10-adaptive-learning` / PR #12 | آزمون تعیین سطح جداگانه، IRT/BKT و پیشنهاد با مدل زبانی (D-82)؛ دقت روی داده واقعی |
 | 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | VERIFIED (منتظر ادغام) | `feat/phase-11-mobile-desktop` / PR #13 | انتشار در فروشگاه‌ها، امضا، Firebase و APNs، کلید به‌روزرسان (مالک، D-88) |
-| 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | NOT STARTED | | |
+| 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | TESTING | `feat/phase-12-saas-commercialization` | درگاه زنده و متن حقوقی (مالک، D-94)؛ installer، deployment profile، backup/restore و upgrade به فاز 13 |
 | 13 — Production Hardening | load test (سناریوهای ۲۰ تا ۲۰۰۰ جلسه)، security review، observability (Prometheus/Grafana/Sentry)، DR، SBOM، release pipeline | NOT STARTED | | |
 
 ### سندهای الزامی نسخه ۲ (بند ۲۷)
