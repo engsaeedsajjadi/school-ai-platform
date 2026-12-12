@@ -52,6 +52,11 @@ services:
     ports: !reset []
     restart: unless-stopped
     shm_size: 256m
+    # Every API process and the worker keep a pool of SCHOOL_DB_POOL_SIZE plus
+    # SCHOOL_DB_MAX_OVERFLOW connections: (SCHOOL_API_WORKERS + 1) x (10 + 10) = 60 with the
+    # defaults. Keep max_connections above that plus room for migrations and backups
+    # (docs/operations/PERFORMANCE.md).
+    command: ["postgres", "-c", "max_connections=${POSTGRES_MAX_CONNECTIONS:-200}"]
     logging:
       driver: json-file
       options:
@@ -92,6 +97,9 @@ services:
     env_file: *app-env-file
     environment:
       <<: *prod-env
+      # Python serves one request at a time per CPU core; one process per core the host can
+      # spare (the load test: 1 process 12 req/s, 4 processes 186 req/s on 4 cores).
+      SCHOOL_API_WORKERS: ${SCHOOL_API_WORKERS:-2}
     tmpfs:
       - /tmp
       - /app/run:uid=10001,gid=10001,mode=0700
