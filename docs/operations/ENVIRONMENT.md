@@ -66,6 +66,9 @@
 | `SCHOOL_REFRESH_COOKIE_NAME` | `sap_refresh` | | کوکی httpOnly refresh. |
 | `SCHOOL_COOKIE_SECURE` | `true` | باید `true` | بیرون از development/test اجباری. |
 | `SCHOOL_LOGIN_MAX_FAILURES_PER_ACCOUNT`، `SCHOOL_LOGIN_MAX_FAILURES_PER_IP`، `SCHOOL_LOGIN_FAILURE_WINDOW_SECONDS` | `5`، `30`، `900` | | قفل ورود پس از تلاش ناموفق. |
+| `SCHOOL_PASSWORD_RESET_ENABLED` | `true` | | بازیابی رمز با پیوند یک‌بارمصرف ایمیل (REM-014). فقط وقتی کار می‌کند که SMTP و `SCHOOL_PUBLIC_WEB_URL` تنظیم باشند؛ وگرنه ۵۰۳ `password_reset_unavailable`. |
+| `SCHOOL_PASSWORD_RESET_TTL_MINUTES` | `30` | | عمر پیوند (۵ تا ۱۴۴۰ دقیقه). |
+| `SCHOOL_PASSWORD_RESET_PER_ACCOUNT_PER_HOUR`، `SCHOOL_PASSWORD_RESET_PER_IP_PER_HOUR` | `3`، `20` | | سقف درخواست پیوند برای هر نشانی ایمیل و هر IP در ساعت (Valkey). |
 | `SCHOOL_API_RATE_LIMIT_PER_MINUTE` | `1200` | | سقف درخواست هر access token در دقیقه برای کل API؛ `0` خاموش. |
 | `SCHOOL_API_RATE_LIMIT_ANONYMOUS_PER_MINUTE` | `300` | | همان برای درخواست بدون token، به ازای هر آدرس. |
 | `SCHOOL_API_MAX_BODY_KB` | `2048` | | بیشترین حجم بدنه درخواستی که بارگذاری فایل نیست (JSON و فرم)، به KiB. بزرگ‌تر از آن 413 می‌گیرد. سقف بارگذاری فایل از تنظیم‌های بارگذاری می‌آید. |

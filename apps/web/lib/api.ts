@@ -615,6 +615,17 @@ export const api = {
 
   updateMe: (input: { display_name?: string; phone?: string | null; locale?: Locale; theme?: Theme }) =>
     request<User>("/auth/me", { method: "PATCH", body: JSON.stringify(input) }),
+  /** REM-014: ask for a one-time reset link; the answer is the same for every address. */
+  requestPasswordReset: (email: string) =>
+    publicRequest<{ status: "sent_if_registered"; expires_in_minutes: number }>("/auth/password-reset", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  confirmPasswordReset: (token: string, newPassword: string) =>
+    publicRequest<{ status: "password_set"; mfa_required: boolean }>("/auth/password-reset/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token, new_password: newPassword }),
+    }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<User>("/auth/password", {
       method: "POST",

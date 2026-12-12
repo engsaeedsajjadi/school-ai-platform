@@ -24,6 +24,13 @@ PUBLIC: dict[tuple[str, str], str] = {
     ("POST", "/auth/refresh"): "uses the refresh cookie",
     ("POST", "/auth/native/refresh"): "uses the native refresh token",
     ("POST", "/auth/logout"): "ends the cookie session if there is one",
+    ("POST", "/auth/password-reset"): (
+        "asks for a reset link; the same answer for every address, rate limited "
+        "(tests/test_password_reset.py)"
+    ),
+    ("POST", "/auth/password-reset/confirm"): (
+        "needs the one-time token from the e-mail (tests/test_password_reset.py)"
+    ),
     ("POST", "/client-reports"): "crash reports may come before sign-in; rate limited",
     ("GET", "/public/plans"): "pricing page",
     ("POST", "/public/leads"): "demo and sign-up requests; rate limited",

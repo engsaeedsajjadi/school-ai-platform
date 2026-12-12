@@ -63,6 +63,29 @@ class PasswordChange(BaseModel):
     new_password: Annotated[str, StringConstraints(min_length=MIN_PASSWORD_LENGTH, max_length=1024)]
 
 
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: Email
+
+
+class PasswordResetConfirm(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: Annotated[str, StringConstraints(min_length=20, max_length=200)]
+    new_password: Annotated[str, StringConstraints(min_length=MIN_PASSWORD_LENGTH, max_length=1024)]
+
+
+class PasswordResetAccepted(BaseModel):
+    """The same answer whether or not the address has an account."""
+
+    status: Literal["sent_if_registered"] = "sent_if_registered"
+    expires_in_minutes: int
+
+
+class PasswordResetDone(BaseModel):
+    status: Literal["password_set"] = "password_set"
+    mfa_required: bool
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"  # noqa: S105  # OAuth token type, not a secret

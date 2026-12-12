@@ -112,3 +112,25 @@ class AuthSession(UUIDPk, CreatedAt, Base):
     client: Mapped[str] = mapped_column(
         String(8), nullable=False, default="web", server_default="web"
     )
+
+
+class PasswordResetToken(UUIDPk, CreatedAt, Base):
+    """A one-time password reset link (REM-014). Only the SHA-256 of the token is stored.
+
+    A new request replaces the open ones; using a link, or any password change, ends them all.
+    Rows are kept (used or expired) as a short history and deleted with the user.
+    """
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (
+        Index("ix_password_reset_tokens_user_open", "user_id", postgresql_where="used_at IS NULL"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # "used" (the password was set), "replaced" (a newer link) or "password_changed".
+    ended_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)

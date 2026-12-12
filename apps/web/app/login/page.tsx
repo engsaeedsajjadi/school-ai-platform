@@ -36,8 +36,10 @@ export default function LoginPage() {
           <LoginForm onSubmit={signIn} onVerifyCode={completeMfa} />
         )}
       </div>
-      <p className="text-xs text-text-muted">
-        {tr("بازیابی رمز عبور هنوز فعال نشده است؛ در صورت فراموشی با مدیر مدرسه تماس بگیرید.", "Password recovery is not available yet; if you forget your password, contact your school admin.")}
+      <p className="text-sm">
+        <Link href="/forgot-password" className="font-semibold text-primary underline">
+          {tr("رمز عبور را فراموش کرده‌ام", "I forgot my password")}
+        </Link>
       </p>
       <p className="text-sm text-text-muted">
         {tr("مدرسه شما هنوز عضو نیست؟", "Is your school not on the platform yet?")}{" "}
