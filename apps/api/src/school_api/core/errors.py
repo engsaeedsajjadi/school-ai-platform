@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -107,6 +108,21 @@ def install_error_handlers(app: FastAPI) -> None:
             503,
             "service_busy",
             "The service is busy. Try again shortly.",
+            None,
+            {"Retry-After": "5"},
+        )
+
+    @app.exception_handler(OperationalError)
+    async def _db_unavailable(_: Request, exc: OperationalError) -> JSONResponse:
+        # The database refused or dropped the connection, or cancelled the statement (the
+        # statement timeout). Not a bug in the request: answer 503 with Retry-After so
+        # clients back off, instead of a 500 that looks like a defect. The readiness check
+        # already takes this process out of rotation while the database is down.
+        logger.error("database_unavailable", extra={"error_type": type(exc.orig).__name__})
+        return _envelope(
+            503,
+            "service_unavailable",
+            "The service is temporarily unavailable. Try again shortly.",
             None,
             {"Retry-After": "5"},
         )
