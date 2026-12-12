@@ -38,7 +38,7 @@ Branch فاز جاری: `feat/phase-12-saas-commercialization` (روی `feat/pha
 ### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
 | بررسی | نتیجه |
 |---|---|
-| pytest کامل روی PostgreSQL واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit | __API_RESULT__ |
+| pytest کامل روی PostgreSQL واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit | **۴۰۸ پاس، ۵ skip، ۰ شکست** (۱۵ دقیقه؛ skipها تست‌های LiveKit واقعی و Ollama که در این اجرا سرویس نداشتند و در CI اجرا می‌شوند) |
 | `tests/test_billing.py` (سرور HTTP محلی با قرارداد و امضای واقعی Stripe و زرین‌پال) | **۱۷ از ۱۷ پاس** |
 | ruff، ruff format، mypy | تمیز |
 | Web: tsc، ESLint، `next build` | تمیز و موفق |
