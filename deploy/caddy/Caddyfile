@@ -9,8 +9,17 @@
 # public host name (for example school.example.ir) and Caddy obtains and renews a TLS
 # certificate. Behind another load balancer, add `trusted_proxies static <its range>` under
 # a `servers` global option so its X-Forwarded-For is kept instead.
+#
+# Strict-Transport-Security tells browsers to use HTTPS only for a year. Browsers ignore it on
+# plain HTTP, so local use is unaffected. The web tier sets the Content-Security-Policy and the
+# other security headers itself (apps/web/next.config.ts); the API sets its own.
 
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+		-X-Powered-By
+	}
 	reverse_proxy web:3000
 }

@@ -246,6 +246,8 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           API_INTERNAL_URL: http://localhost:8000
+          # The page's Content-Security-Policy lets the live class reach this LiveKit server.
+          CSP_MEDIA_ORIGINS: ws://127.0.0.1:7880
       - run: pnpm --filter @school/web exec playwright install --with-deps chromium
       - run: pnpm --filter @school/web test:e2e
       - name: Service logs
