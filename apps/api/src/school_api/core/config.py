@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     # A single SQL statement running longer than this is cancelled (0 turns the limit off). It
     # counts only the time a statement runs, not a request waiting on an AI model.
     db_statement_timeout_ms: int = Field(default=60_000, ge=0)
+    # API processes `school-api serve` starts (uvicorn --workers). One Python process uses one
+    # CPU core, so production runs about one per core; see docs/operations/PERFORMANCE.md.
+    api_workers: int = Field(default=1, ge=1, le=32)
+    # With more than one API process, each writes its request metrics here and GET /metrics
+    # adds them up (prometheus_client multiprocess mode). `serve` empties it at start.
+    metrics_multiproc_dir: str = "/app/run/prometheus"
     # Bearer token Prometheus sends to GET /metrics. Unset, /metrics answers outside production
     # only. At least 32 characters when set.
     metrics_token: SecretStr | None = Field(default=None, min_length=32)

@@ -30,5 +30,7 @@ USER school
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
   CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/platform/health/live', timeout=2).status == 200 else 1)"]
-# FORWARDED_ALLOW_IPS must list only the reverse proxy / web tier, or client IPs can be spoofed.
-CMD ["uvicorn", "school_api.asgi:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--no-access-log", "--timeout-graceful-shutdown", "20"]
+# uvicorn with --proxy-headers and --no-access-log, SCHOOL_API_WORKERS processes (default 1);
+# see `school-api serve`. FORWARDED_ALLOW_IPS must list only the reverse proxy / web tier, or
+# client IPs can be spoofed.
+CMD ["school-api", "serve", "--host", "0.0.0.0", "--port", "8000"]

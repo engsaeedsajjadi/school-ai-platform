@@ -1,5 +1,7 @@
 import logging
+import os
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -119,3 +121,104 @@ def test_a_real_uvicorn_server_never_logs_the_raw_path() -> None:
     assert '"route": "/api/v1/files/{token}"' in text
     assert secret not in text
     assert "uvicorn.access" not in text
+
+
+def test_serve_with_several_processes_adds_up_their_metrics(tmp_path: Path) -> None:
+    """`school-api serve --workers 2`: a scrape reaches one process but counts all of them."""
+    import socket
+    import subprocess
+    import sys
+    import time
+    import urllib.error
+    import urllib.request
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    mp = tmp_path / "prom"
+    mp.mkdir()
+    (mp / "counter_999999.db").write_bytes(b"stale")  # from an earlier run: must be cleared
+    school_api = os.path.join(os.path.dirname(sys.executable), "school-api")
+    proc = subprocess.Popen(  # noqa: S603 - fixed argv, our own entry point
+        [school_api, "serve", "--host", "127.0.0.1", "--port", str(port), "--workers", "2"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env={**os.environ, "SCHOOL_METRICS_MULTIPROC_DIR": str(mp)},
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(200):
+            try:
+                urllib.request.urlopen(f"{base}/api/v1/platform/health/live", timeout=1)  # noqa: S310
+                break
+            except (urllib.error.URLError, ConnectionError):
+                time.sleep(0.1)
+        for _ in range(29):  # 30 with the readiness poll above
+            urllib.request.urlopen(f"{base}/api/v1/platform/health/live", timeout=5)  # noqa: S310
+        body = urllib.request.urlopen(f"{base}/metrics", timeout=5).read().decode()  # noqa: S310
+        workers = {p.name.split("_")[-1] for p in mp.glob("counter_*.db")}
+    finally:
+        proc.terminate()
+        proc.communicate(timeout=30)
+    assert "999999.db" not in workers
+    line = re.search(
+        r'school_http_requests_total\{method="GET",route="/api/v1/platform/health/live",'
+        r'status="200"\} (\d+)',
+        body,
+    )
+    assert line is not None, body[:2000]
+    assert int(line.group(1)) == 30
+    assert "school_queue_metrics_up" in body
+
+
+def test_serve_refuses_a_metrics_directory_it_cannot_prepare(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from school_api import cli
+    from school_api.core.config import get_settings
+
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    monkeypatch.setenv("SCHOOL_METRICS_MULTIPROC_DIR", str(blocker / "prom"))
+    monkeypatch.setattr(os, "execvp", lambda *a: pytest.fail("must not start uvicorn"))
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["serve", "--workers", "2"]) == 1
+    finally:
+        get_settings.cache_clear()
+    assert "Cannot prepare the metrics directory" in capsys.readouterr().out
+
+
+def test_serve_starts_uvicorn_with_the_production_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    from school_api import cli
+
+    seen: list[list[str]] = []
+    monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
+    monkeypatch.setattr(os, "execvp", lambda _prog, argv: seen.append(argv))
+    cli.main(["serve", "--port", "8123"])
+    argv = seen[0]
+    assert argv[:2] == ["uvicorn", "school_api.asgi:app"]
+    for flag in ("--proxy-headers", "--no-access-log"):
+        assert flag in argv
+    assert argv[argv.index("--port") + 1] == "8123"
+    assert argv[argv.index("--workers") + 1] == "1"
+    # One process needs no shared metrics directory.
+    assert "PROMETHEUS_MULTIPROC_DIR" not in os.environ
+
+
+def test_an_exhausted_connection_pool_is_a_503_not_a_500() -> None:
+    from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+
+    from school_api.main import create_app
+
+    app = create_app()
+
+    @app.get("/api/v1/test-only/pool")
+    def _pool() -> None:
+        raise PoolTimeoutError("QueuePool limit reached")
+
+    with TestClient(app, raise_server_exceptions=False) as c:
+        r = c.get("/api/v1/test-only/pool")
+    assert r.status_code == 503
+    assert r.headers["retry-after"] == "5"
+    assert r.json()["error"]["code"] == "service_busy"

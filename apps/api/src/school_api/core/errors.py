@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from school_api.core.context import get_correlation_id
@@ -95,6 +96,19 @@ def install_error_handlers(app: FastAPI) -> None:
         code = {404: "not_found", 405: "method_not_allowed"}.get(exc.status_code, "http_error")
         return _envelope(
             exc.status_code, code, str(exc.detail), None, dict(exc.headers) if exc.headers else None
+        )
+
+    @app.exception_handler(PoolTimeoutError)
+    async def _busy(_: Request, exc: PoolTimeoutError) -> JSONResponse:
+        # Every database connection of this process stayed in use for the whole pool timeout:
+        # the API is overloaded, not broken. Say so, so clients and the edge can back off.
+        logger.warning("db_pool_exhausted")
+        return _envelope(
+            503,
+            "service_busy",
+            "The service is busy. Try again shortly.",
+            None,
+            {"Retry-After": "5"},
         )
 
     @app.exception_handler(Exception)

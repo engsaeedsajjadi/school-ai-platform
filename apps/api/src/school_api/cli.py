@@ -179,6 +179,53 @@ def openapi_document() -> str:
     return json.dumps(create_app().openapi(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
+def serve(host: str, port: int, workers: int | None) -> int:
+    """Run the API with uvicorn, as the production image does (one process per CPU core).
+
+    With more than one process, request metrics go to files in the multiprocess directory
+    (emptied here, so counters from an earlier run are not added in) and GET /metrics adds
+    them up. Replaces this process with uvicorn, so signals reach it directly.
+    """
+    import shutil
+
+    from school_api.core.config import get_settings
+
+    settings = get_settings()
+    n = workers if workers is not None else settings.api_workers
+    if n < 1:
+        print("--workers must be 1 or more.")
+        return 1
+    if n > 1:
+        mp = Path(settings.metrics_multiproc_dir)
+        try:
+            if mp.exists():
+                shutil.rmtree(mp)
+            mp.mkdir(parents=True, mode=0o700)
+        except OSError as exc:
+            print(f"Cannot prepare the metrics directory {mp}: {exc.strerror}")
+            return 1
+        os.environ["PROMETHEUS_MULTIPROC_DIR"] = str(mp)
+    argv = [
+        "uvicorn",
+        "school_api.asgi:app",
+        "--host",
+        host,
+        "--port",
+        str(port),
+        # FORWARDED_ALLOW_IPS must list only the edge / web tier, or client IPs can be spoofed.
+        "--proxy-headers",
+        # The app logs each request itself, by route template (core/middleware.py).
+        "--no-access-log",
+        "--timeout-graceful-shutdown",
+        "20",
+        "--workers",
+        str(n),
+    ]
+    sys.stdout.flush()
+    os.execvp(argv[0], argv)  # noqa: S606  # fixed program, arguments built above
+    return 1  # pragma: no cover  # execvp does not return
+
+
 def run_worker(once: bool = False) -> int:
     """Runs as the application role, like the API: RLS applies to every job's work."""
     import signal
@@ -392,11 +439,17 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("notifications-sweep", help="Queue the timed notifications once")
     sub.add_parser("billing-sweep", help="Renew, mark past due and suspend subscriptions once")
     sub.add_parser("vapid-keygen", help="Print a new Web Push (VAPID) private key in PEM")
+    sv = sub.add_parser("serve", help="Run the API with uvicorn (production entry point)")
+    sv.add_argument("--host", default="0.0.0.0")  # noqa: S104  # inside its container
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--workers", type=int, default=None, help="Default: SCHOOL_API_WORKERS")
     w = sub.add_parser("worker", help="Run background jobs and timed notifications until stopped")
     w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
     wh = sub.add_parser("worker-health", help="Exit 0 if this container's worker is alive")
     wh.add_argument("--max-age", type=int, default=300, help="Seconds since the last heartbeat")
     args = parser.parse_args(argv)
+    if args.command == "serve":
+        return serve(args.host, args.port, args.workers)
     if args.command == "worker":
         return run_worker(once=args.once)
     if args.command == "worker-health":

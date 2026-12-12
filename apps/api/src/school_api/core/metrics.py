@@ -8,10 +8,15 @@ role, and hold counts only.
 GET /metrics is served on the API's own port, outside /api/v1, so the web tier never proxies it
 to the internet. In production it answers only when SCHOOL_METRICS_TOKEN is set, and only to a
 request that sends that token as a bearer token.
+
+With several API processes (`school-api serve` with SCHOOL_API_WORKERS above 1) a scrape
+reaches one of them at random, so each process writes its counters to files in
+PROMETHEUS_MULTIPROC_DIR and the scrape adds up all of them.
 """
 
 import hmac
 import logging
+import os
 from collections.abc import Iterator
 
 from fastapi import FastAPI, Request
@@ -22,6 +27,7 @@ from prometheus_client import (
     Counter,
     Histogram,
     generate_latest,
+    multiprocess,
 )
 from prometheus_client.core import GaugeMetricFamily
 from prometheus_client.registry import Collector
@@ -106,6 +112,16 @@ class QueueCollector(Collector):
 REGISTRY.register(QueueCollector())
 
 
+def exposition() -> bytes:
+    """The text Prometheus scrapes: every API process's request metrics, and the queues."""
+    if not os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+        return generate_latest(REGISTRY)
+    registry = CollectorRegistry()
+    multiprocess.MultiProcessCollector(registry)  # type: ignore[no-untyped-call]
+    registry.register(QueueCollector())
+    return generate_latest(registry)
+
+
 def _allowed(request: Request) -> bool:
     settings = get_settings()
     token = settings.metrics_token.get_secret_value() if settings.metrics_token else ""
@@ -120,4 +136,4 @@ def install(app: FastAPI) -> None:
     def metrics(request: Request) -> Response:
         if not _allowed(request):
             return PlainTextResponse("Not Found", status_code=404)
-        return Response(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
+        return Response(exposition(), media_type=CONTENT_TYPE_LATEST)
