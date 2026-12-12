@@ -32,6 +32,8 @@ EDGE_HTTP_PORT=9080
 EDGE_HTTPS_PORT=9443
 PROMETHEUS_PORT=9099
 ALERTMANAGER_PORT=9098
+GRAFANA_PORT=9097
+GRAFANA_ADMIN_PASSWORD=$(rand 32)
 SCHOOL_API_IMAGE=${SCHOOL_API_IMAGE:-school-api:local}
 SCHOOL_WEB_IMAGE=${SCHOOL_WEB_IMAGE:-school-web:local}
 EOF
@@ -82,13 +84,13 @@ for h in strict-transport-security content-security-policy x-content-type-option
   grep -qi "^$h:" <<<"$headers" || fail "header $h missing"
 done
 ! grep -qi '^x-powered-by:' <<<"$headers" || fail "X-Powered-By must be removed"
-# Only the edge may publish a port to the network; Prometheus and Alertmanager only on 127.0.0.1.
+# Only the edge may publish a port to the network; the monitoring services only on 127.0.0.1.
 for id in $("${dc[@]}" ps -q); do
   name="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$id")"
   published="$(docker port "$id" || true)"
   case "$name" in
     edge) ;;
-    prometheus | alertmanager)
+    prometheus | alertmanager | grafana)
       if [ -n "$published" ] && grep -qv -- '-> 127\.0\.0\.1:' <<<"$published"; then
         fail "$name publishes beyond 127.0.0.1: $published"
       fi
@@ -131,6 +133,19 @@ rules="$(curl -s http://127.0.0.1:9099/api/v1/rules |
 am="$(curl -s http://127.0.0.1:9099/api/v1/alertmanagers |
   python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["activeAlertmanagers"]))')"
 [ "$am" -ge 1 ] || fail "Prometheus has no Alertmanager to send alerts to"
+gpass="$(sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' "$work/prod.env")"
+[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9097/api/search)" = 401 ] ||
+  fail "Grafana answers without a sign-in"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -u admin:admin http://127.0.0.1:9097/api/search)" = 401 ] ||
+  fail "Grafana accepts its default password"
+# The provisioned dashboard's queries return data through the provisioned data source.
+ok="$(curl -s -u "admin:$gpass" -H 'Content-Type: application/json' http://127.0.0.1:9097/api/ds/query \
+  -d '{"from":"now-5m","to":"now","queries":[{"refId":"A","datasource":{"uid":"school-prometheus"},"expr":"up{job=\"school-api\"}","instant":true}]}' |
+  python3 -c 'import json,sys; f=json.load(sys.stdin)["results"]["A"]["frames"]; print(f[0]["data"]["values"][1][0] if f else "")')"
+[ "$ok" = 1 ] || fail "Grafana cannot read Prometheus"
+dash="$(curl -s -u "admin:$gpass" http://127.0.0.1:9097/api/dashboards/uid/school-overview |
+  python3 -c 'import json,sys; print(len(json.load(sys.stdin)["dashboard"]["panels"]))')"
+[ "$dash" -ge 10 ] || fail "the operations dashboard is not provisioned"
 
 echo "prod-smoke: backup, wipe, restore"
 scripts/backup.sh "$work/backup"

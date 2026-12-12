@@ -11,7 +11,7 @@
 #   their logs to a bounded size.
 # - Images come from SCHOOL_API_IMAGE / SCHOOL_WEB_IMAGE (built and pushed by CI, or by
 #   `docker compose ... build`), so a rollback is a change of tag.
-# - Mailpit runs only with the "devmail" profile; Prometheus and Alertmanager with "monitoring".
+# - Mailpit runs only with the "devmail" profile; Prometheus, Alertmanager and Grafana with "monitoring".
 # - Optional integrations (LiveKit, AI, SMS, push, payment gateways) are read from the file
 #   SCHOOL_APP_ENV_FILE names. It must hold only SCHOOL_*/LIVEKIT_* application settings, never
 #   the database owner's password.
@@ -207,11 +207,48 @@ services:
       timeout: 5s
       retries: 5
 
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana-oss:13.0.2
+    <<: *hardening
+    # Compose writes the admin password secret into the container (see prometheus above).
+    read_only: false
+    # Refuse to start without an admin password rather than fall back to Grafana's default.
+    entrypoint: ["sh", "-c", "test -s /run/secrets/grafana_admin_password || { echo 'grafana: set GRAFANA_ADMIN_PASSWORD' >&2; exit 1; }; exec /run.sh"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/monitoring/grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - grafanadata:/var/lib/grafana
+    secrets:
+      - grafana_admin_password
+    # Only on the host, for an SSH tunnel; never public.
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      - prometheus
+
 secrets:
   metrics_token:
     environment: SCHOOL_METRICS_TOKEN
+  grafana_admin_password:
+    environment: GRAFANA_ADMIN_PASSWORD
 
 volumes:
   caddyconfig:
   promdata:
   alertdata:
+  grafanadata:
