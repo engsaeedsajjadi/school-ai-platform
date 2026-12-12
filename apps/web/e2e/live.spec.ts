@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./fixtures";
 
 // A real live class: the API issues LiveKit tokens, two browsers (teacher and student) send
 // fake camera/microphone media through a real LiveKit server, and the class state (chat,
