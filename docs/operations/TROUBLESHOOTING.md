@@ -22,7 +22,7 @@ export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml 
 | `SCHOOL_AI_<SLOT>_MODEL is required with its kind` و مشابه | تنظیمات ارائه‌دهنده AI را کامل کنید ([AI.md](AI.md)). |
 | خطای اعتبارسنجی Pydantic (مثلاً `at least 32 characters`) | طول یا قالب متغیر را با [ENVIRONMENT.md](ENVIRONMENT.md) مقایسه کنید. |
 
-اگر `migrate` با خطا تمام شده، API منتظر می‌ماند: `$COMPOSE logs migrate`.
+اگر `migrate` با خطا تمام شده، API منتظر می‌ماند: `$COMPOSE logs migrate`. پیام `Object storage is not configured or not reachable` یعنی `storage-init` تا ۶۰ ثانیه (`--wait`) منتظر ذخیره‌ساز ماند و bucket ساخته نشد: `$COMPOSE logs objectstore` و متغیرهای `SCHOOL_STORAGE_*` را بررسی کنید.
 
 ## صفحه باز نمی‌شود یا گواهی HTTPS ندارد
 
@@ -34,6 +34,7 @@ export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml 
 | نشانه | علت و رفع |
 | --- | --- |
 | «تلاش‌های زیاد» | قفل ۱۵ دقیقه‌ای پس از ۵ شکست برای حساب یا ۳۰ برای IP. صبر کنید. |
+| خروج ناگهانی و `auth.refresh` با `reuse_detected` در audit | دو تمدید نشست با توکن قدیمی بیرون از مهلت ۱۰ ثانیه، یا دو recovery پشت سر هم؛ عمداً کل نشست بسته می‌شود چون شبیه سرقت توکن است. اگر برای یک کاربر تکرار شد، دستگاه‌ها و افزونه‌های مرورگرش را بررسی کنید. |
 | پس از ورود فوراً خارج می‌شود | کوکی Secure روی HTTP ذخیره نمی‌شود؛ از HTTPS استفاده کنید. ساعت سرور را بررسی کنید (`timedatectl`). |
 | کد TOTP پذیرفته نمی‌شود | ساعت گوشی و سرور هر دو باید درست باشند. |
 | کاربر رمز را فراموش کرده | بازیابی خودکار رمز در این نسخه نیست ([RELEASE_NOTES.md](RELEASE_NOTES.md)). |

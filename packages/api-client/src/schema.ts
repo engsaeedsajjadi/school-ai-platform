@@ -12601,6 +12601,7 @@ export interface operations {
             query?: never;
             header?: {
                 "X-Requested-With"?: string | null;
+                "X-Refresh-Recover"?: string | null;
             };
             path?: never;
             cookie?: never;

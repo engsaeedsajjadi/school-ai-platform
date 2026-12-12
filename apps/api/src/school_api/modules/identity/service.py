@@ -44,6 +44,7 @@ def authenticate(db: Session, email: str, password: str) -> User | None:
 class IssuedSession:
     session: AuthSession
     refresh_token: str
+    recovered: bool = False
 
 
 def _token(session_id: uuid.UUID, secret: str) -> str:
@@ -83,11 +84,21 @@ class RefreshError(Exception):
 
 
 def rotate_session(
-    db: Session, refresh_token: str, race_grace_seconds: int = 0, client: str = "web"
+    db: Session,
+    refresh_token: str,
+    race_grace_seconds: int = 0,
+    client: str = "web",
+    recover: bool = False,
 ) -> IssuedSession:
     """Rotate a refresh token. Presenting a superseded token revokes the whole session,
     except the token superseded by the latest rotation within `race_grace_seconds`: that is
-    a concurrent refresh from another tab, answered with "superseded" (retry, nothing issued)."""
+    a concurrent refresh from another tab, answered with "superseded" (retry, nothing issued).
+
+    With `recover`, that same just-superseded token is rotated instead. The client asks for
+    this only after its retry still sent the old token, which means the response carrying the
+    new one never reached it (the page was reloaded or closed while the refresh was in flight).
+    The token it was never given stays usable within the grace, as the previous one. Only one
+    recovery in a row is allowed: a second is treated as reuse and revokes the session."""
     raw_id, _, secret = refresh_token.partition(".")
     try:
         session_id = uuid.UUID(raw_id)
@@ -106,6 +117,7 @@ def rotate_session(
         raise RefreshError("wrong_client", session)
     if session.expires_at <= now:
         raise RefreshError("expired", session)
+    recovered = False
     if not refresh_secret_matches(secret, session.refresh_token_hash):
         if (
             session.previous_refresh_token_hash is not None
@@ -113,10 +125,18 @@ def rotate_session(
             and now - session.rotated_at <= timedelta(seconds=race_grace_seconds)
             and refresh_secret_matches(secret, session.previous_refresh_token_hash)
         ):
-            raise RefreshError("superseded", session)
-        session.revoked_at = now
-        session.revoked_reason = "refresh_reuse_detected"
-        raise RefreshError("reuse_detected", session)
+            if not recover:
+                raise RefreshError("superseded", session)
+            if session.last_rotation_recovered:
+                # Two recoveries in a row: two holders are trading the session.
+                session.revoked_at = now
+                session.revoked_reason = "refresh_reuse_detected"
+                raise RefreshError("reuse_detected", session)
+            recovered = True
+        else:
+            session.revoked_at = now
+            session.revoked_reason = "refresh_reuse_detected"
+            raise RefreshError("reuse_detected", session)
     user = db.get(User, session.user_id)
     if user is None or not user.is_active:
         session.revoked_at = now
@@ -125,10 +145,11 @@ def rotate_session(
     new_secret = new_refresh_secret()
     session.previous_refresh_token_hash = session.refresh_token_hash
     session.rotated_at = now
+    session.last_rotation_recovered = recovered
     session.refresh_token_hash = hash_refresh_secret(new_secret)
     session.rotation_counter += 1
     session.last_used_at = now
-    return IssuedSession(session, _token(session.id, new_secret))
+    return IssuedSession(session, _token(session.id, new_secret), recovered)
 
 
 def revoke_session(session: AuthSession, reason: str) -> None:

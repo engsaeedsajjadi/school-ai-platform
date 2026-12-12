@@ -27,7 +27,7 @@ Operator ──CLI (school-api)──> PostgreSQL
 | # | تهدید | کنترل | وضعیت |
 |---|---|---|---|
 | S1 | حدس رمز / credential stuffing | Argon2id؛ ۵ شکست/حساب و ۳۰/IP در ۱۵ دقیقه؛ پیام خطای یکسان؛ زمان پاسخ یکسان برای حساب ناموجود | پیاده و تست‌شده |
-| S2 | سرقت refresh token | HttpOnly + SameSite=Strict + Path محدود؛ rotation؛ reuse ← revoke کل session + audit | پیاده و تست‌شده |
+| S2 | سرقت refresh token | HttpOnly + SameSite=Strict + Path محدود؛ rotation؛ reuse ← revoke کل session + audit. اگر پاسخ تمدید به مرورگر نرسد (reload وسط درخواست)، وب با هدر `X-Refresh-Recover: 1` فقط یک بار و فقط ظرف مهلت ۱۰ ثانیه همان توکن قبلی را می‌چرخاند؛ دومین recovery پشت سر هم reuse حساب می‌شود و نشست را می‌بندد (D-100). | پیاده و تست‌شده |
 | S3 | جعل JWT | HS256 با secret ≥ ۳۲ نویسه از env؛ بررسی iss/aud/exp/typ؛ session زنده در DB | پیاده و تست‌شده |
 | S4 | تصاحب حساب مدیر | TOTP (RFC 6238) با راز رمزشده AES-256-GCM؛ جلوگیری از replay؛ محدودیت تلاش؛ سیاست `mfa_required_for_admins` (در production اجباری) | پیاده و تست‌شده؛ هشدار دستگاه جدید و کدهای بازیابی: باز |
 | S5 | قفل کردن عمدی حساب مدیر با تلاش‌های ناموفق | قفل ۱۵ دقیقه‌ای فعلی؛ MFA تصاحب را سخت می‌کند ولی قفل را نه. backoff تدریجی/CAPTCHA | ریسک باز (تصمیم مالک محصول) |

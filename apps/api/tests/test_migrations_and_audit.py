@@ -66,7 +66,7 @@ def test_downgrade_and_upgrade_roundtrip() -> None:
     command.upgrade(cfg, "head")
     _ensure_app_role()  # tables were re-created: grant the app role again
     with get_engine().connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0019"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0020"
 
 
 def test_the_index_migration_can_be_run_again_after_an_interruption() -> None:

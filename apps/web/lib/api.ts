@@ -329,6 +329,15 @@ async function refreshNow(): Promise<TokenResponse | null> {
     await sleep(250);
     res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
   }
+  if (res.status === 409) {
+    // Still the old cookie: the response carrying the new one never arrived (the page was
+    // reloaded while a refresh was in flight). Ask the server to rotate the old one once.
+    res = await send(
+      "/auth/refresh",
+      { method: "POST", headers: { "X-Requested-With": "fetch", "X-Refresh-Recover": "1" } },
+      false,
+    );
+  }
   if (res.status === 401) {
     // Only a refused refresh cookie ends the session.
     setAccessToken(null);

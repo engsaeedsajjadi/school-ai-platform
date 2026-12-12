@@ -20197,6 +20197,22 @@
               ],
               "title": "X-Requested-With"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Refresh-Recover",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Refresh-Recover"
+            }
           }
         ],
         "responses": {

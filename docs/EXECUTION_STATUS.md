@@ -20,7 +20,7 @@ Branch فاز جاری: `feat/phase-13-production-hardening` (روی `feat/phase
 
 ### Endpointها و فایل‌ها
 - Endpoint تازه: `GET /metrics` (فقط با `SCHOOL_METRICS_TOKEN`). قرارداد APIهای قبلی تغییر نکرد؛ پاسخ تازه `503 service_busy` و `429` محدودیت نرخ کلی با `Retry-After`.
-- جدید (API): `core/admission.py`، `core/api_rate_limit.py`، `core/metrics.py`، `core/storage_backup.py`، `db/fk_indexes.py`، `load_seed.py`؛ migrationهای `0018_phase_13_foreign_key_indexes` و `0019_phase_13_job_correlation_id`؛ تست‌های `test_security_sweep`، `test_observability`، `test_admission`، `test_api_rate_limit`، `test_storage_backup`، `test_load_seed`.
+- جدید (API): `core/admission.py`، `core/api_rate_limit.py`، `core/metrics.py`، `core/storage_backup.py`، `db/fk_indexes.py`، `load_seed.py`؛ migrationهای `0018_phase_13_foreign_key_indexes`، `0019_phase_13_job_correlation_id` و `0020_phase_13_refresh_recovery`؛ تست‌های `test_security_sweep`، `test_observability`، `test_admission`، `test_api_rate_limit`، `test_storage_backup`، `test_load_seed`.
 - جدید (استقرار): `docker-compose.prod.yml`، `deploy/monitoring/` (Prometheus، هشدارها و آزمونشان، Alertmanager، Grafana)، `deploy/env/app.env.example`، `scripts/deploy.sh`، `rollback.sh`، `verify-stack.sh`، `backup.sh`، `restore.sh`، `backup-cron.sh`، `prod-smoke.sh`، `load/school.js`.
 - تغییر: `cli.py`، `core/config.py`، `core/logging.py`، `core/middleware.py`، `db/session.py`، `main.py`، سرویس‌های assignments، attendance، jobs و live؛ Dockerfileهای API و وب، `next.config.ts`، Caddyfile، `docker-compose.yml`، `.github/workflows/ci.yml`، specهای E2E (fixture شکست روی نقض CSP).
 

@@ -52,7 +52,7 @@
 | GET | `/platform/health/live` | زنده بودن فرایند |
 | GET | `/platform/health/ready` | DB + migration + Redis؛ 503 اگر آماده نیست |
 | POST | `/auth/login` | `{email, password}` ← access token + cookie |
-| POST | `/auth/refresh` | rotation |
+| POST | `/auth/refresh` | rotation؛ `409 refresh_superseded` یعنی تب دیگری همین الان چرخانده، دوباره بفرستید؛ اگر باز ۴۰۹ آمد، یک بار با هدر `X-Refresh-Recover: 1` |
 | POST | `/auth/logout` | revoke session |
 | GET | `/auth/me` | کاربر، permissionهای پلتفرم، عضویت‌ها |
 | GET | `/platform/tenants` | فهرست tenantها (مدیر پلتفرم) |

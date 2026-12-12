@@ -1,6 +1,6 @@
 # Database (PostgreSQL 16)
 
-منبع حقیقت: مدل‌های SQLAlchemy در `apps/api/src/school_api/modules/*/models.py` و migrationهای `apps/api/migrations/versions/` (`0001` تا `0019`). تست `test_models_match_migrations` تضمین می‌کند این دو از هم جدا نشوند.
+منبع حقیقت: مدل‌های SQLAlchemy در `apps/api/src/school_api/modules/*/models.py` و migrationهای `apps/api/migrations/versions/` (`0001` تا `0020`). تست `test_models_match_migrations` تضمین می‌کند این دو از هم جدا نشوند.
 
 ## اصول
 - **مرز داده = tenant** (ADR-0003). هر جدول tenant-owned ستون `tenant_id` دارد و RLS (ENABLE + FORCE) با شرط `tenant_id = current_setting('app.tenant_id')` روی آن فعال است. API با نقشی اجرا می‌شود که NOSUPERUSER و NOBYPASSRLS است.
@@ -214,6 +214,7 @@ erDiagram
 ## Migration
 - `0018` (فاز 13) برای هر foreign key که index نداشت index می‌سازد، روی جدول‌های بزرگ با `CREATE INDEX CONCURRENTLY`؛ اجرای دوباره پس از قطع ناگهانی index ناقص را پاک می‌کند و از نو می‌سازد. تست `test_every_foreign_key_has_an_index_in_the_database` جلوی FK بدون index را می‌گیرد.
 - `0019` (فاز 13) ستون `correlation_id` را به `background_jobs` اضافه می‌کند تا هر کار پس‌زمینه به درخواستی که آن را ساخته برسد ([MONITORING.md](../operations/MONITORING.md)).
+- `0020` (فاز 13) ستون `last_rotation_recovered` را به `auth_sessions` اضافه می‌کند تا دومین recovery تمدید پشت سر هم reuse حساب شود (D-100).
 - قاعده انتشار (فقط افزودن در هر نسخه، حذف در دو انتشار) در [DEPLOYMENT.md](../operations/DEPLOYMENT.md#۴-قاعده-migration) آمده است.
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).
 - round-trip `base → head` در تست‌ها اجرا می‌شود.
