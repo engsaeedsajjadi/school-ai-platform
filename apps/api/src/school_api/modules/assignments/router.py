@@ -66,7 +66,7 @@ def list_assignments(
     db: Session = Depends(get_db, scope="function"),
 ) -> list[AssignmentOut]:
     rows = service.list_assignments(db, act, classroom_id, status)
-    return [service.assignment_out(db, r) for r in rows]
+    return service.assignments_out(db, rows)
 
 
 @router.post(S, response_model=AssignmentOut, status_code=201)

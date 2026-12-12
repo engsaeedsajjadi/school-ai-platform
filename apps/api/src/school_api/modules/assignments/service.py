@@ -235,23 +235,6 @@ def _touch(row: Assignment) -> None:
     row.row_version += 1
 
 
-def _counts(db: Session, a: Assignment, at: datetime) -> Counts:
-    subs = list(db.scalars(select(Submission).where(Submission.assignment_id == a.id)).all())
-    if a.kind == "group":
-        total = len(_groups(db, a))
-    else:
-        total = len(recipients(db, a) | {s.student_user_id for s in subs if s.student_user_id})
-    submitted = len(subs)
-    past_due = at > a.due_at
-    return Counts(
-        recipients=total,
-        submitted=submitted,
-        late=sum(1 for s in subs if s.late),
-        missing=max(total - submitted, 0) if past_due else 0,
-        graded=sum(1 for s in subs if s.status == "graded"),
-    )
-
-
 def _labels(
     db: Session, rows: Sequence[Assignment]
 ) -> tuple[dict[uuid.UUID, str], dict[uuid.UUID, tuple[uuid.UUID, str]]]:
@@ -272,54 +255,131 @@ def _labels(
 
 
 def assignment_out(db: Session, a: Assignment) -> AssignmentOut:
-    classrooms, subjects = _labels(db, [a])
-    chosen = _chosen(db, a)
-    groups = _groups(db, a)
+    return assignments_out(db, [a])[0]
+
+
+def _by_assignment[T](rows: Iterable[T], key: str) -> dict[uuid.UUID, list[T]]:
+    out: dict[uuid.UUID, list[T]] = {}
+    for r in rows:
+        out.setdefault(getattr(r, key), []).append(r)
+    return out
+
+
+def assignments_out(db: Session, rows: Sequence[Assignment]) -> list[AssignmentOut]:
+    """The full view of each assignment, in a fixed number of queries however many there are.
+
+    The list page asked for nine queries per assignment before (phase 13 load test,
+    docs/operations/PERFORMANCE.md); this reads each related table once for all of them.
+    """
+    if not rows:
+        return []
+    ids = [a.id for a in rows]
+    classrooms, subjects = _labels(db, rows)
+    chosen = _by_assignment(
+        db.scalars(select(AssignmentStudent).where(AssignmentStudent.assignment_id.in_(ids))),
+        "assignment_id",
+    )
+    groups = _by_assignment(
+        db.scalars(
+            select(AssignmentGroup)
+            .where(AssignmentGroup.assignment_id.in_(ids))
+            .order_by(AssignmentGroup.name)
+        ),
+        "assignment_id",
+    )
+    members: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for m in db.scalars(
+        select(AssignmentGroupMember).where(AssignmentGroupMember.assignment_id.in_(ids))
+    ):
+        members.setdefault(m.group_id, []).append(m.student_user_id)
+    attachments = _by_assignment(
+        db.scalars(
+            select(AssignmentAttachment)
+            .where(AssignmentAttachment.assignment_id.in_(ids))
+            .order_by(AssignmentAttachment.created_at)
+        ),
+        "assignment_id",
+    )
+    submissions = _by_assignment(
+        db.scalars(select(Submission).where(Submission.assignment_id.in_(ids))), "assignment_id"
+    )
+    enrolled: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for classroom_id, student in db.execute(
+        select(Enrollment.classroom_id, Enrollment.student_user_id).where(
+            Enrollment.tenant_id.in_({a.tenant_id for a in rows}),
+            Enrollment.classroom_id.in_({a.classroom_id for a in rows}),
+            Enrollment.status == "active",
+        )
+    ):
+        enrolled.setdefault(classroom_id, set()).add(student)
     names = _names(
         db,
-        [a.teacher_user_id, *chosen, *(s for _, m in groups for s in m)],
+        [
+            *(a.teacher_user_id for a in rows),
+            *(c.student_user_id for cs in chosen.values() for c in cs),
+            *(s for ms in members.values() for s in ms),
+        ],
     )
-    attachments = db.scalars(
-        select(AssignmentAttachment)
-        .where(AssignmentAttachment.assignment_id == a.id)
-        .order_by(AssignmentAttachment.created_at)
-    ).all()
-    subject_id, subject_name = subjects[a.teacher_assignment_id]
-    return AssignmentOut(
-        id=a.id,
-        school_id=a.school_id,
-        teacher_assignment_id=a.teacher_assignment_id,
-        classroom_id=a.classroom_id,
-        classroom_name=classrooms.get(a.classroom_id, ""),
-        subject_id=subject_id,
-        subject_name=subject_name,
-        teacher_user_id=a.teacher_user_id,
-        teacher_name=names.get(a.teacher_user_id, ""),
-        title=a.title,
-        instructions=a.instructions,
-        kind=a.kind,
-        audience=a.audience,
-        status=a.status,
-        due_at=a.due_at,
-        accept_late=a.accept_late,
-        late_until=a.late_until,
-        max_score=a.max_score,
-        rubric_id=a.rubric_id,
-        unit_id=a.unit_id,
-        published_at=a.published_at,
-        created_by_user_id=a.created_by_user_id,
-        attachments=[FileOut.model_validate(f) for f in attachments],
-        students=sorted(
-            (
-                StudentOut(student_user_id=s, display_name=names.get(s, ""), note=note)
-                for s, note in chosen.items()
-            ),
-            key=lambda x: x.display_name,
-        ),
-        groups=[GroupOut(id=g.id, name=g.name, members=_people(names, m)) for g, m in groups],
-        counts=_counts(db, a, now()),
-        row_version=a.row_version,
-    )
+    at = now()
+    out: list[AssignmentOut] = []
+    for a in rows:
+        picked = {c.student_user_id: c.note for c in chosen.get(a.id, [])}
+        own_groups = [(g, members.get(g.id, [])) for g in groups.get(a.id, [])]
+        subs = submissions.get(a.id, [])
+        if a.kind == "group":
+            total = len(own_groups)
+        else:
+            current = enrolled.get(a.classroom_id, set())
+            if a.audience == "selected":
+                current = current & set(picked)
+            total = len(current | {x.student_user_id for x in subs if x.student_user_id})
+        subject_id, subject_name = subjects[a.teacher_assignment_id]
+        out.append(
+            AssignmentOut(
+                id=a.id,
+                school_id=a.school_id,
+                teacher_assignment_id=a.teacher_assignment_id,
+                classroom_id=a.classroom_id,
+                classroom_name=classrooms.get(a.classroom_id, ""),
+                subject_id=subject_id,
+                subject_name=subject_name,
+                teacher_user_id=a.teacher_user_id,
+                teacher_name=names.get(a.teacher_user_id, ""),
+                title=a.title,
+                instructions=a.instructions,
+                kind=a.kind,
+                audience=a.audience,
+                status=a.status,
+                due_at=a.due_at,
+                accept_late=a.accept_late,
+                late_until=a.late_until,
+                max_score=a.max_score,
+                rubric_id=a.rubric_id,
+                unit_id=a.unit_id,
+                published_at=a.published_at,
+                created_by_user_id=a.created_by_user_id,
+                attachments=[FileOut.model_validate(f) for f in attachments.get(a.id, [])],
+                students=sorted(
+                    (
+                        StudentOut(student_user_id=x, display_name=names.get(x, ""), note=note)
+                        for x, note in picked.items()
+                    ),
+                    key=lambda x: x.display_name,
+                ),
+                groups=[
+                    GroupOut(id=g.id, name=g.name, members=_people(names, m)) for g, m in own_groups
+                ],
+                counts=Counts(
+                    recipients=total,
+                    submitted=len(subs),
+                    late=sum(1 for x in subs if x.late),
+                    missing=max(total - len(subs), 0) if at > a.due_at else 0,
+                    graded=sum(1 for x in subs if x.status == "graded"),
+                ),
+                row_version=a.row_version,
+            )
+        )
+    return out
 
 
 def list_assignments(
@@ -843,7 +903,7 @@ def report(db: Session, act: Actor, classroom_id: uuid.UUID | None) -> list[Repo
     rows = [r for r in list_assignments(db, act, classroom_id) if r.status != "draft"]
     classrooms, subjects = _labels(db, rows)
     names = _names(db, [r.teacher_user_id for r in rows])
-    at = now()
+    counts = {o.id: o.counts for o in assignments_out(db, rows)}
     return [
         ReportRow(
             id=r.id,
@@ -853,7 +913,7 @@ def report(db: Session, act: Actor, classroom_id: uuid.UUID | None) -> list[Repo
             teacher_name=names.get(r.teacher_user_id, ""),
             status=r.status,
             due_at=r.due_at,
-            counts=_counts(db, r, at),
+            counts=counts[r.id],
         )
         for r in rows
     ]
@@ -968,11 +1028,41 @@ def my_assignments(
             )
         ).all()
     }
+    ids = [r.id for r in rows]
+    my_groups: dict[uuid.UUID, AssignmentGroup] = {}
+    if any(r.kind == "group" for r in rows):
+        my_groups = {
+            g.assignment_id: g
+            for g in db.scalars(
+                select(AssignmentGroup)
+                .join(
+                    AssignmentGroupMember,
+                    and_(
+                        AssignmentGroupMember.group_id == AssignmentGroup.id,
+                        AssignmentGroupMember.student_user_id == me,
+                    ),
+                )
+                .where(AssignmentGroup.assignment_id.in_(ids))
+            )
+        }
+    group_ids = [g.id for g in my_groups.values()]
+    whose = [Submission.student_user_id == me]
+    if group_ids:
+        whose.append(Submission.group_id.in_(group_ids))
+    mine = db.scalars(
+        select(Submission).where(Submission.assignment_id.in_(ids), or_(*whose))
+    ).all()
+    by_student = {x.assignment_id: x for x in mine if x.student_user_id == me}
+    by_group = {x.group_id: x for x in mine if x.group_id is not None}
     at = now()
     out = []
     for r in rows:
-        group = _my_group(db, r, me)
-        s = _my_submission(db, r, me, group)
+        # The same answers as _my_group and _my_submission, read once for the whole list.
+        group = my_groups.get(r.id) if r.kind == "group" else None
+        if r.kind == "group":
+            s = by_group.get(group.id) if group is not None else None
+        else:
+            s = by_student.get(r.id)
         g = grades.get(r.id)
         out.append(
             MyAssignmentRow(
