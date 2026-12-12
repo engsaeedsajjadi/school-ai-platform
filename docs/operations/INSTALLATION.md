@@ -46,7 +46,7 @@ docker build -t school-web:1.0.0 -f apps/web/Dockerfile \
 ساختن secretها:
 
 ```bash
-openssl rand -base64 48        # JWT، رمزهای پایگاه داده، توکن metrics، کلیدهای ذخیره‌ساز
+openssl rand -base64 48        # JWT، رمزهای پایگاه داده، توکن metrics، کلیدهای ذخیره‌ساز، رمز Grafana
 openssl rand -base64 32        # SCHOOL_DATA_ENCRYPTION_KEY (دقیقاً ۳۲ بایت)
 docker run --rm school-api:1.0.0 school-api vapid-keygen   # فقط اگر Web Push می‌خواهید
 ```
@@ -57,7 +57,7 @@ docker run --rm school-api:1.0.0 school-api vapid-keygen   # فقط اگر Web P
 
 ```bash
 export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production"
-# با پایش (Prometheus و Alertmanager روی 127.0.0.1):
+# با پایش (Prometheus، Alertmanager و Grafana روی 127.0.0.1؛ GRAFANA_ADMIN_PASSWORD را در .env.production بگذارید):
 export COMPOSE="$COMPOSE --profile monitoring"
 
 $COMPOSE up -d --no-build

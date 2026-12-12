@@ -1,12 +1,61 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
-Branch فاز جاری: `feat/phase-12-saas-commercialization` (روی `feat/phase-11-mobile-desktop`، PR #13، روی `feat/phase-10-adaptive-learning`، PR #12، روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز 12 (تجاری‌سازی و SaaS) TESTING در PR فاز 12 تا نتیجه CI؛ فاز بعدی: **13 — سخت‌سازی Production**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-13-production-hardening` (روی `feat/phase-12-saas-commercialization`، PR #14، روی `feat/phase-11-mobile-desktop`، PR #13، روی `feat/phase-10-adaptive-learning`، PR #12، روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
+فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز 12 VERIFIED در PR #14؛ فاز 13 (سخت‌سازی Production) TESTING در PR فاز 13 تا نتیجه CI. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 13 — سخت‌سازی Production (Production Hardening)
+
+**وضعیت: TESTING** (محیط توسعه Claude، 2026-12-12). همه بررسی‌های این محیط پاس شدند؛ تا نتیجه CI روی PR فاز 13 (به‌ویژه job `production` که image را می‌سازد، با Trivy اسکن می‌کند و `prod-smoke.sh` را اجرا می‌کند) VERIFIED اعلام نمی‌شود. تصمیم‌ها: [ADR-0025](architecture/adr/0025-production-operations.md) و D-95 تا D-99. خلاصه برای اپراتور: [operations/RELEASE_NOTES.md](operations/RELEASE_NOTES.md).
+
+### آنچه ساخته شد
+| بخش (دستور فاز 13) | محتوا |
+|---|---|
+| 13.1 امنیت | آزمون `test_security_sweep.py` روی **همه** routeها: هر مسیر یا در فهرست عمومی است یا ورود می‌خواهد؛ token جعلی یا منقضی همه‌جا رد می‌شود؛ مالک یک Tenant به هیچ مسیر Tenant دیگر نمی‌رسد؛ مسیرهای سکو مالک Tenant را رد می‌کنند. CSP برای وب و HSTS در edge، با شکست E2E روی هر نقض CSP. محدودیت نرخ کلی API برای هر token و هر IP در Valkey. pip-audit، pnpm audit و Trivy. گزارش و چک‌لیست: [operations/SECURITY.md](operations/SECURITY.md). |
+| 13.2 پایگاه داده | index برای هر foreign key (migration `0018`، با `CONCURRENTLY` و اجرای دوباره پس از قطع)؛ pool قابل تنظیم و `statement_timeout`؛ حذف N+1 در تکالیف (۵۴ ← ۱۸ query) و حضور و غیاب؛ `seed-load` برای داده حجیم؛ پشتیبان و بازگردانی پایگاه داده و bucket با manifest checksum؛ حذف خودکار ضبط‌های گذشته از مهلت. |
+| 13.3 کارایی | `school-api serve` چندپردازه‌ای؛ کنترل پذیرش (`503 service_busy`)؛ سناریوهای k6 (`baseline`، `mix` با ۱۰۰ کاربر نقش‌محور، `stress`). نتایج: [operations/PERFORMANCE.md](operations/PERFORMANCE.md). |
+| 13.4 پایش | لاگ JSON (API و worker) با الگوی route به‌جای مسیر خام و بدون داده شخصی؛ `correlation_id` از درخواست تا کار پس‌زمینه (migration `0019`)؛ `/metrics` پشت token؛ heartbeat worker؛ هفت هشدار با آزمون `promtool`؛ Alertmanager؛ Grafana با داشبورد ۱۰ پنلی. [operations/MONITORING.md](operations/MONITORING.md). |
+| 13.5 استقرار | image API و وب بدون package manager در runtime و با به‌روزرسانی امنیتی؛ `docker-compose.prod.yml` (Caddy با TLS، کانتینر read-only، secret از فایل)؛ `scripts/deploy.sh` با پشتیبان پیش از استقرار، `rollback.sh`، `verify-stack.sh`، `backup-cron.sh`؛ job `production` در CI. استقرار بدون وقفه نیست (پایین). |
+| 13.7 مستندات | INSTALLATION، DEPLOYMENT، ENVIRONMENT، BACKUP_RESTORE، SECURITY، MONITORING، INCIDENT_RUNBOOK، TROUBLESHOOTING، USER_MANUAL، ADMIN_MANUAL، RELEASE_NOTES، PERFORMANCE در `docs/operations/`؛ DATABASE به‌روز؛ API در `docs/api/openapi.json`؛ معماری در ADR-0025. |
+
+### Endpointها و فایل‌ها
+- Endpoint تازه: `GET /metrics` (فقط با `SCHOOL_METRICS_TOKEN`). قرارداد APIهای قبلی تغییر نکرد؛ پاسخ تازه `503 service_busy` و `429` محدودیت نرخ کلی با `Retry-After`.
+- جدید (API): `core/admission.py`، `core/api_rate_limit.py`، `core/metrics.py`، `core/storage_backup.py`، `db/fk_indexes.py`، `load_seed.py`؛ migrationهای `0018_phase_13_foreign_key_indexes` و `0019_phase_13_job_correlation_id`؛ تست‌های `test_security_sweep`، `test_observability`، `test_admission`، `test_api_rate_limit`، `test_storage_backup`، `test_load_seed`.
+- جدید (استقرار): `docker-compose.prod.yml`، `deploy/monitoring/` (Prometheus، هشدارها و آزمونشان، Alertmanager، Grafana)، `deploy/env/app.env.example`، `scripts/deploy.sh`، `rollback.sh`، `verify-stack.sh`، `backup.sh`، `restore.sh`، `backup-cron.sh`، `prod-smoke.sh`، `load/school.js`.
+- تغییر: `cli.py`، `core/config.py`، `core/logging.py`، `core/middleware.py`، `db/session.py`، `main.py`، سرویس‌های assignments، attendance، jobs و live؛ Dockerfileهای API و وب، `next.config.ts`، Caddyfile، `docker-compose.yml`، `.github/workflows/ci.yml`، specهای E2E (fixture شکست روی نقض CSP).
+
+### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
+| بررسی | نتیجه |
+|---|---|
+| pytest کامل روی PostgreSQL 18 واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit | **۴۶۱ پاس، ۵ skip، ۰ شکست** روی `6dd65b0` (skipها تست‌های LiveKit واقعی که در CI اجرا می‌شوند)؛ پس از تغییر حذف ضبط، تست‌های live، cli و imports مرتبط: **۱۶ از ۱۶ پاس** |
+| ruff، ruff format، mypy (۱۹۵ فایل) | تمیز |
+| `promtool test rules` روی هفت هشدار | پاس |
+| shellcheck روی همه اسکریپت‌ها | تمیز |
+| `scripts/prod-smoke.sh` روی stack کامل production (Caddy، وب، API چندپردازه، worker، PostgreSQL، Valkey، SeaweedFS، Prometheus، Alertmanager، Grafana) | **پاس** (دو بار، آخرین بار با image شامل حذف ضبط و Grafana): سلامت، پورت‌های باز، سرآیندها، ورود، metric و هشدار، Grafana، پشتیبان و بازگردانی، deploy و rollback |
+| آزمون بار `mix` با ۱۰۰ کاربر | ۱۸۶ درخواست در ثانیه، ۰٪ ناموفق، p95 برابر ۱۲۸ ms |
+| آزمون فشار بدون و با کنترل پذیرش | ۴٫۲۴٪ و ۰٫۲۵٪ ناموفق |
+| Trivy روی image محلی (بدون `apt-get upgrade` به‌خاطر محیط) | فقط یافته‌های Debian که با به‌روزرسانی image در CI برطرف می‌شوند؛ نتیجه CI پس از push |
+
+### معیارهای پذیرش
+| معیار | نتیجه |
+|---|---|
+| قابل استقرار روی Production | PASS در این محیط (`prod-smoke.sh`)؛ تا CI: TESTING |
+| Health Check معتبر برای سرویس‌های اصلی | PASS (edge، وب، API live و ready، worker heartbeat، PostgreSQL، Valkey، S3، Prometheus، Alertmanager، Grafana) |
+| تست‌های حیاتی موفق | PASS در این محیط (API، امنیت، migration)؛ بررسی نهایی وب و E2E روی کد نهایی پیش از push |
+| Backup و Restore بررسی‌شده | PASS (بازگردانی واقعی در `prod-smoke.sh` و تست‌های `test_storage_backup`) |
+| مستندات عملیاتی کامل | PASS (فهرست 13.7 بالا) |
+
+### BLOCKED و محدودیت‌ها
+- آزمون نفوذ انسانی، WAF و محافظت DDoS: بیرون از مخزن، با مالک.
+- دامنه، سرور و گواهی واقعی production و تنظیم گیرنده هشدار (ایمیل یا webhook) با مالک.
+- استقرار بدون وقفه پیاده نشد (یک میزبان؛ D-98).
+- OpenTelemetry و ردیاب خطا نصب نیست (D-97).
+- بازیابی رمز فراموش‌شده و حذف خودکار کامل داده مدرسه یا کاربر وجود ندارد (در RELEASE_NOTES).
+- CSP به `'unsafe-inline'` برای script نیاز دارد.
 
 ## فاز 12 — تجاری‌سازی و SaaS (SaaS & Billing)
 
-**وضعیت: TESTING** (محیط توسعه Claude، 2026-12-12). همه تست‌های API، Web و E2E در این محیط پاس شدند؛ تا نتیجه CI روی همین commitها VERIFIED اعلام نمی‌شود. پرداخت زنده با درگاه واقعی BLOCKED است (کلید پذیرنده مالک). تصمیم‌ها: [ADR-0024](architecture/adr/0024-saas-billing.md) و D-90 تا D-94؛ راهنمای اپراتور: [operations/BILLING.md](operations/BILLING.md).
+**وضعیت: VERIFIED** (2026-12-12). همه تست‌های API، Web و E2E در محیط توسعه پاس شدند و در CI روی commit `019fe10` (PR #14) همه jobها سبز بودند: API، Web، E2E، Supply chain، موبایل، APK Android، iOS و دسکتاپ روی سه سیستم‌عامل. پرداخت زنده با درگاه واقعی BLOCKED است (کلید پذیرنده مالک). تصمیم‌ها: [ADR-0024](architecture/adr/0024-saas-billing.md) و D-90 تا D-94؛ راهنمای اپراتور: [operations/BILLING.md](operations/BILLING.md).
 
 ### آنچه ساخته شد
 | بخش (دستور فاز 12) | محتوا |
