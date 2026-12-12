@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 
 import {
@@ -122,7 +123,17 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
             {tr("نقش شما:", "Your role:")} {a.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", ")) || "—"}
           </p>
         </div>
-        {a.via_support_grant ? null : <NotificationBell tenantId={tenantId} version={inboxVersion} />}
+        <div className="flex items-center gap-2">
+          {can("tenant.billing.read") ? (
+            <Link
+              href={`/t/${tenantId}/billing`}
+              className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] border border-border px-4 text-sm font-semibold hover:bg-surface-muted"
+            >
+              {tr("اشتراک و صورت‌حساب", "Plan and billing")}
+            </Link>
+          ) : null}
+          {a.via_support_grant ? null : <NotificationBell tenantId={tenantId} version={inboxVersion} />}
+        </div>
       </div>
       {a.via_support_grant ? (
         <Alert>
