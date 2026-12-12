@@ -286,6 +286,9 @@ class Settings(BaseSettings):
     ai_media_max_mb: int = Field(default=10, ge=1, le=100)
     ai_tts_max_chars: int = Field(default=1500, ge=100, le=10_000)
 
+    # --- Branding (REM-010) -------------------------------------------------------------
+    branding_logo_max_kb: int = Field(default=512, ge=16, le=5120)
+
     # --- SaaS and billing (phase 12, ADR-0024) ----------------------------------------------
     # off: one school runs the platform for itself; no plan limits apply.
     # saas: every tenant is on a plan; limits, features and invoices apply.

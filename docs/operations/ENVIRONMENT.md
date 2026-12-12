@@ -166,6 +166,7 @@
 | `SCHOOL_AI_TTS_BASE_URL`، `SCHOOL_AI_TTS_MODEL`، `SCHOOL_AI_TTS_EXTERNAL` | —، —، `true` | برای `openai`. |
 | `SCHOOL_AI_TTS_API_KEY` | — | **secret**. کلید سرور متن به گفتار، اگر لازم باشد. |
 | `SCHOOL_AI_MEDIA_MAX_MB`، `SCHOOL_AI_TTS_MAX_CHARS` | `10`، `1500` | سقف اندازه تصویر و صدا، و سقف طول متن برای خواندن. |
+| `SCHOOL_BRANDING_LOGO_MAX_KB` | `512` | سقف اندازه لوگوی سازمان یا مدرسه (PNG، JPEG یا WebP؛ SVG پذیرفته نمی‌شود). REM-010. |
 
 ## ۹. SaaS و پرداخت (BILLING.md)
 

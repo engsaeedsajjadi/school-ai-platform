@@ -53,7 +53,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | RTM-016 | ساختار جغرافیایی استان، منطقه، ناحیه، مدرسه (۵.۱) | 3a | `tenancy/models.py::Region` (REGION_KINDS) | `regions` | RegionsSection | `region_hierarchy_rules`، `region_parent_from_another_tenant_is_not_found` | L | VERIFIED | — |
 | RTM-017 | ثبت سازمان، مدارس زیرمجموعه، فعال/غیرفعال (۵.۲) | 2–3 | `tenancy/service.py` | `tenants`، `schools` | `/admin`، TenantWorkspace | `platform_admin_bootstraps_tenant_end_to_end`، `suspended_tenant_blocks_access` | L | VERIFIED | — |
-| RTM-018 | لوگو و برندینگ سازمان (۵.۲) | — | — | — | — | — | — | MISSING | جدول و UI برندینگ نیست. اقدام: REM-010 (بعد از انتشار). |
+| RTM-018 | لوگو و برندینگ سازمان (۵.۲) | REM-010 | `branding/` (models، service، router) | `GET/PATCH /tenants/{t}/branding`، `…/schools/{s}/branding`، `…/branding/logo`، `GET /branding/{t}/{id}/logo/{v}`؛ `brandings` (migration 0024) | TenantWorkspace (سربرگ برنددار)، BrandingSection «برند و ظاهر» | `test_branding.py` (۶ تست)، `branding.test.tsx` (۶)، `e2e/branding.spec.ts` | L، E2E | VERIFIED | D-105. رنگ‌های کم‌کنتراست و SVG رد می‌شوند. |
 | RTM-019 | تنظیمات اختصاصی هر مدرسه (۵.۲) | 3 | `tenancy/models.py::School` (منطقه زمانی و …) | `schools` | TenantWorkspace | `school_validation_and_permissions` | L | PARTIAL | فقط چند فیلد پایه (نام، کد، منطقه زمانی، منطقه)؛ تنظیمات گسترده نیست. |
 | RTM-020 | سال تحصیلی، ترم، فعال‌سازی، بایگانی (۵.۳) | 3a | `academics/service.py` | `academic_years`، `terms` | AcademicsSection | `one_active_year_and_term_rules`، `database_allows_one_active_year_per_school` | L، E2E | VERIFIED | — |
 | RTM-021 | تعطیلات و تقویم آموزشی (۵.۳) | 4 | `planning/service.py` | `holidays`، `/calendar` | PlanningSection | `school_and_tenant_holidays`، `calendar_marks_weekends_holidays_and_terms` | L، E2E | VERIFIED | — |
@@ -131,7 +131,7 @@
 | RTM-073 | کانال‌ها: داخلی، ایمیل، SMS، Push (۱۱) | 8، 11 | `notifications/channels.py` | `notification_deliveries` | NotificationsSection | `an_absence_reaches_the_student_and_guardian_in_app_by_email_push_and_sms` (ایمیل واقعی روی Mailpit) | L | VERIFIED | ارسال واقعی SMS و Push به سرویس بیرونی BLOCKED (RTM-120). |
 | RTM-074 | رویدادهای مهم: کلاس، تکلیف، نمره، غیبت، اطلاعیه (۱۱) | 8 | `notifications/events.py` | — | — | `work_and_grades_are_told_when_learners_can_see_them`، `the_sweep_reminds_who_has_not_handed_in_once` | L | VERIFIED | — |
 | RTM-075 | قالب، ترجیحات، صف، retry، وضعیت، idempotency، Provider Adapter (۱۱.۱) | 8 | `notifications/*` | `notification_templates`، `notification_preferences` | NotificationAdminSection | `a_failing_provider_is_retried_with_backoff…`، `the_same_fact_is_told_once…`، `tenant_admins_reword_texts_with_known_placeholders_only` | L | VERIFIED | — |
-| RTM-076 | Tenant Branding در اعلان (۱۱.۱) | — | — | — | — | — | — | PARTIAL | نام سازمان در متن هست؛ لوگو و رنگ نیست (وابسته به RTM-018). |
+| RTM-076 | Tenant Branding در اعلان (۱۱.۱) | REM-010 | `notifications/service.py::_branded_html`، `channels.py` (بخش HTML) | `brandings` | — | `test_a_branded_email_carries_the_name_color_and_logo_safely` | L | VERIFIED | ایمیل با برند: سربرگ نام، رنگ و لوگو؛ متن ساده بخش اول می‌ماند. پیامک و Push فقط متن‌اند. |
 
 ## ۷. هوش مصنوعی و RAG (بندهای ۱۲ و ۱۳، فازهای ۹ و ۱۰)
 

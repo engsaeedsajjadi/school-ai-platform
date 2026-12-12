@@ -18,6 +18,8 @@ from school_api.modules.billing.router import platform_router as billing_platfor
 from school_api.modules.billing.router import platform_tenants_router as tenant_status_router
 from school_api.modules.billing.router import public_router as billing_public_router
 from school_api.modules.billing.router import tenant_router as billing_router
+from school_api.modules.branding.router import public_router as branding_public_router
+from school_api.modules.branding.router import router as branding_router
 from school_api.modules.clientreports.router import router as client_reports_router
 from school_api.modules.exams.router import router as exams_router
 from school_api.modules.grading.router import router as grading_router
@@ -70,6 +72,8 @@ def create_app() -> FastAPI:
         live_guest_router,
         attendance_router,
         safeguarding_router,
+        branding_router,
+        branding_public_router,
         notifications_router,
         unsubscribe_router,
         portal_router,

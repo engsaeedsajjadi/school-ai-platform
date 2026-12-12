@@ -75,6 +75,8 @@ class Permission(StrEnum):
     TENANT_BILLING_MANAGE = "tenant.billing.manage"
     # Safety reports of the schools in scope: read them and record what was done (spec §21.4).
     SAFEGUARDING_MANAGE = "safeguarding.manage"
+    # Name, color and logo of the organization or a school (REM-010).
+    BRANDING_MANAGE = "branding.manage"
     # A counselor's private notes about the students of their school (spec §4.1 Counselor).
     COUNSELING_NOTES = "counseling.notes"
 
@@ -152,6 +154,7 @@ _ORG_ADMIN = (
             Permission.AI_MANAGE,
             Permission.TENANT_BILLING_READ,
             Permission.SAFEGUARDING_MANAGE,
+            Permission.BRANDING_MANAGE,
         }
     )
     | _ACADEMIC_ADMIN
@@ -166,6 +169,7 @@ _SCHOOL_ADMIN = (
             Permission.TENANT_CONSENTS_READ,
             Permission.REPORTS_READ,
             Permission.SAFEGUARDING_MANAGE,
+            Permission.BRANDING_MANAGE,
         }
     )
     | _ACADEMIC_ADMIN

@@ -32,6 +32,10 @@ PUBLIC: dict[tuple[str, str], str] = {
     ("GET", "/billing/zarinpal/callback"): "trusted only after the server's own verify call",
     ("POST", "/live/webhooks/livekit"): "trusted only with a valid LiveKit signature",
     ("GET", "/files/{token}"): "short-lived signed file link (tests/test_lms.py: expired, forged)",
+    ("GET", "/branding/{tenant_id}/{branding_id}/logo/{version}"): (
+        "a school's logo, public by design for e-mails; needs both ids and the content hash "
+        "(tests/test_branding.py)"
+    ),
     ("POST", "/live-guest/requests"): (
         "a guest asks to enter with an invite link; admits nobody, rate limited "
         "(tests/test_live_rem008.py)"

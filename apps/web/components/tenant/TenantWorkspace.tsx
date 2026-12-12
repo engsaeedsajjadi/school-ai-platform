@@ -16,6 +16,7 @@ import {
   type SupportGrantInput,
   type TenantAccess,
 } from "@/lib/api";
+import { branding, brandStyle, type Branding } from "@/lib/branding";
 import { formatJalaliDate, formatJalaliDateTime, toPersianDigits } from "@/lib/date";
 import { tr } from "@/lib/i18n";
 import {
@@ -29,6 +30,7 @@ import {
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
 import { AIAdminSection } from "./AIAdminSection";
+import { BrandHeader, BrandingSection } from "./BrandingSection";
 import { AIAssistantSection } from "./AIAssistantSection";
 import { AITutorSection } from "./AITutorSection";
 import { AcademicsSection } from "./AcademicsSection";
@@ -103,6 +105,11 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   // Bumped when the inbox changes, so the bell's unread count follows at once.
   const [inboxVersion, setInboxVersion] = useState(0);
   useHashScroll(access.kind === "ok");
+  // A member of one school sees that school's branding; everyone else the organization's.
+  const brandSchool = access.kind === "ok" && access.data.school_ids.length === 1 ? access.data.school_ids[0] : null;
+  const fetchBrand = useCallback(() => branding.get(tenantId, brandSchool).catch(() => null), [tenantId, brandSchool]);
+  const [brandState, reloadBrand] = useLoad<Branding | null>(fetchBrand);
+  const brand = brandState.kind === "ok" ? brandState.data : null;
 
   if (access.kind !== "ok") {
     return (
@@ -114,12 +121,20 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   const a = access.data;
   const can = (p: string) => a.permissions.includes(p);
   const schoolList = schools.kind === "ok" ? schools.data : [];
+  const brandTenantWide = a.roles.some((r) => r === "organization_owner" || r === "organization_admin");
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
+    <main
+      className={`mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6 ${brand?.primary_color ? "branded" : ""}`}
+      style={brandStyle(brand?.primary_color ?? null)}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold">{a.tenant.name}</h1>
+          {/* A school's own name only when it set one; otherwise the organization's. */}
+          <BrandHeader
+            brand={brand && { ...brand, display_name: brand.own.display_name ?? (brandSchool ? a.tenant.name : brand.display_name) }}
+            fallbackName={a.tenant.name}
+          />
           <p className="mt-1 text-sm text-text-muted">
             {tr("نقش شما:", "Your role:")} {a.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", ")) || "—"}
           </p>
@@ -229,6 +244,14 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
         <AIAssistantSection tenantId={tenantId} schools={schoolList} canManageContent={can("lms.content.manage")} />
       ) : null}
       {can("ai.manage") ? <AIAdminSection tenantId={tenantId} /> : null}
+      {can("branding.manage") && !a.via_support_grant ? (
+        <BrandingSection
+          tenantId={tenantId}
+          schools={brandTenantWide ? schoolList : schoolList.filter((s) => a.school_ids.includes(s.id))}
+          tenantWide={brandTenantWide}
+          onChanged={() => void reloadBrand()}
+        />
+      ) : null}
       {can("tenant.members.read") ? (
         <MembersSection
           tenantId={tenantId}
