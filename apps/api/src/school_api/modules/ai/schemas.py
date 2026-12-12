@@ -217,3 +217,27 @@ class KnowledgeOut(BaseModel):
     embedding_model: str | None
     error_code: str | None
     indexed_at: datetime | None
+
+
+# --- Images and speech (REM-007) ---------------------------------------------------------------
+
+
+class MediaStatus(BaseModel):
+    """Which of reading images, speech to text and text to speech the caller may use now."""
+
+    ocr: bool
+    stt: bool
+    tts: bool
+    max_mb: int
+    tts_max_chars: int
+
+
+class MediaText(BaseModel):
+    text: str
+    request_id: uuid.UUID
+    provider: str
+
+
+class SpeechIn(BaseModel):
+    text: str = Field(min_length=1, max_length=10_000)
+    language: Literal["fa", "en"] = "fa"

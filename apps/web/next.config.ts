@@ -60,6 +60,11 @@ const nextConfig: NextConfig = {
         source: "/t/:tenantId/live/:sessionId",
         headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(self), geolocation=()" }],
       },
+      // The workspace's AI tutor may record a voice question (REM-007); the browser still asks.
+      {
+        source: "/t/:tenantId",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      },
       // A live-class guest (REM-008) gets audio and video only, never the screen.
       {
         source: "/live-guest",

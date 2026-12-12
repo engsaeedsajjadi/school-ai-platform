@@ -48,6 +48,9 @@ FEATURES = (
     "draft",
     "essay_feedback",
     "embedding",
+    "ocr",  # reading text from an image (REM-007)
+    "stt",  # speech to text
+    "tts",  # text to speech
 )
 REQUEST_STATUSES = (
     "ok",  # the provider answered

@@ -64,6 +64,28 @@ SCHOOL_AI_FALLBACK_PRICE_OUTPUT_PER_MTOK=20
 ```
 Claude یک provider بیرونی است؛ تا مدیر سازمان «provider بیرونی» را روشن نکند، هیچ متنی به آن فرستاده نمی‌شود. قیمت‌ها را از صفحه قیمت Anthropic به‌روز نگه دارید.
 
+## OCR، گفتار به متن و متن به گفتار (REM-007)
+
+هر سه پیش‌فرض خاموش‌اند و هر کدام جدا روشن می‌شود (متغیرها در `ENVIRONMENT.md`، بخش AI).
+
+```
+# خواندن متن تصویر روی همین سرور (Debian/Ubuntu: apt install tesseract-ocr tesseract-ocr-fas tesseract-ocr-eng)
+SCHOOL_AI_OCR_KIND=tesseract
+# خواندن پاسخ با صدای فارسی روی همین سرور (apt install espeak-ng)
+SCHOOL_AI_TTS_KIND=espeak
+# گفتار به متن با Whisper روی سرور سازمان (Speaches یا whisper.cpp)
+SCHOOL_AI_STT_KIND=openai
+SCHOOL_AI_STT_BASE_URL=http://whisper.internal:8000/v1
+SCHOOL_AI_STT_MODEL=Systran/faster-whisper-small
+SCHOOL_AI_STT_EXTERNAL=false
+```
+
+- image API به‌طور پیش‌فرض Tesseract و eSpeak ندارد: `docker compose build --build-arg MEDIA_ENGINES=1 api` آن‌ها را اضافه می‌کند.
+- whisper.cpp: `whisper-server -m ggml-small.bin --inference-path /v1/audio/transcriptions --convert` (برای `--convert` باید ffmpeg نصب باشد، چون مرورگر WebM ضبط می‌کند). برای فارسی مدل چندزبانه (نه `.en`) لازم است.
+- صدای طبیعی‌تر: Piper (صداهای `fa_IR`) پشت یک سرور `/audio/speech` مثل Speaches با `SCHOOL_AI_TTS_KIND=openai`.
+- تصویر و صدای دانش‌آموز هرگز به موتور بیرونی نمی‌رود (D-104). تصویر، صدا و متن ذخیره نمی‌شوند؛ گزارش مصرف آن‌ها را با نام‌های «خواندن متن تصویر»، «گفتار به متن» و «متن به گفتار» می‌شمارد.
+- کدهای خطا: `ai_media_unavailable` (503، موتور تنظیم نشده یا برای این کاربر مجاز نیست)، `ai_media_failed` (503، موتور خطا داد؛ کد آن در `ai_requests.error_code`: `engine_missing`، `engine_failed`، `timeout`، `http_5xx`)، `unsupported_file_type` (415)، `file_too_large` (413).
+
 ## پایگاه داده
 - افزونه `vector` (pgvector) لازم است. image `pgvector/pgvector:1.0.0-pg18` در `docker-compose.yml` و CI است و `deploy/postgres/init/05-extensions.sh` افزونه را یک بار با نقش مالک می‌سازد. در PostgreSQL مدیریت‌شده، مدیر پایگاه داده یک بار `CREATE EXTENSION vector` را اجرا کند؛ migration `0014` پس از آن بدون دسترسی ویژه اجرا می‌شود.
 - جستجوی vector دقیق است (بدون index تقریبی). اگر یک tenant صدها هزار chunk پیدا کند، یک index `hnsw` روی `knowledge_chunks.embedding` اضافه کنید (فاز 13).

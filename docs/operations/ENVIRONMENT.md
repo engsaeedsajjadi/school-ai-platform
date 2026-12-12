@@ -156,6 +156,16 @@
 | `SCHOOL_AI_CACHE_TTL_SECONDS` | `604800` | |
 | `SCHOOL_AI_BREAKER_FAILURES`، `SCHOOL_AI_BREAKER_COOLDOWN_SECONDS` | `3`، `60` | قطع موقت provider ناسالم و رفتن به fallback. |
 | `SCHOOL_AI_CHUNK_CHARS`، `SCHOOL_AI_RETRIEVAL_TOP_K`، `SCHOOL_AI_INDEX_MAX_FILE_MB` | `1200`، `4`، `20` | RAG. |
+| `SCHOOL_AI_OCR_KIND` | — | `tesseract` برای خواندن متن تصویر روی همین سرور (REM-007). خالی یعنی خاموش. |
+| `SCHOOL_AI_OCR_COMMAND`، `SCHOOL_AI_OCR_LANGUAGES` | `tesseract`، `fas+eng` | فرمان Tesseract و زبان‌ها (بسته‌های `tesseract-ocr-fas` و `tesseract-ocr-eng`). |
+| `SCHOOL_AI_STT_KIND` | — | `openai`: سرور سازگار با `/audio/transcriptions` (Whisper محلی مثل Speaches یا whisper.cpp، یا API بیرونی). |
+| `SCHOOL_AI_STT_BASE_URL`، `SCHOOL_AI_STT_MODEL`، `SCHOOL_AI_STT_EXTERNAL` | —، —، `true` | آدرس (با `/v1`)، مدل و بیرونی بودن. صدای دانش‌آموز هرگز به موتور بیرونی نمی‌رود. |
+| `SCHOOL_AI_STT_API_KEY` | — | **secret**. کلید سرور گفتار به متن، اگر لازم باشد. |
+| `SCHOOL_AI_TTS_KIND` | — | `espeak` (eSpeak NG روی همین سرور، صدای فارسی) یا `openai` (سرور سازگار با `/audio/speech`، مثلاً Piper پشت Speaches). |
+| `SCHOOL_AI_TTS_COMMAND`، `SCHOOL_AI_TTS_VOICE` | `espeak-ng`، `fa` | فرمان eSpeak و صدا (برای `openai` نام صدای سرور). |
+| `SCHOOL_AI_TTS_BASE_URL`، `SCHOOL_AI_TTS_MODEL`، `SCHOOL_AI_TTS_EXTERNAL` | —، —، `true` | برای `openai`. |
+| `SCHOOL_AI_TTS_API_KEY` | — | **secret**. کلید سرور متن به گفتار، اگر لازم باشد. |
+| `SCHOOL_AI_MEDIA_MAX_MB`، `SCHOOL_AI_TTS_MAX_CHARS` | `10`، `1500` | سقف اندازه تصویر و صدا، و سقف طول متن برای خواندن. |
 
 ## ۹. SaaS و پرداخت (BILLING.md)
 

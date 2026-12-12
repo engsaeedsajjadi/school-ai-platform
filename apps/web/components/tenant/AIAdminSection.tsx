@@ -21,6 +21,12 @@ function featureLabel(f: string): string {
       return tr("تصحیح تشریحی", "Essay feedback");
     case "embedding":
       return tr("جست‌وجوی محتوا", "Material search");
+    case "ocr":
+      return tr("خواندن متن تصویر", "Text from photos");
+    case "stt":
+      return tr("گفتار به متن", "Speech to text");
+    case "tts":
+      return tr("متن به گفتار", "Text to speech");
     default:
       return f;
   }

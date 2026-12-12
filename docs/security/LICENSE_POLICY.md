@@ -10,6 +10,7 @@
   - `lightningcss` و باینری‌های هر سیستم‌عامل آن (MPL-2.0، copyleft در سطح فایل): کامپایلر CSS داخل bundler اکسپو (`@expo/metro-config`). فقط روی ماشین ساخت اجرا می‌شود و چیزی از آن در اپ Android یا iOS نیست؛ بدون تغییر استفاده می‌شود (D-89).
 - موارد مجاز که برچسب‌شان با فهرست جور نیست و دستی ثبت شده‌اند: `python-dateutil` (دوگانه Apache-2.0 / BSD-3-Clause، وابستگی boto3).
 - سرویس‌های جانبی که فقط به‌صورت image جداگانه اجرا می‌شوند و در کد ما پیوند نمی‌خورند: SeaweedFS (Apache-2.0) برای object storage. MinIO به‌دلیل AGPL و توقف انتشار نسخه community انتخاب نشد (ADR-0015).
+- موتورهای OCR و گفتار (REM-007) برنامه‌های جدایی‌اند که API فقط به‌صورت پردازه جدا یا از راه HTTP صدا می‌زند و به آن‌ها پیوند نمی‌خورد: Tesseract (Apache-2.0)، eSpeak NG (GPL-3.0-or-later، فقط اگر اپراتور `MEDIA_ENGINES=1` بسازد، بسته Debian بدون تغییر)، whisper.cpp (MIT، فقط در CI و سرور جدای اپراتور). Pillow (HPND) فقط وابستگی تست است.
 - ابزارهای development (مثلاً axe-core با MPL-2.0) در محصول توزیع نمی‌شوند و در gate نیستند، ولی در VERSION_MATRIX ثبت می‌شوند.
 - کد خارجی (lms-front، Mentingo و ...) فقط پس از ثبت upstream، commit SHA و مجوز در `THIRD_PARTY_NOTICES.md` وارد می‌شود. **در این مرحله هیچ کد خارجی وارد نشده است.**
 - crateهای Rust دسکتاپ (Tauri، MIT/Apache-2.0) هنوز در gate خودکار نیستند؛ افزودن `cargo deny` در فاز 13.

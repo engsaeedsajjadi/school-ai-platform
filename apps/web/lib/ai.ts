@@ -145,6 +145,10 @@ export type KnowledgeRow = {
   indexed_at: string | null;
 };
 
+/** Reading images, speech to text and text to speech (REM-007): what the caller may use now. */
+export type MediaStatus = { ocr: boolean; stt: boolean; tts: boolean; max_mb: number; tts_max_chars: number };
+export type MediaText = { text: string; request_id: string; provider: string };
+
 const enc = encodeURIComponent;
 const T = (tid: string) => `/tenants/${enc(tid)}`;
 const S = (tid: string, sid: string) => `${T(tid)}/schools/${enc(sid)}`;
@@ -176,6 +180,22 @@ export const ai = {
     send<{ question_ids: string[] }>(`${D(tid, sid)}/${enc(id)}/accept-questions`, "POST", body),
   essayFeedback: (tid: string, sid: string, examId: string, body: { attempt_id: string; exam_question_id: string; rubric?: string | null }) =>
     send<Draft>(`${S(tid, sid)}/exams/${enc(examId)}/ai/essay-feedback`, "POST", body),
+
+  media: (tid: string) => request<MediaStatus>(`${T(tid)}/ai/media`),
+  ocr: (tid: string, image: Blob) => {
+    const form = new FormData();
+    form.append("file", image, "image");
+    return request<MediaText>(`${T(tid)}/ai/ocr`, { method: "POST", body: form });
+  },
+  transcribe: (tid: string, audio: Blob, language: "fa" | "en" = "fa") => {
+    const form = new FormData();
+    form.append("file", audio, "voice");
+    form.append("language", language);
+    return request<MediaText>(`${T(tid)}/ai/transcribe`, { method: "POST", body: form });
+  },
+  /** The spoken text as audio (WAV or MP3), played from a blob URL. */
+  speech: (tid: string, text: string, language: "fa" | "en" = "fa") =>
+    requestFile(`${T(tid)}/ai/speech`, { method: "POST", body: JSON.stringify({ text, language }) }),
 
   knowledge: (tid: string, sid: string) => request<KnowledgeRow[]>(`${S(tid, sid)}/ai/knowledge`),
   /** Answers 202 with no body, so it is read as a file rather than JSON. */

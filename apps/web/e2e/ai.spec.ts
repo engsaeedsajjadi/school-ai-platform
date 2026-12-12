@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { expect, test, type Page } from "./fixtures";
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "";
@@ -141,6 +143,17 @@ test("owner sets the AI policy and gets a draft, a student asks the tutor, usage
   await answer.getByRole("button", { name: "مفید بود" }).click();
   await expect(answer.getByRole("button", { name: "مفید بود" })).toHaveAttribute("aria-pressed", "true");
   await expect(tutor.getByRole("navigation", { name: "گفتگوهای من" })).toContainText("باران چگونه درست می‌شود؟");
+  if (process.env.E2E_MEDIA === "1") {
+    // REM-007 with real engines on the server: Tesseract reads a photographed page into the
+    // question, and eSpeak NG reads the answer aloud.
+    await tutor.getByTestId("ocr-input").setInputFiles(path.join(import.meta.dirname, "fixtures", "ocr-page.png"));
+    await expect(tutor.getByLabel("پرسش شما")).toHaveValue(/کتاب ریاضی مدرسه/, { timeout: 60_000 });
+    const spoken = page.waitForResponse((r) => r.url().endsWith("/ai/speech") && r.request().method() === "POST");
+    await answer.getByRole("button", { name: "شنیدن" }).click();
+    const audio = await spoken;
+    expect(audio.status()).toBe(200);
+    expect(audio.headers()["content-type"]).toBe("audio/wav");
+  }
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize()!.width);
   // The student sees no AI settings or teacher's assistant.
