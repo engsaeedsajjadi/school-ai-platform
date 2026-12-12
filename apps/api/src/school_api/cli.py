@@ -3,6 +3,7 @@
 import argparse
 import getpass
 import json
+import logging
 import os
 import re
 import sys
@@ -142,9 +143,12 @@ def run_worker(once: bool = False) -> int:
     import signal
     import threading
 
+    from school_api.core.config import get_settings
     from school_api.modules.imports import service as _imports  # noqa: F401  # registers handlers
     from school_api.modules.jobs import service as jobs
     from school_api.modules.lms import service as _lms  # noqa: F401  # registers handlers
+    from school_api.modules.notifications import broadcasts as _broadcasts  # noqa: F401
+    from school_api.modules.notifications import events
 
     make_session = get_sessionmaker()
     if once:
@@ -153,6 +157,18 @@ def run_worker(once: bool = False) -> int:
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
+    settings = get_settings()
+
+    def sweeper() -> None:
+        # Timed notifications (due soon, results, alerts, weekly reports). Several workers may
+        # run this loop: an advisory lock lets one of them sweep at a time.
+        while not stop.wait(settings.notify_sweep_interval_seconds):
+            try:
+                events.sweep(make_session, settings)
+            except Exception:
+                logging.getLogger("school_api.notifications").exception("sweep_loop_error")
+
+    threading.Thread(target=sweeper, name="notification-sweep", daemon=True).start()
     jobs.run_forever(make_session, stop)
     return 0
 
@@ -190,6 +206,18 @@ def purge_recordings() -> int:
     return 0
 
 
+def notifications_sweep() -> int:
+    """One pass of the timed notifications (the worker also runs it on a timer)."""
+    from school_api.modules.notifications import events
+
+    sent = events.sweep(get_sessionmaker())
+    if sent is None:
+        print("Another worker is sweeping; nothing done.")
+        return 0
+    print(f"Queued {sent} notification(s).")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="school-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -202,7 +230,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("seed-dev", help="Create fake demo data (development/test only)")
     sub.add_parser("storage-init", help="Create the content bucket if it is missing")
     sub.add_parser("purge-recordings", help="Delete class recordings past their retention")
-    w = sub.add_parser("worker", help="Run background jobs (imports) until stopped")
+    sub.add_parser("notifications-sweep", help="Queue the timed notifications once")
+    w = sub.add_parser("worker", help="Run background jobs and timed notifications until stopped")
     w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
     args = parser.parse_args(argv)
     if args.command == "worker":
@@ -215,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
         return storage_init()
     if args.command == "purge-recordings":
         return purge_recordings()
+    if args.command == "notifications-sweep":
+        return notifications_sweep()
     if args.command == "seed-dev":
         return seed_dev()
     if args.command == "openapi":

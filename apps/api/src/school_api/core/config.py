@@ -111,6 +111,59 @@ class Settings(BaseSettings):
     live_recording_enabled: bool = False
     live_recording_retention_days: int = Field(default=90, ge=1, le=3650)
 
+    # --- Notifications (phase 8, ADR-0020) ---------------------------------------------------
+    # Absolute web address used in links inside email and SMS, e.g. https://school.example.
+    # Unset: messages carry the text only. In-app and push links are relative paths.
+    public_web_url: str | None = Field(default=None, pattern=r"^https?://[^/?#]+$")
+    # Email through any SMTP relay. Unset host = email off; a notification is kept in-app.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = Field(
+        default=None, description="From address, e.g. School <no-reply@x>"
+    )
+    smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # SMS through a provider adapter. Unset provider or key = SMS off.
+    sms_provider: Literal["kavenegar"] | None = None
+    sms_api_key: SecretStr | None = None
+    sms_sender: str | None = Field(default=None, max_length=32)
+    sms_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # Only to point the adapter at a provider's test or regional endpoint.
+    sms_api_base_url: str = Field(default="https://api.kavenegar.com", pattern=r"^https?://")
+    # Web Push (RFC 8030/8291/8292). The VAPID private key is a P-256 key in PEM; the public
+    # key the browser needs is derived from it. Push also needs SCHOOL_DATA_ENCRYPTION_KEY,
+    # which encrypts the subscription keys at rest.
+    webpush_vapid_private_key: SecretStr | None = None
+    webpush_subject: str | None = Field(default=None, pattern=r"^(mailto:|https://)")
+    webpush_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    webpush_ttl_seconds: int = Field(default=24 * 3600, ge=0, le=28 * 24 * 3600)
+    # Push endpoints come from browsers; the server only posts to these push services.
+    webpush_allowed_hosts: list[str] = Field(
+        default=[
+            "fcm.googleapis.com",
+            "updates.push.services.mozilla.com",
+            "push.apple.com",
+            "notify.windows.com",
+        ]
+    )
+    # Tests only: lets a local receiver on http://127.0.0.1 stand in for a push service.
+    webpush_allow_insecure_endpoints: bool = False
+    # Delivery limits: past them a message is skipped (kept in-app), not queued.
+    notify_max_attempts: int = Field(default=5, ge=1, le=10)
+    notify_sms_max_per_user_per_day: int = Field(default=10, ge=0, le=200)
+    notify_email_max_per_user_per_hour: int = Field(default=30, ge=0, le=500)
+    notify_broadcasts_max_per_hour: int = Field(default=20, ge=1, le=500)
+    # Reminders: an assignment due within this many hours and not handed in.
+    notify_due_soon_hours: int = Field(default=24, ge=1, le=168)
+    # The worker runs the periodic sweep (reminders, exam results, alerts, weekly reports)
+    # every this many seconds; 0 = never (run `school-api notifications-sweep` from cron).
+    notify_sweep_interval_seconds: int = Field(default=600, ge=0, le=86400)
+    # Weekly report for guardians: weekday (0 = Monday … 6 = Sunday) and hour, school time.
+    notify_weekly_report_weekday: int = Field(default=3, ge=0, le=6)
+    notify_weekly_report_hour: int = Field(default=18, ge=0, le=23)
+
     log_level: str = "INFO"
 
     @model_validator(mode="after")
@@ -127,9 +180,27 @@ class Settings(BaseSettings):
                 and len(self.livekit_api_secret.get_secret_value()) < 32
             ):
                 raise ValueError("LIVEKIT_API_SECRET must be at least 32 characters in production")
+            if self.webpush_allow_insecure_endpoints:
+                raise ValueError("SCHOOL_WEBPUSH_ALLOW_INSECURE_ENDPOINTS is for tests only")
+            if self.smtp_host and self.smtp_security == "none":
+                raise ValueError("SCHOOL_SMTP_SECURITY=none is not allowed in production")
         if (self.livekit_api_key is None) != (self.livekit_api_secret is None):
             raise ValueError("Set both LIVEKIT_API_KEY and LIVEKIT_API_SECRET, or neither")
         return self
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
+
+    @property
+    def sms_configured(self) -> bool:
+        return bool(self.sms_provider and self.sms_api_key)
+
+    @property
+    def push_configured(self) -> bool:
+        return bool(
+            self.webpush_vapid_private_key and self.webpush_subject and self.data_encryption_key
+        )
 
     @property
     def livekit_configured(self) -> bool:

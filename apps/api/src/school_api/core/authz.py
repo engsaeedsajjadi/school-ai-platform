@@ -48,6 +48,14 @@ class Permission(StrEnum):
     LIVE_MANAGE = "live.manage"
     # Host live classes for one's own teacher assignments (relationship check).
     LIVE_HOST = "live.host"
+    # Class attendance (absent, late, excused) of a whole school (phase 8).
+    ATTENDANCE_MANAGE = "attendance.manage"
+    # Take attendance in one's own classes (relationship check).
+    ATTENDANCE_RECORD = "attendance.record"
+    # Messages to a whole school, notification templates, failed deliveries (phase 8).
+    NOTIFICATIONS_MANAGE = "notifications.manage"
+    # Messages to one's own classes and to the guardians of one's own students (relationship).
+    NOTIFICATIONS_SEND = "notifications.send"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -91,6 +99,8 @@ _ACADEMIC_ADMIN = frozenset(
         Permission.LMS_CONTENT_MANAGE,
         Permission.ASSESSMENT_MANAGE,
         Permission.LIVE_MANAGE,
+        Permission.ATTENDANCE_MANAGE,
+        Permission.NOTIFICATIONS_MANAGE,
     }
 )
 _ORG_ADMIN = (
@@ -146,6 +156,8 @@ _TEACHER = frozenset(
         Permission.LMS_CONTENT_AUTHOR,
         Permission.ASSESSMENT_AUTHOR,
         Permission.LIVE_HOST,
+        Permission.ATTENDANCE_RECORD,
+        Permission.NOTIFICATIONS_SEND,
     }
 )
 

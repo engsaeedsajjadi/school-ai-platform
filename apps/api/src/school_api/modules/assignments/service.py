@@ -70,6 +70,7 @@ from school_api.modules.identity.models import User
 from school_api.modules.jobs import service as jobs
 from school_api.modules.lms import files as filetypes
 from school_api.modules.lms import service as lms
+from school_api.modules.notifications import events
 from school_api.modules.tenancy.deps import TenantAccess
 
 Actor = grading.Actor
@@ -434,6 +435,7 @@ def publish(db: Session, act: Actor, assignment_id: uuid.UUID, version: int | No
     row.published_at = now()
     _touch(row)
     db.flush()
+    events.assignment_published(db, row)
     return row
 
 
@@ -779,7 +781,7 @@ def grade_work(
     criteria = grading.criteria_of(db, a.rubric_id) if a.rubric_id is not None else None
     score = grading.score_from(a.max_score, criteria, body.score, body.criteria)
     _, members = _owners(db, a, s)
-    grading.write_grades(
+    grades = grading.write_grades(
         db,
         act,
         students=members,
@@ -795,6 +797,8 @@ def grade_work(
     s.status = "graded"
     s.row_version += 1
     db.flush()
+    # Only now can the students see the score (my_assignments shows it once graded).
+    events.grades_recorded(db, a, grades)
     return submission_out(db, a, s)
 
 
@@ -831,8 +835,11 @@ def report(db: Session, act: Actor, classroom_id: uuid.UUID | None) -> list[Repo
 # --- Learner side ---------------------------------------------------------------------------
 
 
-def _my_assignments_stmt(access: TenantAccess) -> Select[Assignment]:
-    me = access.principal.user.id
+def _my_assignments_stmt(
+    access: TenantAccess, student_user_id: uuid.UUID | None = None
+) -> Select[Assignment]:
+    """The work set for the caller, or for `student_user_id` (a guardian's checked child)."""
+    me = student_user_id or access.principal.user.id
     return select(Assignment).where(
         Assignment.tenant_id == access.tenant.id,
         Assignment.status.in_(("published", "closed")),
@@ -917,9 +924,11 @@ def _status(s: Submission | None) -> str:
     return s.status if s is not None else "not_submitted"
 
 
-def my_assignments(db: Session, access: TenantAccess) -> list[MyAssignmentRow]:
-    me = access.principal.user.id
-    rows = list(db.scalars(_my_assignments_stmt(access).order_by(Assignment.due_at)).all())
+def my_assignments(
+    db: Session, access: TenantAccess, student_user_id: uuid.UUID | None = None
+) -> list[MyAssignmentRow]:
+    me = student_user_id or access.principal.user.id
+    rows = list(db.scalars(_my_assignments_stmt(access, me).order_by(Assignment.due_at)).all())
     classrooms, subjects = _labels(db, rows)
     names = _names(db, [r.teacher_user_id for r in rows])
     grades = {
@@ -954,7 +963,8 @@ def my_assignments(db: Session, access: TenantAccess) -> list[MyAssignmentRow]:
                 work_status=_status(s),
                 late=s.late if s else False,
                 score=g.score if g and _status(s) == "graded" else None,
-                can_submit=can_submit(r, s, r.kind != "group" or group is not None, at),
+                can_submit=student_user_id is None
+                and can_submit(r, s, r.kind != "group" or group is not None, at),
             )
         )
     return out
