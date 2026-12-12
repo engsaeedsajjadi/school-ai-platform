@@ -58,6 +58,8 @@ from school_api.modules.tenancy.models import (
 API_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-battery-staple"
 TABLES = (
+    "billing_events, payments, invoices, invoice_counters, subscriptions, cost_entries, "
+    "lead_requests, feedback_entries, platform_settings, plans, "
     "review_logs, review_items, learning_recommendations, learner_profiles, learner_mastery, "
     "unit_prerequisites, "
     "ai_cache, ai_messages, ai_conversations, ai_drafts, ai_requests, "
