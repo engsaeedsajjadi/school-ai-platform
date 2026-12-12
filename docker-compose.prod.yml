@@ -5,6 +5,10 @@
 # What changes from the development stack:
 # - Nothing but the edge proxy is published: the database, Valkey and the API stay inside the
 #   compose network, and the edge listens on 80/443 for every address.
+# - PostgreSQL, Valkey and the object store sit on an internal "backend" network: no route to
+#   the internet and no route from the edge. Only the API, the worker and migrate join it.
+# - The API trusts X-Forwarded-For only from the web container's fixed address (WEB_IPV4), not
+#   from the whole Docker range, so no other container can spoof a client address (SEC-09).
 # - The application refuses to start without production settings (secure cookies, two-step
 #   login for admins, the data encryption key, real SMTP with TLS). See ENVIRONMENT.md.
 # - Containers run read-only, without extra Linux capabilities, restart on failure, and keep
@@ -49,6 +53,7 @@ x-app-env-file: &app-env-file
 
 services:
   postgres:
+    networks: !override [backend]
     # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
     mem_limit: ${POSTGRES_MEM_LIMIT:-4g}
     pids_limit: ${PIDS_LIMIT:-1024}
@@ -67,6 +72,7 @@ services:
         max-file: "5"
 
   valkey:
+    networks: !override [backend]
     # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
     mem_limit: ${VALKEY_MEM_LIMIT:-1g}
     pids_limit: ${PIDS_LIMIT:-1024}
@@ -79,6 +85,7 @@ services:
         max-file: "5"
 
   objectstore:
+    networks: !override [backend]
     # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
     mem_limit: ${OBJECTSTORE_MEM_LIMIT:-2g}
     pids_limit: ${PIDS_LIMIT:-1024}
@@ -90,6 +97,7 @@ services:
         max-file: "5"
 
   migrate:
+    networks: !override [backend]
     # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
     mem_limit: ${MIGRATE_MEM_LIMIT:-1g}
     pids_limit: ${PIDS_LIMIT:-1024}
@@ -103,6 +111,7 @@ services:
       - /tmp
 
   api:
+    networks: !override [default, backend]
     # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
     mem_limit: ${API_MEM_LIMIT:-3g}
     pids_limit: ${PIDS_LIMIT:-1024}
@@ -115,11 +124,14 @@ services:
       # Python serves one request at a time per CPU core; one process per core the host can
       # spare (the load test: 1 process 12 req/s, 4 processes 186 req/s on 4 cores).
       SCHOOL_API_WORKERS: ${SCHOOL_API_WORKERS:-2}
+      # Only the web tier forwards browser requests to the API (the edge proxies to web:3000).
+      FORWARDED_ALLOW_IPS: ${WEB_IPV4:-172.31.250.200}
     tmpfs:
       - /tmp
       - /app/run:uid=10001,gid=10001,mode=0700
 
   worker:
+    networks: !override [default, backend]
     # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
     mem_limit: ${WORKER_MEM_LIMIT:-1g}
     pids_limit: ${PIDS_LIMIT:-1024}
@@ -133,6 +145,9 @@ services:
       - /app/run:uid=10001,gid=10001,mode=0700
 
   web:
+    networks: !override
+      default:
+        ipv4_address: ${WEB_IPV4:-172.31.250.200}
     # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
     mem_limit: ${WEB_MEM_LIMIT:-1g}
     pids_limit: ${PIDS_LIMIT:-1024}
@@ -276,3 +291,15 @@ volumes:
   promdata:
   alertdata:
   grafanadata:
+
+networks:
+  default:
+    ipam:
+      config:
+        # WEB_IPV4 must sit inside APP_SUBNET and outside APP_IP_RANGE (the addresses Docker
+        # hands out), so no other container can take it. Change all three together if
+        # 172.31.250.0/24 is already used on the host.
+        - subnet: ${APP_SUBNET:-172.31.250.0/24}
+          ip_range: ${APP_IP_RANGE:-172.31.250.0/25}
+  backend:
+    internal: true

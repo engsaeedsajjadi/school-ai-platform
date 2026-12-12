@@ -26,7 +26,7 @@
 | Critical | 0 | 0 | 0 | 0 |
 | High | 0 | 0 | 0 | 0 |
 | Medium | 5 | 3 (SEC-01، SEC-02، SEC-06) | 1 (SEC-05) | 1 (SEC-04، اقدام مالک) |
-| Low | 7 | 2 (SEC-03، SEC-07) | 1 (SEC-10) | 4 (SEC-08، SEC-09، SEC-14، SEC-16) |
+| Low | 7 | 5 (SEC-03، SEC-07، SEC-09، SEC-14، SEC-16) | 1 (SEC-10) | 1 (SEC-08) |
 | Informational | 4 | 0 | 0 | 4 (SEC-11، SEC-12، SEC-13، SEC-15) |
 
 هیچ یافته Critical یا High باز نیست.
@@ -43,7 +43,7 @@
 | SEC-06 | Medium | پشتیبان رمز نمی‌شد | `scripts/backup.sh` | **FIXED در این PR** (`514d8c5`) |
 | SEC-07 | Low | سقف حافظه و پردازه کانتینرها نبود | `docker-compose.prod.yml` | **FIXED در این PR** |
 | SEC-08 | Low | image پایه با tag سنجاق شده، نه digest | Dockerfileها | OPEN |
-| SEC-09 | Low | `FORWARDED_ALLOW_IPS` به کل بازه شبکه Docker اعتماد می‌کند | compose | OPEN |
+| SEC-09 | Low | `FORWARDED_ALLOW_IPS` به کل بازه شبکه Docker اعتماد می‌کرد | compose | **رفع شد** در شاخه `feat/sec-trusted-proxy-network`: API فقط به نشانی ثابت web اعتماد می‌کند؛ پایگاه داده، Valkey و ذخیره‌ساز در شبکه داخلی `backend` |
 | SEC-10 | Low | ۵ آسیب‌پذیری moderate در ابزار توسعه موبایل | `apps/mobile` | ACCEPTED (در runtime نیست) |
 | SEC-11 | Info | `prometheus-client` تنها وابستگی بازه‌دار است (lock دقیق است) | `pyproject.toml` | OPEN |
 | SEC-12 | Info | بازیابی رمز با ایمیل و حذف خودکار داده (حق حذف) نیست | — | OPEN (قابلیت، REM-014) |
