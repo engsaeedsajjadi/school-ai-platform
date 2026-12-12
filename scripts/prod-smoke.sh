@@ -96,6 +96,12 @@ for h in strict-transport-security content-security-policy x-content-type-option
   grep -qi "^$h:" <<<"$headers" || fail "header $h missing"
 done
 ! grep -qi '^x-powered-by:' <<<"$headers" || fail "X-Powered-By must be removed"
+# Scripts run only with the per-request nonce (SEC-05): no 'unsafe-inline' for scripts.
+script_src="$(grep -i '^content-security-policy:' <<<"$headers" | tr ';' '\n' | grep -E '^ ?script-src ')"
+grep -q "'nonce-" <<<"$script_src" || fail "page CSP has no nonce"
+! grep -q "unsafe-inline" <<<"$script_src" || fail "page CSP allows inline scripts"
+[ "$(edge -sI https://localhost:9443/login | grep -i '^content-security-policy:')" != \
+  "$(grep -i '^content-security-policy:' <<<"$headers")" ] || fail "CSP nonce is not fresh per request"
 # Only the edge may publish a port to the network; the monitoring services only on 127.0.0.1.
 for id in $("${dc[@]}" ps -q); do
   name="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$id")"

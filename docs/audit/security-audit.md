@@ -39,7 +39,7 @@
 | SEC-02 | Medium | راه بازیابی رمز یا TOTP گم‌شده نبود | `cli.py reset-credentials` | FIXED برای اپراتور (`3ff757c`) |
 | SEC-03 | Low | قطع پایگاه داده پاسخ 500 می‌داد | `core/errors.py` | FIXED (`1a01054`) |
 | SEC-04 | Medium | شاخه `main` محافظت نمی‌شود و مخزن عمومی است | تنظیمات GitHub | OPEN، اقدام مالک |
-| SEC-05 | Medium | CSP وب `'unsafe-inline'` برای script دارد | `apps/web/next.config.ts` | ACCEPTED، مستند |
+| SEC-05 | Medium | CSP وب `'unsafe-inline'` برای script دارد | `apps/web/proxy.ts`، `lib/csp.ts` | **FIXED** برای script با nonce (شاخه `feat/sec-csp-nonce`)؛ style همچنان `unsafe-inline` (مستند) |
 | SEC-06 | Medium | پشتیبان رمز نمی‌شد | `scripts/backup.sh` | **FIXED در این PR** (`514d8c5`) |
 | SEC-07 | Low | سقف حافظه و پردازه کانتینرها نبود | `docker-compose.prod.yml` | **FIXED در این PR** |
 | SEC-08 | Low | image پایه با tag سنجاق شده، نه digest | Dockerfileها | OPEN |
@@ -100,7 +100,7 @@
 | Broken Access Control | امن | مانند بخش الف. |
 | Rate Limiting | امن | محدودیت کلی API در Valkey برای هر توکن و IP (`test_api_rate_limit.py`، ۷ تست)، قفل ورود، محدودیت MFA، چت کلاس، پیام همگانی و فرم‌های عمومی. |
 | اعتبارسنجی ورودی و خروجی | امن | Pydantic با `extra="forbid"` و سقف طول. خطای اعتبارسنجی رمز را بازتاب نمی‌دهد (`validation_error_does_not_echo_password`). سقف بدنه (SEC-01). |
-| CORS و Security Headers | امن، یک استثنای مستند | API هیچ سرآیند CORS نمی‌فرستد (فقط same-origin از طریق وب). HSTS، `nosniff`، `frame-ancestors` و Referrer-Policy هست (`correlation_id_and_security_headers`، prod-smoke). CSP با `unsafe-inline` (SEC-05). |
+| CORS و Security Headers | امن، یک استثنای مستند | API هیچ سرآیند CORS نمی‌فرستد (فقط same-origin از طریق وب). HSTS، `nosniff`، `frame-ancestors` و Referrer-Policy هست (`correlation_id_and_security_headers`، prod-smoke). CSP با nonce برای script؛ `unsafe-inline` فقط برای style (SEC-05). |
 | مدیریت خطا و نشت اطلاعات | امن | پاسخ خطا یک envelope ثابت با correlation id دارد. خطای ناشناخته پیام عمومی می‌گیرد. قطع پایگاه داده 503 می‌دهد (SEC-03). لاگ دسترسی فقط الگوی route را دارد، نه مسیر خام (`a_real_uvicorn_server_never_logs_the_raw_path`). |
 
 ### ج) داده و زیرساخت
