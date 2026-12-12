@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>مدرسه هوشمند</title>
+    <link rel="stylesheet" href="setup.css" />
+    <script type="module" src="setup.js"></script>
+  </head>
+  <body>
+    <main class="card" aria-labelledby="title">
+      <h1 id="title">مدرسه هوشمند</h1>
+      <p class="lead">نشانی سامانه مدرسه را وارد کنید. این نشانی را مدرسه به شما داده است.</p>
+      <form id="setup" novalidate>
+        <label for="server">نشانی مدرسه</label>
+        <input
+          id="server"
+          name="server"
+          type="url"
+          inputmode="url"
+          dir="ltr"
+          autocomplete="url"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="school.example.ir"
+          aria-describedby="hint error"
+          required
+        />
+        <p id="hint" class="hint">فقط نشانی‌های امن (https) پذیرفته می‌شوند.</p>
+        <p id="error" class="error" role="alert" hidden></p>
+        <button id="go" type="submit">ورود به مدرسه</button>
+      </form>
+      <p class="meta" id="version" aria-live="polite"></p>
+    </main>
+  </body>
+</html>

@@ -64,6 +64,7 @@ TABLES = (
     "knowledge_chunks, knowledge_sources, ai_policies, "
     "conversation_messages, conversations, guardian_link_requests, attendance_records, "
     "notification_deliveries, notifications, notification_preferences, push_subscriptions, "
+    "push_devices, "
     "notification_broadcasts, notification_templates, "
     "live_whiteboard_ops, live_hand_raises, live_poll_votes, live_poll_options, live_polls, "
     "live_messages, live_recordings, live_session_consents, live_session_events, "

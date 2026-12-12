@@ -229,6 +229,11 @@ jobs:
           SCHOOL_DATABASE_URL: postgresql+psycopg://school_app:school_app_ci_only@localhost:5432/school_test
         run: nohup uv run --no-dev school-api worker > /tmp/worker.log 2>&1 &
       - run: pnpm install --frozen-lockfile
+      - name: Shared API client against the real API (the native apps' calls, ADR-0023)
+        run: pnpm --filter @school/api-client test
+        env:
+          SCHOOL_TEST_API_URL: http://localhost:8000
+          REQUIRE_LIVE: "1"
       - name: Build and start web
         run: |
           pnpm --filter @school/web build
@@ -279,8 +284,9 @@ jobs:
           uv venv /tmp/prodenv
           uv pip install --python /tmp/prodenv/bin/python -r /tmp/req-prod.txt pip-licenses==6.0.1
           /tmp/prodenv/bin/pip-licenses --from=mixed --format=json > /tmp/py-licenses.json
-          cd ../web && pnpm licenses list --prod --json > /tmp/node-licenses.json
-          cd ../.. && python3 scripts/check_licenses.py --python /tmp/py-licenses.json --node /tmp/node-licenses.json
+          # The whole pnpm workspace: web, mobile, desktop and the shared packages.
+          cd ../.. && pnpm licenses list --prod --json > /tmp/node-licenses.json
+          python3 scripts/check_licenses.py --python /tmp/py-licenses.json --node /tmp/node-licenses.json
       - name: Python vulnerability audit
         working-directory: apps/api
         run: |

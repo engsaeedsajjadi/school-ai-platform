@@ -1,3 +1,5 @@
 # False positives (reviewed). Format: <commit>:<file>:<rule>:<line>
 # The character alphabet for generated temporary passwords, not a credential.
 31047f3130db854c0648910ef8f1ff9ea1945eef:apps/api/src/school_api/modules/imports/service.py:generic-api-key:58
+# A throwaway 32-byte test key (base64 of "ci-only-encryption-key-32-bytes!"), the same public CI value as in ci.yml.
+88da529aaf69fb6f729cbf78831aec6eb7f73522:apps/api/tests/test_native.py:generic-api-key:346

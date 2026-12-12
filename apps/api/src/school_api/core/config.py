@@ -151,6 +151,17 @@ class Settings(BaseSettings):
     )
     # Tests only: lets a local receiver on http://127.0.0.1 stand in for a push service.
     webpush_allow_insecure_endpoints: bool = False
+    # Native push for the mobile app through Firebase Cloud Messaging HTTP v1 (ADR-0023). FCM
+    # also delivers to iOS when the Firebase project has the APNs key. The service account is
+    # the JSON key file's content, from the secret manager; it signs the OAuth token request.
+    fcm_project_id: str | None = Field(default=None, pattern=r"^[a-z0-9-]{4,64}$")
+    fcm_service_account_json: SecretStr | None = None
+    fcm_endpoint: str = "https://fcm.googleapis.com"
+    fcm_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # Tests only: lets a local receiver on http://127.0.0.1 stand in for FCM and its token URL.
+    fcm_allow_insecure_endpoints: bool = False
+    # Crash reports from the native apps, per client address per hour (ADR-0023).
+    client_report_max_per_hour: int = Field(default=30, ge=1, le=10000)
     # Delivery limits: past them a message is skipped (kept in-app), not queued.
     notify_max_attempts: int = Field(default=5, ge=1, le=10)
     notify_sms_max_per_user_per_day: int = Field(default=10, ge=0, le=200)
@@ -231,6 +242,8 @@ class Settings(BaseSettings):
                 raise ValueError("LIVEKIT_API_SECRET must be at least 32 characters in production")
             if self.webpush_allow_insecure_endpoints:
                 raise ValueError("SCHOOL_WEBPUSH_ALLOW_INSECURE_ENDPOINTS is for tests only")
+            if self.fcm_allow_insecure_endpoints:
+                raise ValueError("SCHOOL_FCM_ALLOW_INSECURE_ENDPOINTS is for tests only")
             if self.smtp_host and self.smtp_security == "none":
                 raise ValueError("SCHOOL_SMTP_SECURITY=none is not allowed in production")
         for slot in ("primary", "fallback", "embedding"):
@@ -243,6 +256,8 @@ class Settings(BaseSettings):
                 raise ValueError(f"SCHOOL_AI_{slot.upper()}_BASE_URL is required for openai")
             if kind == "anthropic" and getattr(self, f"ai_{slot}_api_key") is None:
                 raise ValueError(f"SCHOOL_AI_{slot.upper()}_API_KEY is required for anthropic")
+        if (self.fcm_project_id is None) != (self.fcm_service_account_json is None):
+            raise ValueError("Set both SCHOOL_FCM_PROJECT_ID and SCHOOL_FCM_SERVICE_ACCOUNT_JSON")
         if (self.livekit_api_key is None) != (self.livekit_api_secret is None):
             raise ValueError("Set both LIVEKIT_API_KEY and LIVEKIT_API_SECRET, or neither")
         return self
@@ -259,6 +274,12 @@ class Settings(BaseSettings):
     def push_configured(self) -> bool:
         return bool(
             self.webpush_vapid_private_key and self.webpush_subject and self.data_encryption_key
+        )
+
+    @property
+    def fcm_configured(self) -> bool:
+        return bool(
+            self.fcm_project_id and self.fcm_service_account_json and self.data_encryption_key
         )
 
     @property

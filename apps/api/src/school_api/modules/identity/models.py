@@ -76,6 +76,7 @@ class AuthSession(UUIDPk, CreatedAt, Base):
     __tablename__ = "auth_sessions"
     __table_args__ = (
         Index("ix_auth_sessions_user_active", "user_id", postgresql_where="revoked_at IS NULL"),
+        CheckConstraint("client IN ('web', 'native')", name="client_valid"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -98,4 +99,10 @@ class AuthSession(UUIDPk, CreatedAt, Base):
     # Authentication methods used for this session: "pwd" or "pwd+totp".
     amr: Mapped[str] = mapped_column(
         String(32), nullable=False, default="pwd", server_default="pwd"
+    )
+    # "web": the refresh token lives in an httpOnly cookie. "native": the mobile or desktop app
+    # keeps it in the OS keystore and sends it in the body. A token refreshes only through the
+    # path its session was created for (ADR-0023).
+    client: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="web", server_default="web"
     )

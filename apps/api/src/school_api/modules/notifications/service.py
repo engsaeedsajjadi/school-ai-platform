@@ -39,6 +39,7 @@ from school_api.modules.notifications.models import (
     NotificationDelivery,
     NotificationPreference,
     NotificationTemplate,
+    PushDevice,
     PushSubscription,
 )
 
@@ -111,7 +112,7 @@ def configured(settings: Settings, channel: str) -> bool:
     return {
         "email": settings.email_configured,
         "sms": settings.sms_configured,
-        "push": settings.push_configured,
+        "push": settings.push_configured or settings.fcm_configured,
     }[channel]
 
 
@@ -316,10 +317,31 @@ def _push_targets(
     return out
 
 
+def _push_devices(
+    db: Session, settings: Settings, user_id: uuid.UUID, tenant_id: uuid.UUID
+) -> list[tuple[PushDevice, str]]:
+    out = []
+    for device in db.scalars(
+        select(PushDevice).where(
+            PushDevice.tenant_id == tenant_id,
+            PushDevice.user_id == user_id,
+            PushDevice.revoked_at.is_(None),
+        )
+    ):
+        try:
+            out.append(
+                (device, crypto.decrypt(settings, device.token_encrypted, f"fcm:{device.id}"))
+            )
+        except (ValueError, AppError):
+            continue
+    return out
+
+
 # Swappable in tests that point a channel at a local server.
 email_sender_factory = ch.SmtpSender
 sms_sender_factory = ch.sms_sender
 push_sender_factory = ch.WebPushSender
+fcm_sender_factory = ch.FcmSender
 
 
 def _send(
@@ -334,22 +356,38 @@ def _send(
         if sender is None:
             raise ch.PermanentSendError("channel_off")
         return sender.send(user.phone, _sms_text(settings, n))
-    targets = _push_targets(db, settings, user.id, d.tenant_id)
-    if not targets:
+    # One delivery row stands for every browser and phone of the recipient: it is sent when
+    # at least one of them took the message.
+    targets = _push_targets(db, settings, user.id, d.tenant_id) if settings.push_configured else []
+    devices = _push_devices(db, settings, user.id, d.tenant_id) if settings.fcm_configured else []
+    if not targets and not devices:
         raise ch.PermanentSendError("no_subscription")
-    push = push_sender_factory(settings)
     payload = {"id": str(n.id), "title": n.title, "body": n.body[:500], "link": n.link or "/"}
+    urgent = bool(n.data.get("urgent"))
     ok: ch.Sent | None = None
     transient: ch.TransientSendError | None = None
-    for sub, target in targets:
-        try:
-            ok = push.send(target, payload, urgent=bool(n.data.get("urgent")))
-            sub.last_success_at = now()
-        except ch.PermanentSendError as exc:
-            if exc.code in ("push_gone", "push_endpoint_not_allowed", "push_bad_keys"):
-                sub.revoked_at = now()
-        except ch.TransientSendError as exc:
-            transient = exc
+    if targets:
+        push = push_sender_factory(settings)
+        for sub, target in targets:
+            try:
+                ok = push.send(target, payload, urgent=urgent)
+                sub.last_success_at = now()
+            except ch.PermanentSendError as exc:
+                if exc.code in ("push_gone", "push_endpoint_not_allowed", "push_bad_keys"):
+                    sub.revoked_at = now()
+            except ch.TransientSendError as exc:
+                transient = exc
+    if devices:
+        fcm = fcm_sender_factory(settings)
+        for device, token in devices:
+            try:
+                ok = fcm.send(token, payload, urgent=urgent)
+                device.last_success_at = now()
+            except ch.PermanentSendError as exc:
+                if exc.code in ("push_gone", "push_bad_token"):
+                    device.revoked_at = now()
+            except ch.TransientSendError as exc:
+                transient = exc
     if ok is not None:
         return ok
     if transient is not None:
@@ -588,6 +626,81 @@ def unsubscribe_push(
         raise not_found("subscription")
     if sub.revoked_at is None:
         sub.revoked_at = now()
+
+
+FCM_TOKEN = re.compile(r"^[A-Za-z0-9_:\-]{20,4096}$")
+
+
+def register_device(
+    db: Session,
+    settings: Settings,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    platform: str,
+    token: str,
+    label: str,
+    app_version: str,
+) -> PushDevice:
+    if not settings.fcm_configured:
+        raise AppError(503, "not_configured", "Push notifications for the app are not set up")
+    if not FCM_TOKEN.match(token):
+        raise AppError(422, "validation_error", "Invalid device token", {"field": "token"})
+    h = ch.device_token_hash(token)
+    # The same phone registering again (a new sign-in, maybe another user) replaces the old
+    # row: one device token belongs to one user at a time.
+    db.execute(
+        update(PushDevice)
+        .where(
+            PushDevice.tenant_id == tenant_id,
+            PushDevice.token_hash == h,
+            PushDevice.revoked_at.is_(None),
+        )
+        .values(revoked_at=now())
+    )
+    device = PushDevice(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        user_id=user_id,
+        platform=platform,
+        token_hash=h,
+        token_encrypted="",
+        label=texts.clean(label, 120),
+        app_version=texts.clean(app_version, 32),
+    )
+    device.token_encrypted = crypto.encrypt(settings, token, f"fcm:{device.id}")
+    db.add(device)
+    db.flush()
+    return device
+
+
+def remove_device(
+    db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID, device_id: uuid.UUID
+) -> None:
+    device = db.scalar(
+        select(PushDevice).where(
+            PushDevice.tenant_id == tenant_id,
+            PushDevice.user_id == user_id,
+            PushDevice.id == device_id,
+        )
+    )
+    if device is None:
+        raise not_found("device")
+    if device.revoked_at is None:
+        device.revoked_at = now()
+
+
+def my_devices(db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID) -> list[PushDevice]:
+    return list(
+        db.scalars(
+            select(PushDevice)
+            .where(
+                PushDevice.tenant_id == tenant_id,
+                PushDevice.user_id == user_id,
+                PushDevice.revoked_at.is_(None),
+            )
+            .order_by(PushDevice.created_at.desc())
+        ).all()
+    )
 
 
 def my_subscriptions(

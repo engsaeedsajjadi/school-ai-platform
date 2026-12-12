@@ -70,6 +70,8 @@ class PreferencesIn(_In):
 class PushConfig(BaseModel):
     enabled: bool
     vapid_public_key: str | None
+    # Native push for the mobile app (FCM, ADR-0023).
+    native_enabled: bool = False
 
 
 class PushKeys(_In):
@@ -88,6 +90,24 @@ class PushSubscriptionOut(BaseModel):
 
     id: uuid.UUID
     label: str
+    created_at: datetime
+    last_success_at: datetime | None
+
+
+class PushDeviceIn(_In):
+    platform: Literal["android", "ios"]
+    token: Annotated[str, StringConstraints(min_length=20, max_length=4096)]
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    app_version: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)] = ""
+
+
+class PushDeviceOut(BaseModel):
+    """The device token is a capability and is never shown back."""
+
+    id: uuid.UUID
+    platform: str
+    label: str
+    app_version: str
     created_at: datetime
     last_success_at: datetime | None
 

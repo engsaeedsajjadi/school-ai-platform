@@ -119,7 +119,11 @@ def test_an_absence_reaches_the_student_and_guardian_in_app_by_email_push_and_sm
     set_phone(db, hw.student_id, "+989121110000")
     set_phone(db, g.id, "+989122220000")
     cfg = client.get(hw.t("/push/config"), headers=gh).json()
-    assert cfg == {"enabled": True, "vapid_public_key": channels.vapid_public}
+    assert cfg == {
+        "enabled": True,
+        "vapid_public_key": channels.vapid_public,
+        "native_enabled": False,
+    }
     browser = subscribe(client, hw, gh, channels, "mother")
 
     r = mark(client, hw, hw.student_id, "absent")
@@ -187,6 +191,7 @@ def test_without_channels_only_the_inbox_is_written(
     assert client.get(hw.t("/push/config"), headers=hw.student).json() == {
         "enabled": False,
         "vapid_public_key": None,
+        "native_enabled": False,
     }
     assert mark(client, hw, hw.student_id, "absent").status_code == 200
     assert [n["category"] for n in inbox(client, hw, hw.student)] == ["attendance_absent"]

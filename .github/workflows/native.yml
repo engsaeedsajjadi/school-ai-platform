@@ -1,0 +1,172 @@
+name: Native apps
+
+# Builds the mobile and desktop apps on the operating systems they ship for (ADR-0023).
+# The repository is public, so these GitHub-hosted runners cost nothing. No job here signs
+# for a store: store signing needs the owner's keys (docs/mobile/README.md,
+# docs/desktop/README.md) and runs only in the release workflow the owner sets up.
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "apps/desktop/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/native.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PNPM_VERSION: "10.28.0"
+  NODE_VERSION: "22"
+
+jobs:
+  mobile:
+    name: Mobile (types, lint, tests, JS bundles)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @school/design-tokens typecheck
+      - run: pnpm --filter @school/design-tokens test
+      - run: pnpm --filter @school/api-client typecheck
+      - run: pnpm --filter @school/mobile typecheck
+      - run: pnpm --filter @school/mobile lint
+      - run: pnpm --filter @school/mobile test
+      - name: Bundle for Android and iOS (Hermes)
+        working-directory: apps/mobile
+        run: npx expo export --platform android --platform ios --output-dir dist
+        env:
+          CI: "1"
+
+  android:
+    name: Android (release APK, debug-signed)
+    runs-on: ubuntu-24.04
+    needs: [mobile]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the native Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: "1"
+      - name: Build the release APK
+        working-directory: apps/mobile/android
+        # The template signs release builds with the debug key; a store build needs the
+        # owner's upload key (docs/mobile/README.md). This proves the app compiles and links.
+        run: ./gradlew --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apk-debug-signed
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 7
+
+  ios:
+    name: iOS (simulator build, unsigned)
+    runs-on: macos-15
+    needs: [mobile]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the native iOS project and install pods
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios
+        env:
+          CI: "1"
+      - name: Build for the simulator without signing
+        working-directory: apps/mobile/ios
+        # A device or App Store build needs an Apple Developer account and its certificates;
+        # those are the owner's (docs/mobile/README.md). This proves the app compiles.
+        run: |
+          workspace=$(ls -d *.xcworkspace | head -n 1)
+          scheme=$(xcodebuild -list -json -workspace "$workspace" | python3 -c "import json,sys; print(json.load(sys.stdin)['workspace']['schemes'][0])")
+          echo "Building scheme $scheme in $workspace"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          test "${PIPESTATUS[0]}" -eq 0
+
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            bundles: deb,rpm,appimage
+          - os: windows-2025
+            bundles: nsis,msi
+          - os: macos-15
+            bundles: app,dmg
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux build libraries
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @school/desktop
+      - run: pnpm test:ui
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Build the installers (unsigned, no updater key)
+        run: pnpm tauri build --bundles ${{ matrix.bundles }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.os }}-unsigned
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/deb/*.deb
+            apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm
+            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+            apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          retention-days: 7
+          if-no-files-found: error
