@@ -10,7 +10,7 @@ import pytest
 
 from school_api import cli
 from school_api.core.config import get_settings
-from school_api.core.storage import ObjectStore, get_store
+from school_api.core.storage import ObjectStore, StorageUnavailableError, get_store
 from school_api.core.storage_backup import (
     BackupError,
     _safe_path,
@@ -134,5 +134,59 @@ def test_cli_storage_backup_and_verify(
         assert cli.main(["storage-restore", "--from", str(tmp_path / "c"), "--verify-only"]) == 0
         (tmp_path / "c" / "objects" / "t1" / "s1" / "a.txt").write_bytes(b"HELLO")
         assert cli.main(["storage-restore", "--from", str(tmp_path / "c"), "--verify-only"]) == 1
+    finally:
+        get_settings.cache_clear()
+
+
+def test_cli_storage_init_waits_for_a_store_that_is_still_starting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A store that answers before it can create buckets (SeaweedFS right after start)."""
+    name = f"init-{uuid.uuid4().hex[:10]}"
+    real_ensure = ObjectStore.ensure_bucket
+    calls: list[int] = []
+
+    def flaky(self: ObjectStore) -> None:
+        calls.append(1)
+        if len(calls) < 3:
+            raise StorageUnavailableError()
+        real_ensure(self)
+
+    monkeypatch.setattr(ObjectStore, "ensure_bucket", flaky)
+    monkeypatch.setattr("school_api.cli.time.sleep", lambda _s: None)
+    monkeypatch.setenv("SCHOOL_STORAGE_BUCKET", name)
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["storage-init", "--wait", "30"]) == 0
+        assert len(calls) == 3
+        store = get_store(get_settings())
+        store.client.head_bucket(Bucket=name)  # the bucket really exists
+        _drop(store)
+    finally:
+        get_settings.cache_clear()
+
+
+def test_cli_storage_init_gives_up_after_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    slept: list[float] = []
+    monkeypatch.setattr(
+        ObjectStore, "ensure_bucket", lambda self: (_ for _ in ()).throw(StorageUnavailableError())
+    )
+    monkeypatch.setattr("school_api.cli.time.sleep", slept.append)
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["storage-init", "--wait", "0"]) == 1
+        assert slept == []
+    finally:
+        get_settings.cache_clear()
+
+
+def test_cli_storage_init_fails_at_once_when_storage_is_not_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SCHOOL_STORAGE_ENDPOINT_URL", "")
+    monkeypatch.setattr("school_api.cli.time.sleep", lambda _s: pytest.fail("must not wait"))
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["storage-init"]) == 1
     finally:
         get_settings.cache_clear()

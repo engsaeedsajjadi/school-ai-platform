@@ -316,17 +316,33 @@ def worker_health(max_age_seconds: int) -> int:
     return 0
 
 
-def storage_init() -> int:
-    """Create the content bucket if it does not exist (idempotent; run at deploy time)."""
-    from school_api.core.config import get_settings
-    from school_api.core.storage import StorageUnavailableError, get_store
+def storage_init(wait_seconds: float = 60.0) -> int:
+    """Create the content bucket if it does not exist (idempotent; run at deploy time).
 
-    try:
-        store = get_store(get_settings())
-        store.ensure_bucket()
-    except StorageUnavailableError:
+    A store that has just started can answer on its S3 port before it can create a bucket
+    (SeaweedFS registers its filer a few seconds later), so a failed attempt is retried for up
+    to ``wait_seconds``. Storage that is not configured at all fails at once.
+    """
+    from school_api.core.config import get_settings
+    from school_api.core.storage import StorageUnavailableError, get_store, storage_configured
+
+    settings = get_settings()
+    if not storage_configured(settings):
         print("Object storage is not configured or not reachable.", file=sys.stderr)
         return 1
+    store = get_store(settings)
+    deadline = time.monotonic() + max(wait_seconds, 0.0)
+    delay = 1.0
+    while True:
+        try:
+            store.ensure_bucket()
+            break
+        except StorageUnavailableError:
+            if time.monotonic() + delay > deadline:
+                print("Object storage is not configured or not reachable.", file=sys.stderr)
+                return 1
+            time.sleep(delay)
+            delay = min(delay * 2, 5.0)
     print(f"Bucket {store.bucket} is ready.")
     return 0
 
@@ -439,7 +455,10 @@ def main(argv: list[str] | None = None) -> int:
     sl.add_argument("--days", type=int, default=40, help="School days of attendance")
     sl.add_argument("--notifications", type=int, default=20, help="Per student")
     sl.add_argument("--assignments", type=int, default=5, help="Per class and subject")
-    sub.add_parser("storage-init", help="Create the content bucket if it is missing")
+    si = sub.add_parser("storage-init", help="Create the content bucket if it is missing")
+    si.add_argument(
+        "--wait", type=float, default=60.0, help="Seconds to wait for a store that is starting"
+    )
     sb = sub.add_parser("storage-backup", help="Copy the content bucket to a directory")
     sb.add_argument("--out", required=True, help="Empty directory to write the copy to")
     sr = sub.add_parser("storage-restore", help="Upload a copy made by storage-backup")
@@ -469,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "grant-app-role":
         return grant_app_role(args.role)
     if args.command == "storage-init":
-        return storage_init()
+        return storage_init(args.wait)
     if args.command == "storage-backup":
         return storage_backup(args.out)
     if args.command == "storage-restore":
