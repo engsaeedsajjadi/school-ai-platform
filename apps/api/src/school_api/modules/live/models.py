@@ -41,7 +41,8 @@ PARTICIPANT_ROLES = ("host", "moderator", "student")
 PARTICIPANT_STATUSES = ("allowed", "removed")
 ROOM_KINDS = ("main", "breakout")
 ROOM_STATUSES = ("open", "closed")
-MESSAGE_KINDS = ("chat", "announcement", "question")
+MESSAGE_KINDS = ("chat", "announcement", "question", "private")
+GUEST_STATUSES = ("waiting", "admitted", "denied", "removed")
 POLL_STATUSES = ("draft", "open", "closed")
 POLL_RESULTS = ("live", "after_close", "hidden")
 WHITEBOARD_OPS = ("stroke", "clear", "erase")
@@ -125,6 +126,19 @@ class LiveSession(SchoolOwned, Base):
     )
     max_participants: Mapped[int] = mapped_column(
         Integer, nullable=False, default=100, server_default="100"
+    )
+    # Child protection (D-101): a student may write privately to the class's staff only, and
+    # every private message to or from a student is visible to all staff of the session.
+    private_chat_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    # Staff may always share files in class; students only when this is on.
+    students_can_share_files: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    # Off by default (D-102): guests need an invite link and a moderator's admission.
+    guests_allowed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
     )
     whiteboard_seq: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=0, server_default="0"
@@ -264,16 +278,30 @@ class LiveMessage(SchoolOwned, Base):
     __table_args__ = (
         _session_fk(),
         _parent_fk("sender_participant_id", "live_participants"),
+        ForeignKeyConstraint(
+            ["tenant_id", "school_id", "recipient_participant_id"],
+            ["live_participants.tenant_id", "live_participants.school_id", "live_participants.id"],
+            ondelete="RESTRICT",
+            name="fk_live_messages_recipient_live_participants",
+        ),
         UniqueConstraint("tenant_id", "school_id", "id", name="uq_live_messages_scope_id"),
         # A resend of the same message (flaky network) is the same row.
         UniqueConstraint("session_id", "sender_participant_id", "client_msg_id"),
         CheckConstraint(_in("kind", MESSAGE_KINDS), name="kind_valid"),
+        CheckConstraint(
+            "(kind = 'private') = (recipient_participant_id IS NOT NULL)", name="private_recipient"
+        ),
+        CheckConstraint(
+            "recipient_participant_id IS DISTINCT FROM sender_participant_id", name="not_to_self"
+        ),
         CheckConstraint("char_length(body) BETWEEN 1 AND 1000", name="body_length"),
         Index("ix_live_messages_session", "session_id", "created_at"),
     )
 
     session_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
     sender_participant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    # Only for kind "private".
+    recipient_participant_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     client_msg_id: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -453,3 +481,105 @@ class LiveSessionConsent(SchoolOwned, Base):
     )
     decision: Mapped[str] = mapped_column(String(16), nullable=False)
     policy_version: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class LiveFile(SchoolOwned, Base):
+    """A file shared in a live class (slides, a worksheet, a photo of the board).
+
+    Checked by its first bytes like every upload (lms.files), stored in the object store and
+    served through the shared signed file route, only to people who may take part.
+    """
+
+    __tablename__ = "live_files"
+    __table_args__ = (
+        _session_fk(),
+        _parent_fk("uploader_participant_id", "live_participants"),
+        UniqueConstraint("tenant_id", "school_id", "id", name="uq_live_files_scope_id"),
+        UniqueConstraint("storage_key"),
+        CheckConstraint("size_bytes > 0", name="size_positive"),
+        Index("ix_live_files_session", "session_id", "created_at"),
+    )
+
+    session_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    uploader_participant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(300), nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class LiveGuestInvite(SchoolOwned, Base):
+    """A link a moderator made for people outside the school (a guest speaker, a parent).
+
+    Only a hash of the link's secret is kept. A guest who opens it waits until a moderator
+    admits them by name; the link itself admits nobody.
+    """
+
+    __tablename__ = "live_guest_invites"
+    __table_args__ = (
+        _session_fk(),
+        UniqueConstraint("tenant_id", "school_id", "id", name="uq_live_guest_invites_scope_id"),
+        UniqueConstraint("token_hash"),
+        CheckConstraint("max_uses BETWEEN 1 AND 50", name="max_uses_range"),
+        CheckConstraint("uses >= 0 AND uses <= max_uses", name="uses_range"),
+        Index("ix_live_guest_invites_session", "session_id"),
+    )
+
+    session_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    label: Mapped[str] = mapped_column(String(100), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    max_uses: Mapped[int] = mapped_column(Integer, nullable=False)
+    uses: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LiveGuest(SchoolOwned, Base):
+    """One person who came through a guest link. Their LiveKit identity is "guest-<id>".
+
+    A guest has no account: they hold a random secret (only its hash is here) for the
+    duration of the class. Guests get audio and video only: no chat, files, whiteboard or
+    roster, so they never see students' names (D-102).
+    """
+
+    __tablename__ = "live_guests"
+    __table_args__ = (
+        _session_fk(),
+        _parent_fk("invite_id", "live_guest_invites"),
+        UniqueConstraint("tenant_id", "school_id", "id", name="uq_live_guests_scope_id"),
+        UniqueConstraint("secret_hash"),
+        CheckConstraint(_in("status", GUEST_STATUSES), name="status_valid"),
+        CheckConstraint("char_length(display_name) BETWEEN 2 AND 80", name="name_length"),
+        CheckConstraint(
+            "(status = 'waiting') = (decided_at IS NULL)", name="decided_when_not_waiting"
+        ),
+        Index("ix_live_guests_session", "session_id", "status"),
+    )
+
+    session_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    invite_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    display_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    secret_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="waiting", server_default="waiting"
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    can_unmute: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    can_video: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    connected: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    join_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    first_joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

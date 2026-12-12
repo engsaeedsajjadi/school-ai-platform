@@ -36,6 +36,7 @@ def multipart_limit(settings: Settings) -> int:
         settings.content_max_upload_mb,
         settings.assignment_max_upload_mb * settings.assignment_max_files,
         settings.ai_index_max_file_mb,
+        settings.live_file_max_mb,
     )
     return largest * MIB + MULTIPART_OVERHEAD
 

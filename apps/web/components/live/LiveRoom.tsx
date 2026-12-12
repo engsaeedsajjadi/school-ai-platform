@@ -26,6 +26,8 @@ import {
   targetRoomId,
   type LiveParticipant,
   type LiveQuality,
+  type GuestInvite,
+  type LiveMessage,
   type LiveSource,
   type LiveState,
   type RecordingConsent,
@@ -33,8 +35,10 @@ import {
   type WhiteboardOp,
 } from "@/lib/live";
 import { liveStatusLabels, messageFor } from "@/lib/messages";
+import { safeguarding } from "@/lib/safeguarding";
 
 import { errorText, type Notice } from "../tenant/shared";
+import { ClassSettingsPanel, FilesPanel, GuestBanner, GuestsPanel, PrivateChatPanel, ReportMessageForm } from "./LiveExtras";
 import { BreakoutsPanel, ChatPanel, HandsPanel, Panel, ParticipantsPanel, PollsPanel, WhiteboardPanel } from "./LivePanels";
 
 export type Conn = "idle" | "connecting" | "connected" | "reconnecting";
@@ -64,6 +68,8 @@ export function LiveRoomView({ tenantId, sessionId }: { tenantId: string; sessio
   const [sources, setSources] = useState<LiveSource[]>([]);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [consent, setConsent] = useState<RecordingConsent | null>(null);
+  const [invites, setInvites] = useState<GuestInvite[]>([]);
+  const [reporting, setReporting] = useState<LiveMessage | null>(null);
   // The connected media room, for rendering; roomRef is the same object for callbacks.
   const [room, setRoom] = useState<Room | null>(null);
   const [, bump] = useReducer((x: number) => x + 1, 0);
@@ -327,9 +333,17 @@ export function LiveRoomView({ tenantId, sessionId }: { tenantId: string; sessio
 
   const s = state.session;
   const me = state.me;
+  const guests = state.guests ?? [];
   const mod = me.can_moderate;
   const lp = room?.localParticipant;
-  const names = new Map(state.participants.map((p) => [p.id, p]));
+  // Tiles are labelled from the roster; guests (identity "guest-<id>") by the name they gave.
+  const names = new Map<string, { display_name: string }>([
+    ...state.participants.map((p): [string, { display_name: string }] => [p.id, p]),
+    ...guests.map((g): [string, { display_name: string }] => [`guest-${g.id}`, { display_name: `${g.display_name} · ${tr("مهمان", "guest")}` }]),
+  ]);
+  const patchSession = (patch: Parameters<typeof live.update>[3] extends infer P ? Omit<P & object, "row_version"> : never) =>
+    void act(() => live.update(tenantId, sid, sessionId, { row_version: s.row_version, ...patch }));
+  const loadInvites = () => live.guestInvites(tenantId, sessionId).then(setInvites, () => undefined);
   const closed = s.status === "ended" || s.status === "cancelled";
   const sid = s.school_id;
 
@@ -350,6 +364,7 @@ export function LiveRoomView({ tenantId, sessionId }: { tenantId: string; sessio
       </header>
 
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
+      <GuestBanner guests={guests} />
       {audioBlocked && conn === "connected" ? (
         <Alert tone="success">
           <span className="me-2">{tr("مرورگر پخش صدا را متوقف کرده است.", "The browser paused the sound.")}</span>
@@ -449,8 +464,74 @@ export function LiveRoomView({ tenantId, sessionId }: { tenantId: string; sessio
               onLower={(pid) => void act(() => live.lowerHand(tenantId, sessionId, pid))}
             />
           ) : null}
+          {reporting ? (
+            <ReportMessageForm
+              message={reporting}
+              onCancel={() => setReporting(null)}
+              onSubmit={(description) =>
+                act(
+                  () =>
+                    safeguarding.file(tenantId, {
+                      school_id: sid,
+                      category: "harassment",
+                      context: "live_class",
+                      context_ref: reporting.id,
+                      subject_user_id: state.participants.find((p) => p.id === reporting.sender_participant_id)?.user_id ?? null,
+                      description,
+                    }),
+                  async () => setNotice({ tone: "success", text: tr("گزارش شما به مسئول حفاظت مدرسه رسید.", "Your report reached the school's safeguarding lead.") }),
+                )
+              }
+            />
+          ) : null}
+          {!closed && s.status === "live" ? (
+            <PrivateChatPanel
+              messages={state.messages}
+              participants={state.participants}
+              myId={me.participant_id}
+              canModerate={mod}
+              enabled={s.private_chat_enabled}
+              onSend={(to, body) => act(() => live.sendPrivate(tenantId, sessionId, to, body))}
+              onReport={setReporting}
+            />
+          ) : null}
+          <FilesPanel
+            files={state.files ?? []}
+            canUpload={!closed && (mod || (s.status === "live" && s.students_can_share_files))}
+            onUpload={(file) => act(() => live.uploadFile(tenantId, sessionId, file))}
+            onOpen={(f) =>
+              void act(
+                async () => {
+                  const { url } = await live.fileLink(tenantId, sessionId, f.id);
+                  window.open(url, "_blank", "noopener");
+                },
+                async () => undefined,
+              )
+            }
+            onDelete={(f) => void act(() => live.deleteFile(tenantId, sessionId, f.id))}
+          />
+          {mod && !closed ? <ClassSettingsPanel session={s} onChange={patchSession} /> : null}
+          {mod && !closed && s.guests_allowed ? (
+            <GuestsPanel
+              guests={guests}
+              invites={invites}
+              origin={typeof window === "undefined" ? "" : window.location.origin}
+              onInvite={async (input) => {
+                try {
+                  const made = await live.createGuestInvite(tenantId, sessionId, input);
+                  await loadInvites();
+                  return made.token;
+                } catch (err) {
+                  setNotice({ tone: "danger", text: errorText(err) });
+                  return null;
+                }
+              }}
+              onRevoke={(id) => void act(() => live.revokeGuestInvite(tenantId, sessionId, id), loadInvites)}
+              onDecide={(g, decision, media) => void act(() => live.decideGuest(tenantId, sessionId, g.id, decision, media))}
+            />
+          ) : null}
           <ChatPanel
-            messages={state.messages}
+            messages={state.messages.filter((m) => m.kind !== "private")}
             chatEnabled={s.chat_enabled && !closed}
             canModerate={mod && !closed}
             onSend={(kind, body) => act(() => live.send(tenantId, sessionId, kind, body))}
@@ -558,7 +639,7 @@ function ConsentBar({ consent, onDecide }: { consent: RecordingConsent; onDecide
 
 // --- Video stage ----------------------------------------------------------------------------
 
-function Stage({ room, names }: { room: Room; names: Map<string, LiveParticipant> }) {
+export function Stage({ room, names }: { room: Room; names: Map<string, { display_name: string }> }) {
   const people: Participant[] = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
   const screens = people.filter((p) => p.getTrackPublication(Track.Source.ScreenShare)?.track);
   return (
@@ -580,7 +661,7 @@ function Stage({ room, names }: { room: Room; names: Map<string, LiveParticipant
   );
 }
 
-function nameOf(p: Participant, names: Map<string, LiveParticipant>): string {
+function nameOf(p: Participant, names: Map<string, { display_name: string }>): string {
   // LiveKit carries no names: the identity is the participant id, labelled from the API roster.
   if (p.isLocal) return tr("شما", "You");
   return names.get(p.identity)?.display_name ?? tr("شرکت‌کننده", "Participant");

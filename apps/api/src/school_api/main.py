@@ -23,6 +23,7 @@ from school_api.modules.exams.router import router as exams_router
 from school_api.modules.grading.router import router as grading_router
 from school_api.modules.identity.router import router as auth_router
 from school_api.modules.imports.router import router as imports_router
+from school_api.modules.live.router import guest_router as live_guest_router
 from school_api.modules.live.router import router as live_router
 from school_api.modules.live.router import webhook_router as live_webhook_router
 from school_api.modules.lms.router import files_router
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
         exams_router,
         live_router,
         live_webhook_router,
+        live_guest_router,
         attendance_router,
         safeguarding_router,
         notifications_router,

@@ -2,7 +2,7 @@
 // source of truth: it issues the LiveKit join token, keeps chat, polls, hands, the whiteboard
 // and attendance in PostgreSQL, and only nudges clients over LiveKit data messages.
 
-import { request } from "./api";
+import { publicRequest, request } from "./api";
 
 export type LiveStatus = "scheduled" | "live" | "ended" | "cancelled";
 export type LiveRole = "host" | "moderator" | "student";
@@ -33,6 +33,9 @@ export type LiveSession = {
   students_can_video: boolean;
   recording_allowed: boolean;
   max_participants: number;
+  private_chat_enabled: boolean;
+  students_can_share_files: boolean;
+  guests_allowed: boolean;
   row_version: number;
   participant_count: number;
   connected_count: number;
@@ -51,6 +54,9 @@ export type LiveSessionInput = {
   students_can_video?: boolean;
   recording_allowed?: boolean;
   max_participants?: number;
+  private_chat_enabled?: boolean;
+  students_can_share_files?: boolean;
+  guests_allowed?: boolean;
 };
 
 export type LiveSessionPatch = Partial<Omit<LiveSessionInput, "teacher_assignment_id" | "student_user_ids">> & {
@@ -113,7 +119,7 @@ export type JoinInfo = {
   sources: LiveSource[];
 };
 
-export type MessageKind = "chat" | "question" | "announcement";
+export type MessageKind = "chat" | "question" | "announcement" | "private";
 export type LiveMessage = {
   id: string;
   kind: MessageKind;
@@ -124,7 +130,52 @@ export type LiveMessage = {
   sender_role: LiveRole;
   created_at: string;
   answered_at: string | null;
+  recipient_participant_id?: string | null;
+  recipient_name?: string | null;
 };
+
+export type LiveFile = {
+  id: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  uploader_participant_id: string;
+  uploader_name: string;
+  uploader_role: LiveRole;
+  created_at: string;
+  can_delete: boolean;
+};
+
+export type GuestStatus = "waiting" | "admitted" | "denied" | "removed";
+export type LiveGuest = {
+  id: string;
+  display_name: string;
+  status: GuestStatus;
+  invite_label: string;
+  connected: boolean;
+  can_unmute: boolean;
+  can_video: boolean;
+  created_at: string;
+  decided_at: string | null;
+};
+export type GuestInvite = {
+  id: string;
+  label: string;
+  expires_at: string;
+  max_uses: number;
+  uses: number;
+  revoked: boolean;
+  created_at: string;
+};
+export type GuestInviteCreated = GuestInvite & { token: string };
+export type GuestSelf = {
+  guest_id: string;
+  status: GuestStatus;
+  session_title: string;
+  session_status: LiveStatus;
+  display_name: string;
+};
+export type GuestJoin = { url: string; token: string; expires_at: string; identity: string; sources: LiveSource[] };
 
 export type PollVisibility = "live" | "after_close" | "hidden";
 export type Poll = {
@@ -186,6 +237,8 @@ export type LiveState = {
   hands: Hand[];
   whiteboard_seq: number;
   recording: boolean;
+  files?: LiveFile[];
+  guests?: LiveGuest[];
 };
 
 export type MyLiveSession = {
@@ -224,8 +277,8 @@ export type RecordingConsent = {
 
 /** Topic of the API's data messages; every other topic (and every peer) is ignored. */
 export const SIGNAL_TOPIC = "school.v1";
-export type SignalKind = "session" | "participants" | "chat" | "polls" | "hands" | "whiteboard" | "rooms" | "recording";
-const KINDS = new Set<SignalKind>(["session", "participants", "chat", "polls", "hands", "whiteboard", "rooms", "recording"]);
+export type SignalKind = "session" | "participants" | "chat" | "polls" | "hands" | "whiteboard" | "rooms" | "recording" | "files" | "guests";
+const KINDS = new Set<SignalKind>(["session", "participants", "chat", "polls", "hands", "whiteboard", "rooms", "recording", "files", "guests"]);
 
 /**
  * Parse a data message from the server. Only the shape {t, s, at} with a known kind for this
@@ -310,6 +363,25 @@ export const live = {
   messages: (tid: string, id: string, kind?: MessageKind) => request<LiveMessage[]>(`${M(tid, id)}/messages${qs({ kind })}`),
   send: (tid: string, id: string, kind: MessageKind, body: string, clientMsgId = clientId()) =>
     post<LiveMessage>(`${M(tid, id)}/messages`, { kind, body, client_msg_id: clientMsgId }),
+  /** A private message; one end is always a member of staff (the API refuses the rest). */
+  sendPrivate: (tid: string, id: string, recipientId: string, body: string, clientMsgId = clientId()) =>
+    post<LiveMessage>(`${M(tid, id)}/messages`, { kind: "private", body, client_msg_id: clientMsgId, recipient_participant_id: recipientId }),
+  reviewPrivate: (tid: string, sid: string, id: string) => request<LiveMessage[]>(`${S(tid, sid, id)}/private-messages`),
+  files: (tid: string, id: string) => request<LiveFile[]>(`${M(tid, id)}/files`),
+  uploadFile: (tid: string, id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<LiveFile>(`${M(tid, id)}/files`, { method: "POST", body: form });
+  },
+  fileLink: (tid: string, id: string, fid: string) => post<{ url: string; expires_at: string }>(`${M(tid, id)}/files/${enc(fid)}/link`),
+  deleteFile: (tid: string, id: string, fid: string) => request<void>(`${M(tid, id)}/files/${enc(fid)}`, { method: "DELETE" }),
+  guestInvites: (tid: string, id: string) => request<GuestInvite[]>(`${M(tid, id)}/guest-invites`),
+  createGuestInvite: (tid: string, id: string, input: { label: string; expires_in_minutes?: number; max_uses?: number }) =>
+    post<GuestInviteCreated>(`${M(tid, id)}/guest-invites`, input),
+  revokeGuestInvite: (tid: string, id: string, iid: string) => post<GuestInvite>(`${M(tid, id)}/guest-invites/${enc(iid)}/revoke`),
+  guests: (tid: string, id: string) => request<LiveGuest[]>(`${M(tid, id)}/guests`),
+  decideGuest: (tid: string, id: string, gid: string, decision: "admit" | "deny" | "remove", media = { can_unmute: true, can_video: true }) =>
+    post<LiveGuest>(`${M(tid, id)}/guests/${enc(gid)}/decision`, { decision, ...media }),
   hide: (tid: string, id: string, mid: string) => post<LiveMessage>(`${M(tid, id)}/messages/${enc(mid)}/hide`),
   answered: (tid: string, id: string, mid: string) => post<LiveMessage>(`${M(tid, id)}/messages/${enc(mid)}/answered`),
   polls: (tid: string, id: string) => request<Poll[]>(`${M(tid, id)}/polls`),
@@ -395,3 +467,21 @@ export function targetRoomId(state: Pick<LiveState, "me" | "rooms">): string | n
   const assigned = open.find((r) => r.id === state.me.assigned_room_id);
   return (assigned ?? open.find((r) => r.kind === "main"))?.id ?? null;
 }
+
+/** The link a guest opens. The secret goes after "#", so it never reaches a server log or a
+ * Referer header; the guest page reads it in the browser. */
+export function guestLink(origin: string, token: string): string {
+  return `${origin}/live-guest#${token}`;
+}
+
+/** Calls of a guest, who has no account: the credential is the X-Live-Guest-Token header. */
+export const liveGuest = {
+  request: (inviteToken: string, displayName: string) =>
+    publicRequest<GuestSelf & { guest_token: string }>("/live-guest/requests", {
+      method: "POST",
+      body: JSON.stringify({ invite_token: inviteToken, display_name: displayName }),
+    }),
+  me: (guestToken: string) => publicRequest<GuestSelf>("/live-guest/me", { headers: { "X-Live-Guest-Token": guestToken } }),
+  join: (guestToken: string) =>
+    publicRequest<GuestJoin>("/live-guest/join", { method: "POST", headers: { "X-Live-Guest-Token": guestToken } }),
+};

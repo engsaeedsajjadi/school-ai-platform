@@ -68,11 +68,11 @@ def month_start(at: datetime | None = None) -> datetime:
 def _storage_bytes(db: Session, tenant_id: uuid.UUID) -> int:
     from school_api.modules.assignments.models import AssignmentAttachment, SubmissionFile
     from school_api.modules.exams.models import QuestionImage
-    from school_api.modules.live.models import LiveRecording
+    from school_api.modules.live.models import LiveFile, LiveRecording
     from school_api.modules.lms.models import ContentVersion
 
     total = 0
-    for model in (ContentVersion, AssignmentAttachment, SubmissionFile, QuestionImage):
+    for model in (ContentVersion, AssignmentAttachment, SubmissionFile, QuestionImage, LiveFile):
         total += int(
             db.scalar(
                 select(func.coalesce(func.sum(model.size_bytes), 0)).where(

@@ -73,6 +73,7 @@ TABLES = (
     "notification_deliveries, notifications, notification_preferences, push_subscriptions, "
     "push_devices, "
     "notification_broadcasts, notification_templates, "
+    "live_guests, live_guest_invites, live_files, "
     "live_whiteboard_ops, live_hand_raises, live_poll_votes, live_poll_options, live_polls, "
     "live_messages, live_recordings, live_session_consents, live_session_events, "
     "live_participants, live_rooms, live_sessions, "

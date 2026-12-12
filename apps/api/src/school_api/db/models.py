@@ -76,6 +76,9 @@ from school_api.modules.identity.models import AuthSession, User
 from school_api.modules.imports.models import ImportBatch, ImportRow
 from school_api.modules.jobs.models import BackgroundJob
 from school_api.modules.live.models import (
+    LiveFile,
+    LiveGuest,
+    LiveGuestInvite,
     LiveHandRaise,
     LiveMessage,
     LiveParticipant,
@@ -190,6 +193,9 @@ __all__ = [
     "LearningPath",
     "LearningPathItem",
     "LearningRecommendation",
+    "LiveFile",
+    "LiveGuest",
+    "LiveGuestInvite",
     "LiveHandRaise",
     "LiveMessage",
     "LiveParticipant",

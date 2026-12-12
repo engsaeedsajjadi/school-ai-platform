@@ -442,6 +442,10 @@ def update_session(
     st.audit(db, "live.session_updated", "live_session", s.id, fields=",".join(sorted(data)))
     if s.status == "live" and {"students_can_unmute", "students_can_video"} & set(data):
         _resync_sources(db, provider, s)
+    if data.get("guests_allowed") is False:
+        from school_api.modules.live import guests
+
+        guests.close_doors(db, provider, s, st.user_id)
     signal(db, provider, s, "session")
     if s.status == "scheduled" and s.scheduled_start_at != old_start:
         events.live_rescheduled(db, s)
@@ -539,6 +543,10 @@ def _finish(db: Session, provider: LiveProvider | None, s: LiveSession, at: date
     )
     for r in running:
         r.status = "ending"
+    from school_api.modules.live import guests
+
+    # The rooms close below, which puts every guest out with them.
+    guests.close_doors(db, None, s, None)
     if provider is not None:
         names = [r.room_name for r in rooms]
         egress = [r.egress_id for r in running if r.egress_id]
@@ -627,6 +635,9 @@ def session_out(
         students_can_video=s.students_can_video,
         recording_allowed=s.recording_allowed,
         max_participants=s.max_participants,
+        private_chat_enabled=s.private_chat_enabled,
+        students_can_share_files=s.students_can_share_files,
+        guests_allowed=s.guests_allowed,
         row_version=s.row_version,
         participant_count=counts[0],
         connected_count=counts[1],
@@ -1130,6 +1141,7 @@ def post_message(
         raise forbidden()
     if body.kind == "chat" and not s.chat_enabled and not m.can_moderate:
         raise conflict("live_chat_disabled", "The teacher has turned chat off")
+    recipient = _private_recipient(db, m, p, body) if body.kind == "private" else None
     existing = db.scalar(
         select(LiveMessage).where(
             LiveMessage.session_id == s.id,
@@ -1144,24 +1156,69 @@ def post_message(
             school_id=s.school_id,
             session_id=s.id,
             sender_participant_id=p.id,
+            recipient_participant_id=recipient.id if recipient else None,
             kind=body.kind,
             body=body.body,
             client_msg_id=body.client_msg_id,
         )
         db.add(existing)
         db.flush()
+        if recipient is not None:
+            # The text stays out of the audit log; who wrote to whom is in it.
+            audit.record(
+                db,
+                "live.private_message",
+                "success",
+                actor_user_id=m.user_id,
+                tenant_id=s.tenant_id,
+                target_type="live_message",
+                target_id=existing.id,
+                details={
+                    "session_id": str(s.id),
+                    "sender_role": p.role,
+                    "recipient_role": recipient.role,
+                },
+            )
         signal(db, provider, s, "chat")
     return message_outs(db, [existing], moderator=m.can_moderate)[0]
 
 
-def message_outs(db: Session, rows: Sequence[LiveMessage], *, moderator: bool) -> list[MessageOut]:
-    senders = {
-        p.id: p
-        for p in db.scalars(
-            select(LiveParticipant).where(
-                LiveParticipant.id.in_({r.sender_participant_id for r in rows})
-            )
+def _private_recipient(
+    db: Session, m: Member, sender: LiveParticipant, body: MessageIn
+) -> LiveParticipant:
+    """Child protection (D-101): a private message always has a member of staff at one end.
+
+    Students may write privately only to the session's host and moderators, never to another
+    student; staff may write to anyone in the class. Guests have no chat at all.
+    """
+    s = m.session
+    if not s.private_chat_enabled and sender.role not in STAFF_ROLES:
+        raise conflict("live_private_chat_disabled", "The teacher has turned private messages off")
+    recipient = db.scalar(
+        select(LiveParticipant).where(
+            LiveParticipant.id == body.recipient_participant_id,
+            LiveParticipant.session_id == s.id,
         )
+    )
+    if recipient is None or recipient.status != "allowed":
+        raise not_found("participant")
+    if recipient.id == sender.id:
+        raise invalid("You cannot write to yourself", "recipient_participant_id")
+    if sender.role not in STAFF_ROLES and recipient.role not in STAFF_ROLES:
+        raise AppError(
+            403,
+            "live_private_students",
+            "Students can write privately only to the teacher",
+        )
+    return recipient
+
+
+def message_outs(db: Session, rows: Sequence[LiveMessage], *, moderator: bool) -> list[MessageOut]:
+    people = {r.sender_participant_id for r in rows} | {
+        r.recipient_participant_id for r in rows if r.recipient_participant_id
+    }
+    senders = {
+        p.id: p for p in db.scalars(select(LiveParticipant).where(LiveParticipant.id.in_(people)))
     }
     names = _names(db, [p.user_id for p in senders.values()])
     out: list[MessageOut] = []
@@ -1179,6 +1236,12 @@ def message_outs(db: Session, rows: Sequence[LiveMessage], *, moderator: bool) -
                 sender_role=sp.role if sp else "student",
                 created_at=r.created_at,
                 answered_at=r.answered_at,
+                recipient_participant_id=r.recipient_participant_id,
+                recipient_name=(
+                    names.get(senders[r.recipient_participant_id].user_id, "")
+                    if r.recipient_participant_id in senders
+                    else None
+                ),
             )
         )
     return out
@@ -1200,6 +1263,14 @@ def _messages(db: Session, m: Member, *, kind: str | None, limit: int) -> list[M
     stmt = select(LiveMessage).where(LiveMessage.session_id == m.session.id)
     if kind is not None:
         stmt = stmt.where(LiveMessage.kind == kind)
+    if not m.can_moderate:
+        # A private message is seen by its two ends and by the class's staff (D-101).
+        mine = m.participant.id if m.participant else uuid.UUID(int=0)
+        stmt = stmt.where(
+            (LiveMessage.kind != "private")
+            | (LiveMessage.sender_participant_id == mine)
+            | (LiveMessage.recipient_participant_id == mine)
+        )
     rows = list(db.scalars(stmt.order_by(LiveMessage.created_at.desc()).limit(limit)).all())
     rows.reverse()
     return message_outs(db, rows, moderator=m.can_moderate)
@@ -1754,6 +1825,9 @@ def close_breakouts(
 def state(
     db: Session, access: TenantAccess, provider: LiveProvider | None, session_id: uuid.UUID
 ) -> StateOut:
+    from school_api.modules.live import files as live_files
+    from school_api.modules.live import guests
+
     m = member(db, access, session_id)
     s = m.session
     p = m.participant
@@ -1795,6 +1869,8 @@ def state(
         hands=_hands(db, s),
         whiteboard_seq=s.whiteboard_seq,
         recording=recording,
+        files=live_files.state_files(db, m),
+        guests=guests.guest_outs(db, s, moderator=m.can_moderate),
     )
 
 
@@ -1957,6 +2033,11 @@ def _details(ev: ProviderEvent, room: LiveRoom) -> dict[str, Any]:
 def _on_presence(
     db: Session, provider: LiveProvider, s: LiveSession, room: LiveRoom, ev: ProviderEvent
 ) -> None:
+    from school_api.modules.live import guests
+
+    if (ev.identity or "").startswith(guests.IDENTITY_PREFIX):
+        guests.on_presence(db, provider, s, room, ev)
+        return
     pid = att.identity_uuid(ev.identity)
     p = (
         db.scalar(
@@ -2332,3 +2413,43 @@ def purge_all(make_session: sessionmaker[Session], settings: Settings) -> int | 
             return total
         finally:
             db.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _PURGE_LOCK_KEY})
+
+
+# --- Safeguarding review --------------------------------------------------------------------
+
+
+def private_messages_for_review(
+    db: Session, access: TenantAccess, school_id: uuid.UUID, session_id: uuid.UUID
+) -> list[MessageOut]:
+    """Every private message of a session, for the school's safeguarding staff (D-101).
+
+    Reading them is audited, like the safety report queue."""
+    if not access.has_in_school(Permission.SAFEGUARDING_MANAGE, school_id):
+        raise not_found("live session")
+    s = db.scalar(
+        select(LiveSession).where(
+            LiveSession.id == session_id,
+            LiveSession.tenant_id == access.tenant.id,
+            LiveSession.school_id == school_id,
+        )
+    )
+    if s is None:
+        raise not_found("live session")
+    rows = list(
+        db.scalars(
+            select(LiveMessage)
+            .where(LiveMessage.session_id == s.id, LiveMessage.kind == "private")
+            .order_by(LiveMessage.created_at)
+        )
+    )
+    audit.record(
+        db,
+        "live.private_messages_reviewed",
+        "success",
+        actor_user_id=access.principal.user.id,
+        tenant_id=s.tenant_id,
+        target_type="live_session",
+        target_id=s.id,
+        details={"school_id": str(school_id), "count": len(rows)},
+    )
+    return message_outs(db, rows, moderator=True)
