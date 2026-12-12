@@ -29,8 +29,10 @@ import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
 import { AcademicsSection } from "./AcademicsSection";
 import { AssignmentsSection } from "./AssignmentsSection";
+import { ExamsSection } from "./ExamsSection";
 import { ContentSection } from "./ContentSection";
 import { MyAssignmentsSection } from "./MyAssignmentsSection";
+import { MyExamsSection } from "./MyExamsSection";
 import { ChildrenSection, ConsentHistorySection, GuardiansSection } from "./GuardiansSection";
 import { ImportsSection } from "./ImportsSection";
 import { MyTimetableSection, PlanningSection } from "./PlanningSection";
@@ -139,7 +141,11 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       {can("assessment.manage") || can("assessment.author") ? (
         <AssignmentsSection tenantId={tenantId} schools={schoolList} canManage={can("assessment.manage")} />
       ) : null}
+      {can("assessment.manage") || can("assessment.author") ? (
+        <ExamsSection tenantId={tenantId} schools={schoolList} canManage={can("assessment.manage")} />
+      ) : null}
       {a.roles.includes("student") ? <MyAssignmentsSection tenantId={tenantId} /> : null}
+      {a.roles.includes("student") ? <MyExamsSection tenantId={tenantId} /> : null}
       {can("tenant.members.read") ? (
         <MembersSection
           tenantId={tenantId}

@@ -6,6 +6,7 @@ from school_api.core.logging import configure_logging
 from school_api.core.middleware import RequestContextMiddleware
 from school_api.modules.academics.router import router as academics_router
 from school_api.modules.assignments.router import router as assignments_router
+from school_api.modules.exams.router import router as exams_router
 from school_api.modules.grading.router import router as grading_router
 from school_api.modules.identity.router import router as auth_router
 from school_api.modules.imports.router import router as imports_router
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
         lms_router,
         assignments_router,
         grading_router,
+        exams_router,
         files_router,
         imports_router,
         profiles_router,

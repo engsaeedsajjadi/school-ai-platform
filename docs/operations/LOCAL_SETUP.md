@@ -124,6 +124,7 @@ E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD='<رمز>' pnpm --filter @s
 | `SCHOOL_CONTENT_MAX_UPLOAD_MB` | 500 | سقف حجم هر فایل |
 | `SCHOOL_ASSIGNMENT_MAX_UPLOAD_MB` | 25 | سقف حجم هر فایل پیوست یا ارسال تکلیف |
 | `SCHOOL_ASSIGNMENT_MAX_FILES` | 10 | بیشترین تعداد فایل در هر ارسال یا پیوست تکلیف |
+| `SCHOOL_EXAM_GRACE_SECONDS` | 30 | مهلت اضافه برای تأخیر شبکه پس از پایان زمان آزمون (۰ تا ۳۰۰ ثانیه) |
 | `SCHOOL_FILE_URL_TTL_SECONDS` | 3600 | عمر token دانلود فایل |
 | `SCHOOL_OFFLINE_TTL_DAYS` | 14 | اعتبار فایل ذخیره‌شده برای آفلاین روی دستگاه |
 | `FORWARDED_ALLOW_IPS` | 127.0.0.1 | فقط آدرس reverse proxy/وب |

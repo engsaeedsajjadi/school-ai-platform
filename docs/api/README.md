@@ -29,6 +29,14 @@
 | `grades_exist` | 409 | نمره ثبت شده؛ نمره کل یا روبریک تکلیف عوض نمی‌شود |
 | `rubric_in_use` | 409 | تکلیفی از روبریک استفاده می‌کند؛ فقط بایگانی می‌شود |
 | `not_in_group` | 403 | دانش‌آموز در تکلیف گروهی هنوز گروهی ندارد |
+| `bank_in_use` | 409 | بانک سؤال دارد؛ فقط بایگانی می‌شود |
+| `exam_published` | 409 | آزمون منتشر شده؛ سؤال‌ها، شروع، مدت و دفعات عوض نمی‌شوند (`details.fields`) |
+| `exam_in_progress` | 409 | دانش‌آموزی آزمون را شروع کرده؛ آزمون حذف نمی‌شود (باید بسته شود) |
+| `not_enough_questions` | 409 | سؤال کافی برای انتخاب تصادفی نیست (`details.available`) |
+| `exam_not_open` | 409 | آزمون هنوز باز نشده یا تمام شده است |
+| `attempt_limit` | 409 | سقف دفعات شرکت پر شده است |
+| `attempt_closed` | 409 | مهلت attempt (با مهلت اضافه شبکه) گذشته؛ پاسخ دیگر تغییر نمی‌کند |
+| `attempt_in_progress` | 409 | attempt هنوز در حال پاسخ است و تصحیح نمی‌شود |
 | `unsupported_file_type` | 415 | نوع واقعی فایل (از بایت‌های آن) برای این نوع محتوا، پیوست یا ارسال مجاز نیست |
 | `download_not_allowed` | 403 | ذخیره آفلاین برای محتوایی که `downloadable` نیست |
 | `range_not_satisfiable` | 416 | بازه `Range` خارج از فایل |
@@ -75,3 +83,33 @@ Idempotency: ایجاد tenant با `tenant_slug` یکتا طبیعتاً idempo
 | GET | `/my-assignments`، `/my-assignments/{id}` | دانش‌آموز: تکالیف خود، یادداشت ویژه، پیوست‌ها، معیارها، نسخه‌ها، بازخورد و نمره |
 | POST | `/my-assignments/{id}/submissions` | multipart: `client_op_id` (UUID)، `body`، `files`؛ 201 نسخه جدید، 200 تکرار همان ارسال |
 | POST | `/assignment-files/{file_id}/link` | `{kind: attachment\|submission}` ← لینک کوتاه‌عمر `/api/v1/files/{token}` |
+
+## بانک سؤال و آزمون (فاز 6b)
+
+همه زیر `/api/v1/tenants/{tenant_id}`. تصمیم‌ها در ADR-0018 و D-46 تا D-52.
+
+| Method | Path | توضیح |
+|---|---|---|
+| GET/POST | `/schools/{sid}/question-banks` | فهرست و ساخت بانک سؤال |
+| GET/PATCH/DELETE | `/schools/{sid}/question-banks/{bid}` | ویرایش یا بایگانی؛ بانک دارای سؤال: `409 bank_in_use` |
+| POST/DELETE | `…/question-banks/{bid}/categories[/{cid}]` | دسته‌ها؛ حذف دسته سؤال‌های آن را بی‌دسته می‌کند |
+| POST | `…/question-banks/{bid}/images` | multipart تصویر سؤال (PNG، JPEG، WebP) |
+| GET/POST | `…/question-banks/{bid}/questions` | فهرست با فیلتر `kind`، `difficulty`، `category_id`، `tag`، `q` و صفحه‌بندی؛ ساخت سؤال از هر ۸ نوع |
+| GET/PATCH/DELETE | `…/question-banks/{bid}/questions/{qid}` | با `row_version`؛ بایگانی با `archived` |
+| GET/POST | `/schools/{sid}/exams` | فهرست و ساخت آزمون روی یک تخصیص معلم |
+| GET/PATCH/DELETE | `/schools/{sid}/exams/{id}` | پس از انتشار فقط عنوان، توضیح، سیاست نتیجه، `results_released` و دیرتر کردن پایان |
+| POST | `/schools/{sid}/exams/{id}/publish`، `/close` | انتشار (دست‌کم یک سؤال) و بستن (attemptهای باز نهایی می‌شوند) |
+| GET/POST | `/schools/{sid}/exams/{id}/questions` | سؤال‌های آزمون؛ افزودن رونوشت سؤال‌های بانک (`question_ids`) |
+| POST | `/schools/{sid}/exams/{id}/questions/random` | انتخاب تصادفی از بانک با فیلتر |
+| PATCH/DELETE | `/schools/{sid}/exams/{id}/questions/{eqid}` | بارم و ترتیب، برداشتن (فقط پیش‌نویس) |
+| GET | `/schools/{sid}/exams/{id}/results` | attemptها با وضعیت، نمره و تعداد منتظر تصحیح |
+| GET | `/schools/{sid}/exams/{id}/attempts/{aid}` | پاسخ‌ها، کلید، نمره خودکار و دستی |
+| POST | `/schools/{sid}/exams/{id}/attempts/{aid}/grade` | `answers: [{exam_question_id, points, feedback}]`، `reason`؛ فهرست خالی یعنی تأیید نمره‌های خودکار (آزمون مهم) |
+| GET | `/schools/{sid}/exams/{id}/attempts/{aid}/score-history` | تاریخچه append-only نمره |
+| GET | `/schools/{sid}/exams/{id}/analytics` | آمار نمره، توزیع و تحلیل هر سؤال |
+| GET | `/my-exams`، `/my-exams/{id}` | دانش‌آموز: آزمون‌ها، وضعیت، دفعات و نمره قابل نمایش |
+| POST | `/my-exams/{id}/attempts` | شروع؛ 201 attempt جدید، 200 همان attempt باز |
+| GET | `/my-exams/{id}/attempts/{aid}` | برگه بدون کلید، با `server_time` و `deadline_at`؛ پس از پایان آزمون نمره هر سؤال، کلید و توضیح |
+| PUT | `/my-exams/{id}/attempts/{aid}/answers` | `answers: [{exam_question_id, response, revision}]`؛ revision کوچک‌تر یا برابر ← `accepted: false` |
+| POST | `/my-exams/{id}/attempts/{aid}/finish` | پایان (idempotent) |
+| POST | `/question-images/{id}/link` | لینک کوتاه‌عمر تصویر سؤال |
