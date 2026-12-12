@@ -26,9 +26,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from redis.exceptions import RedisError
-from sqlalchemy import event, func, select, update
+from sqlalchemy import event, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from school_api.core.authz import Permission
 from school_api.core.config import Settings
@@ -95,7 +95,7 @@ from school_api.modules.live.schemas import (
 )
 from school_api.modules.notifications import events
 from school_api.modules.tenancy.deps import TenantAccess
-from school_api.modules.tenancy.models import School
+from school_api.modules.tenancy.models import School, Tenant
 from school_api.modules.tenancy.service import CONSENT_POLICY_VERSION, has_consent
 
 logger = logging.getLogger(__name__)
@@ -2306,3 +2306,29 @@ def purge_expired_recordings(db: Session, settings: Settings, tenant_id: uuid.UU
             target_id=rec.id,
         )
     return len(due)
+
+
+# One worker purges at a time; any key unique in this codebase works.
+_PURGE_LOCK_KEY = 0x5C4007_0013
+
+
+def purge_all(make_session: sessionmaker[Session], settings: Settings) -> int | None:
+    """Purge expired recordings of every tenant (suspended ones too: retention still applies),
+    each tenant in its own transaction. Returns None when another worker holds the purge."""
+    with make_session() as db, db.begin():
+        if not db.scalar(text("SELECT pg_try_advisory_lock(:k)"), {"k": _PURGE_LOCK_KEY}):
+            return None
+        try:
+            tenant_ids = list(db.scalars(select(Tenant.id)))
+            total = 0
+            for tenant_id in tenant_ids:
+                try:
+                    with make_session() as tdb, tdb.begin():
+                        total += purge_expired_recordings(tdb, settings, tenant_id)
+                except Exception:  # a storage error for one tenant must not stop the others
+                    logger.exception("recording_purge_error", extra={"tenant_id": str(tenant_id)})
+            if total:
+                logger.info("recordings_purged", extra={"count": total})
+            return total
+        finally:
+            db.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _PURGE_LOCK_KEY})

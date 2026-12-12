@@ -874,6 +874,85 @@ def test_egress_webhook_completes_recording(
     assert got["duration_seconds"] == 90
 
 
+def test_the_worker_purges_recordings_past_their_retention_date(
+    client: TestClient, hw: Hw, lkp: FakeProvider, recording_on: None, db: Session
+) -> None:
+    """Retention is enforced by the worker on a timer, not by a cron someone has to add."""
+    import io
+
+    from school_api.core.storage import get_store
+    from school_api.db.session import get_sessionmaker
+    from school_api.modules.live import service as live_service
+    from school_api.modules.tenancy.service import CONSENT_POLICY_VERSION
+
+    settings = live_settings(live_recording_enabled=True)
+    s = live(client, hw, recording_allowed=True, student_user_ids=[hw.student_id])
+    sid = s["id"]
+    ready = client.get(hw.s(f"/live-sessions/{sid}/recording-readiness"), headers=hw.teacher).json()
+    if "storage" in ready["reasons"]:
+        pytest.skip("object storage not configured")
+    consent = {"decision": "granted", "policy_version": CONSENT_POLICY_VERSION}
+    client.post(hw.t(f"/live-sessions/{sid}/recording-consent"), json=consent, headers=hw.teacher)
+    guardian_grants_recording(db, hw)
+    rec = client.post(hw.s(f"/live-sessions/{sid}/recordings"), headers=hw.teacher).json()
+    row = db.execute(
+        text("SELECT egress_id, storage_key FROM live_recordings WHERE id = :r"), {"r": rec["id"]}
+    ).one()
+    room = db.execute(
+        text("SELECT room_name FROM live_rooms WHERE session_id = :s AND kind = 'main'"),
+        {"s": sid},
+    ).scalar()
+    info = lk.EgressInfo(
+        egress_id=row.egress_id,
+        room_name=room,
+        status=lk.EgressStatus.EGRESS_COMPLETE,
+        file_results=[lk.FileInfo(size=4, duration=1_000_000_000)],
+    )
+    assert (
+        post_hook(client, webhook_body("egress_ended", str(room), egress_info=info)).json()[
+            "status"
+        ]
+        == "processed"
+    )
+    store = get_store(settings)
+    store.put(row.storage_key, io.BytesIO(b"mp4!"), "video/mp4")
+
+    # Not yet due: nothing is touched.
+    make_session = get_sessionmaker()
+    live_service.purge_all(make_session, settings)
+    db.expire_all()
+    status = text("SELECT status FROM live_recordings WHERE id = :r")
+    assert db.execute(status, {"r": rec["id"]}).scalar() == "complete"
+
+    db.execute(
+        text("UPDATE live_recordings SET retain_until = now() - interval '1 day' WHERE id = :r"),
+        {"r": rec["id"]},
+    )
+    db.commit()
+    # While another worker holds the purge, this one skips the pass.
+    key = live_service._PURGE_LOCK_KEY
+    db.execute(text("SELECT pg_advisory_lock(:k)"), {"k": key})
+    try:
+        assert live_service.purge_all(make_session, settings) is None
+    finally:
+        db.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
+        db.commit()
+    assert db.execute(status, {"r": rec["id"]}).scalar() == "complete"
+
+    assert (live_service.purge_all(make_session, settings) or 0) >= 1
+    db.expire_all()
+    assert db.execute(status, {"r": rec["id"]}).scalar() == "deleted"
+    assert store.head(row.storage_key) is None
+    purged = db.execute(
+        text(
+            "SELECT count(*) FROM audit_events WHERE action = 'live.recording_purged' "
+            "AND target_id = :r"
+        ),
+        {"r": rec["id"]},
+    ).scalar()
+    assert purged == 1
+
+
 def test_the_class_recorder_is_let_in_and_other_recorders_are_not(
     client: TestClient, hw: Hw, lkp: FakeProvider, recording_on: None, db: Session
 ) -> None:

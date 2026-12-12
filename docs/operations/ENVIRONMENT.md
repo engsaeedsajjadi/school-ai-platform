@@ -104,6 +104,7 @@
 | `SCHOOL_LIVE_CHAT_MAX_PER_MINUTE` | `20` | | |
 | `SCHOOL_LIVE_RECORDING_ENABLED` | `false` | | ضبط پیش‌فرض خاموش است و رضایت می‌خواهد. |
 | `SCHOOL_LIVE_RECORDING_RETENTION_DAYS` | `90` | | |
+| `SCHOOL_LIVE_RECORDING_PURGE_INTERVAL_SECONDS` | `21600` | | worker هر این‌قدر ثانیه ضبط‌های گذشته از مهلت نگهداری را حذف می‌کند (اولین بار یک دقیقه پس از شروع)؛ `0` خاموش. |
 
 ## ۷. اعلان‌ها (NOTIFICATIONS.md)
 

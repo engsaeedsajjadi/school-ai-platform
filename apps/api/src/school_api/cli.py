@@ -276,6 +276,21 @@ def run_worker(once: bool = False) -> int:
 
     if settings.billing_mode == "saas" and settings.billing_sweep_interval_seconds > 0:
         threading.Thread(target=billing_sweeper, name="billing-sweep", daemon=True).start()
+
+    def recording_purger() -> None:
+        # Class recordings past their retention date (privacy): first pass a minute after start.
+        from school_api.modules.live import service as live
+
+        wait = min(60, settings.live_recording_purge_interval_seconds)
+        while not stop.wait(wait):
+            wait = settings.live_recording_purge_interval_seconds
+            try:
+                live.purge_all(make_session, settings)
+            except Exception:
+                logging.getLogger("school_api.live").exception("recording_purge_loop_error")
+
+    if settings.live_recording_purge_interval_seconds > 0:
+        threading.Thread(target=recording_purger, name="recording-purge", daemon=True).start()
     beat = Path(settings.worker_heartbeat_file) if settings.worker_heartbeat_file else None
     jobs.run_forever(make_session, stop, heartbeat=beat)
     return 0
@@ -357,19 +372,14 @@ def storage_restore(src: str, verify_only: bool) -> int:
 
 
 def purge_recordings() -> int:
-    """Delete class recordings past their retention date, tenant by tenant (run daily)."""
+    """Delete class recordings past their retention date (the worker also runs it on a timer)."""
     from school_api.core.config import get_settings
-    from school_api.modules.live.service import purge_expired_recordings
-    from school_api.modules.tenancy.models import Tenant
+    from school_api.modules.live.service import purge_all
 
-    settings = get_settings()
-    total = 0
-    make_session = get_sessionmaker()
-    with make_session() as db:
-        tenant_ids = list(db.scalars(select(Tenant.id)))
-    for tenant_id in tenant_ids:
-        with make_session() as db, db.begin():
-            total += purge_expired_recordings(db, settings, tenant_id)
+    total = purge_all(get_sessionmaker(), get_settings())
+    if total is None:
+        print("Another worker is purging recordings now.")
+        return 0
     print(f"Purged {total} recording(s).")
     return 0
 

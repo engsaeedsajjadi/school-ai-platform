@@ -62,16 +62,17 @@ scripts/restore.sh backups/20261212T023000Z --yes
 
 دست‌کم هر سه ماه یک بار پشتیبان واقعی را روی سرور جدایی بازیابی کنید و با یک حساب آزمایشی وارد شوید. پشتیبانی که بازیابی‌اش آزموده نشده، پشتیبان مطمئنی نیست.
 
+<a id="retention"></a>
 ## ۶. نگهداری داده (retention)
 
 جدا از پشتیبان، سامانه این داده‌ها را خودش پاک می‌کند:
 
 | داده | مدت | سازوکار |
 |---|---|---|
-| فایل‌های ضبط کلاس زنده | `SCHOOL_LIVE_RECORDING_RETENTION_DAYS` | `school-api purge-recordings` ([LIVE_CLASSROOM.md](LIVE_CLASSROOM.md)) |
+| فایل‌های ضبط کلاس زنده | `SCHOOL_LIVE_RECORDING_RETENTION_DAYS` | worker هر ۶ ساعت (`SCHOOL_LIVE_RECORDING_PURGE_INTERVAL_SECONDS`)؛ اجرای فوری با `school-api purge-recordings` ([LIVE_CLASSROOM.md](LIVE_CLASSROOM.md)) |
 | رمزهای موقت ورود گروهی که دانلود نشده‌اند | تا زمان انقضای دسته | کار پس‌زمینه |
 | پشتیبان‌ها | `BACKUP_KEEP_DAYS` | `scripts/backup-cron.sh` |
 | داده‌های Prometheus | `PROMETHEUS_RETENTION` (پیش‌فرض ۳۰ روز) | خود Prometheus |
 | لاگ کانتینرها | ۵ فایل ۲۰ مگابایتی برای هر سرویس | Docker |
 
-حذف داده‌های یک مدرسه یا کاربر به درخواست خود او (مثلاً پایان قرارداد) در [ADMIN_MANUAL.md](ADMIN_MANUAL.md) آمده است. پاک شدن داده از پایگاه داده آن را از پشتیبان‌های قدیمی‌تر پاک نمی‌کند؛ آن پشتیبان‌ها با گذشت `BACKUP_KEEP_DAYS` حذف می‌شوند.
+حذف کامل داده‌های یک مدرسه یا کاربر به درخواست خود او (مثلاً پایان قرارداد) هنوز ابزار خودکار ندارد؛ روش فعلی و محدودیت آن در [ADMIN_MANUAL.md](ADMIN_MANUAL.md) آمده است. پاک شدن داده از پایگاه داده آن را از پشتیبان‌های قدیمی‌تر پاک نمی‌کند؛ آن پشتیبان‌ها با گذشت `BACKUP_KEEP_DAYS` حذف می‌شوند.
