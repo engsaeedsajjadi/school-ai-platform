@@ -37,6 +37,13 @@ GRAFANA_ADMIN_PASSWORD=$(rand 32)
 SCHOOL_API_IMAGE=${SCHOOL_API_IMAGE:-school-api:local}
 SCHOOL_WEB_IMAGE=${SCHOOL_WEB_IMAGE:-school-web:local}
 EOF
+# Only prod.env may configure the stack, as on a server. Compose lets the caller's environment
+# win over --env-file, and CI exports test values for its other jobs (a localhost storage
+# endpoint, test secrets, SCHOOL_ENVIRONMENT=test), so drop every variable the compose files
+# read. The two image tags the caller may set are already in prod.env.
+while read -r var; do unset "$var"; done < <(
+  grep -ohE '\$\{[A-Z_][A-Z0-9_]*' docker-compose.yml docker-compose.prod.yml | cut -c3- | sort -u
+)
 export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file $work/prod.env"
 read -r -a dc <<<"$COMPOSE --profile monitoring"
 
