@@ -6,6 +6,8 @@
 # Env:   COMPOSE           as for backup.sh (with --env-file …)
 #        BACKUP_ROOT       default <repo>/backups
 #        BACKUP_KEEP_DAYS  default 14 (at least 1)
+#        BACKUP_AGE_RECIPIENTS  required: the age public keys the backups are encrypted to
+#        BACKUP_ALLOW_PLAINTEXT=1  keep unencrypted scheduled backups anyway (not recommended)
 # Example cron line, every night at 02:30 server time:
 #   30 2 * * * cd /srv/school-ai-platform && COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production" scripts/backup-cron.sh >>/var/log/school-backup.log 2>&1
 set -euo pipefail
@@ -17,6 +19,11 @@ case "$keep" in '' | *[!0-9]* | 0)
   exit 2
   ;;
 esac
+if [ -z "${BACKUP_AGE_RECIPIENTS:-}" ] && [ "${BACKUP_ALLOW_PLAINTEXT:-0}" != 1 ]; then
+  echo "backup-cron: set BACKUP_AGE_RECIPIENTS so the backups are encrypted" \
+    "(or BACKUP_ALLOW_PLAINTEXT=1 to accept plaintext backups)" >&2
+  exit 2
+fi
 mkdir -p "$root"
 root="$(cd "$root" && pwd)"
 [ "$root" != / ] || { echo "backup-cron: BACKUP_ROOT must not be /" >&2; exit 2; }

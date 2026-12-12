@@ -2,7 +2,7 @@
 # End-to-end check of the production compose stack on one machine (CI job "production"):
 # brings it up with freshly generated secrets, checks every service's health, the edge's TLS
 # and security headers, a login, that /metrics is closed at the edge and scraped by Prometheus,
-# then makes a backup, wipes every volume, restores, and checks the data came back.
+# then makes an encrypted backup, wipes every volume, restores, and checks the data came back.
 # Usage: scripts/prod-smoke.sh            (uses images school-api:local and school-web:local)
 # Env:   SCHOOL_API_IMAGE / SCHOOL_WEB_IMAGE to test other tags; KEEP=1 leaves the stack up.
 set -euo pipefail
@@ -154,13 +154,19 @@ dash="$(curl -s -u "admin:$gpass" http://127.0.0.1:9097/api/dashboards/uid/schoo
   python3 -c 'import json,sys; print(len(json.load(sys.stdin)["dashboard"]["panels"]))')"
 [ "$dash" -ge 10 ] || fail "the operations dashboard is not provisioned"
 
-echo "prod-smoke: backup, wipe, restore"
-scripts/backup.sh "$work/backup"
+echo "prod-smoke: encrypted backup, wipe, restore"
+age-keygen -o "$work/backup.key" 2>/dev/null
+age-keygen -y "$work/backup.key" >"$work/backup.pub"
+BACKUP_AGE_RECIPIENTS="$work/backup.pub" scripts/backup.sh "$work/backup"
+[ -s "$work/backup/backup.tar.age" ] || fail "the backup is not encrypted"
+[ "$(find "$work/backup" -mindepth 1 -printf '%P\n' | sort | tr '\n' ' ')" = "SHA256SUMS backup.tar.age " ] ||
+  fail "the encrypted backup left plaintext next to it"
 "${dc[@]}" down -v >/dev/null 2>&1
 "${dc[@]}" up -d --no-build >/dev/null 2>&1
 wait_healthy
 [ "$(login)" = 401 ] || fail "the wiped stack should not know the admin"
-scripts/restore.sh "$work/backup" --yes
+if scripts/restore.sh "$work/backup" --yes 2>/dev/null; then fail "restore without the key"; fi
+BACKUP_AGE_IDENTITY="$work/backup.key" scripts/restore.sh "$work/backup" --yes
 wait_healthy
 [ "$(login)" = 200 ] || fail "login after restore"
 "${dc[@]}" exec -T api python - <<'PY' || fail "files after restore"
