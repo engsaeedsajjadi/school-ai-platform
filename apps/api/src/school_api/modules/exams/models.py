@@ -39,6 +39,7 @@ from school_api.db.base import Base
 from school_api.modules.academics.models import SchoolOwned, _in, _parent_fk, _school_fk
 from school_api.modules.assignments.models import StoredFileColumns
 from school_api.modules.grading.models import Score
+from school_api.modules.planning.models import unit_fk
 
 QUESTION_KINDS = (
     "single_choice",
@@ -115,6 +116,7 @@ class Question(SchoolOwned, Base):
         # Deleting a category or a question clears the reference first (service).
         _parent_fk("category_id", "question_categories"),
         _parent_fk("image_id", "question_images"),
+        unit_fk(),
         UniqueConstraint("tenant_id", "school_id", "id", name="uq_questions_scope_id"),
         CheckConstraint(_in("kind", QUESTION_KINDS), name="kind_valid"),
         CheckConstraint(_in("difficulty", DIFFICULTIES), name="difficulty_valid"),
@@ -137,6 +139,8 @@ class Question(SchoolOwned, Base):
     )
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    # The curriculum unit (سرفصل) this question assesses: what adaptive learning counts it for.
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     archived: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
@@ -222,6 +226,7 @@ class ExamQuestion(SchoolOwned, Base):
         ),
         _parent_fk("question_id", "questions"),
         _parent_fk("image_id", "question_images"),
+        unit_fk(),
         UniqueConstraint("tenant_id", "school_id", "id", name="uq_exam_questions_scope_id"),
         UniqueConstraint("exam_id", "id", name="uq_exam_questions_exam_id"),
         UniqueConstraint("exam_id", "position", deferrable=True, initially="DEFERRED"),
@@ -244,6 +249,8 @@ class ExamQuestion(SchoolOwned, Base):
     )
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    # Copied from the bank question; the teacher may change it for this exam.
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
 
 
 class ExamAttempt(SchoolOwned, Base):

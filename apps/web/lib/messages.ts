@@ -64,6 +64,8 @@ const byCode = localized({
   ai_provider_failed: "دستیار هوشمند پاسخ نداد. کمی بعد دوباره امتحان کنید.",
   ai_rate_limited: "پرسش‌ها پشت سر هم زیاد بود. یک دقیقه صبر کنید و دوباره بپرسید.",
   ai_daily_limit: "سهم امروز شما از دستیار هوشمند تمام شده است و فردا دوباره باز می‌شود.",
+  review_not_due: "هنوز زمان مرور این سرفصل نرسیده است.",
+  prerequisite_cycle: "با این پیش‌نیازها یک دور بسته ساخته می‌شود؛ یکی را بردارید.",
   ai_budget_exhausted: "بودجه ماهانه هوش مصنوعی سازمان تمام شده است. با مدیر مدرسه تماس بگیرید.",
   ai_tutor_disabled: "معلم هوشمند برای این سازمان خاموش است.",
   ai_tutor_not_for_role: "معلم هوشمند برای دانش‌آموزانِ ثبت‌نام‌شده در یک کلاس و معلمانی است که کلاسی دارند.",
@@ -133,6 +135,8 @@ const byCode = localized({
   ai_provider_failed: "The AI assistant didn't answer. Try again shortly.",
   ai_rate_limited: "Too many questions in a row. Wait a minute and ask again.",
   ai_daily_limit: "Your AI allowance for today is used up; it renews tomorrow.",
+  review_not_due: "This unit is not due for review yet.",
+  prerequisite_cycle: "These prerequisites would make a loop; remove one.",
   ai_budget_exhausted: "The organization's monthly AI budget is used up. Contact your school admin.",
   ai_tutor_disabled: "The AI tutor is turned off for this organization.",
   ai_tutor_not_for_role: "The AI tutor is for students enrolled in a class and for teachers with a class.",
@@ -554,6 +558,7 @@ export const categoryLabels = localized(
     academic_alert: "هشدار آموزشی",
     weekly_report: "گزارش هفتگی",
     guardian_link: "درخواست اتصال به فرزند",
+    review_due: "یادآوری مرور درس‌ها",
   },
   {
     assignment_new: "New assignment",
@@ -570,6 +575,7 @@ export const categoryLabels = localized(
     academic_alert: "Academic alert",
     weekly_report: "Weekly report",
     guardian_link: "Child link request",
+    review_due: "Review reminders",
   },
 );
 
@@ -601,4 +607,115 @@ export const broadcastStatusLabels = localized(
 export const linkStatusLabels = localized(
   { pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده", withdrawn: "پس‌گرفته‌شده" },
   { pending: "Awaiting review", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" },
+);
+
+// --- Phase 10: adaptive learning -----------------------------------------------------------
+
+export const unitStatusLabels = localized(
+  {
+    not_started: "شروع نشده",
+    insufficient_data: "داده کافی نیست",
+    learning: "در حال یادگیری",
+    developing: "رو به پیشرفت",
+    mastered: "مسلط",
+  },
+  {
+    not_started: "Not started",
+    insufficient_data: "Not enough evidence",
+    learning: "Learning",
+    developing: "Developing",
+    mastered: "Mastered",
+  },
+);
+
+export const recKindLabels = localized(
+  {
+    teacher: "پیشنهاد معلم",
+    prerequisite: "مرور پیش‌نیاز",
+    remedial: "تمرین جبرانی",
+    review: "مرور",
+    practice: "تمرین بیشتر",
+    next_content: "گام بعدی",
+  },
+  {
+    teacher: "From your teacher",
+    prerequisite: "Revisit a prerequisite",
+    remedial: "Catch-up practice",
+    review: "Review",
+    practice: "More practice",
+    next_content: "Next step",
+  },
+);
+
+export const recReasonLabels = localized(
+  {
+    prerequisite_gap: "این سرفصل پایه سرفصل بعدی است و هنوز جا نیفتاده.",
+    low_mastery: "نتیجه کارهای این سرفصل هنوز پایین است.",
+    almost_mastered: "تقریباً مسلط شده‌اید؛ کمی تمرین دیگر کافی است.",
+    review_due: "زمان مرور این سرفصل رسیده است.",
+    start_course: "نقطه شروع این درس.",
+    next_in_course: "پیش‌نیازهای این سرفصل آماده است.",
+    teacher: "معلم این را پیشنهاد کرده است.",
+  },
+  {
+    prerequisite_gap: "This unit underpins the next one and is not settled yet.",
+    low_mastery: "Work on this unit is still scoring low.",
+    almost_mastered: "Almost there; a little more practice will do.",
+    review_due: "This unit is due for review.",
+    start_course: "Where this course starts.",
+    next_in_course: "Its prerequisites are in place.",
+    teacher: "Your teacher suggested this.",
+  },
+);
+
+export const recStatusLabels = localized(
+  { open: "باز", done: "انجام‌شده", dismissed: "کنار گذاشته شد", overridden: "جایگزین شد", expired: "منقضی" },
+  { open: "Open", done: "Done", dismissed: "Set aside", overridden: "Replaced", expired: "Expired" },
+);
+
+export const levelLabels = localized(
+  { insufficient_data: "داده کافی نیست", none: "نیازی دیده نمی‌شود", watch: "زیر نظر", support: "نیاز به حمایت" },
+  { insufficient_data: "Not enough evidence", none: "No need seen", watch: "Keep an eye on", support: "Needs support" },
+);
+
+export const levelReasonLabels = localized(
+  { low_mastery_units: "سرفصل‌های با تسلط پایین", declining: "افت نسبت به قبل", low_attendance: "حضور کم در ۳۰ روز اخیر" },
+  { low_mastery_units: "Units with low mastery", declining: "Lower than before", low_attendance: "Low attendance, 30 days" },
+);
+
+export const ratingLabels = localized(
+  { again: "یادم نبود", hard: "سخت بود", good: "خوب بود", easy: "آسان بود" },
+  { again: "Forgot", hard: "Hard", good: "Good", easy: "Easy" },
+);
+
+export const difficultyWordLabels = localized(
+  { easy: "سطح آسان", medium: "سطح متوسط", hard: "سطح سخت" },
+  { easy: "Easy level", medium: "Medium level", hard: "Hard level" },
+);
+
+export const classSuggestionLabels = localized(
+  { reteach: "تدریس دوباره برای کل کلاس", group_practice: "تمرین گروهی برای چند نفر" },
+  { reteach: "Reteach to the whole class", group_practice: "Group practice for a few" },
+);
+
+export const trendLabels = localized(
+  { improving: "رو به بهبود", steady: "پایدار", declining: "کمی افت کرده", unknown: "هنوز کار کافی برای قضاوت نیست" },
+  { improving: "Improving", steady: "Steady", declining: "A little lower lately", unknown: "Not enough work yet to tell" },
+);
+
+export const childSuggestionLabels = localized(
+  {
+    review_due: "چند سرفصل آماده مرور است؛ ده دقیقه مرور در خانه کمک می‌کند.",
+    practice: "تمرین بیشتر در سرفصل‌های «نیازمند تمرین» مفید است.",
+    teacher_suggestion: "معلم برای فرزندتان تمرینی پیشنهاد کرده است.",
+    attendance: "حضور منظم در کلاس به پیشرفت کمک می‌کند.",
+    talk_to_teacher: "معلم پیشنهاد می‌کند درباره پیشرفت فرزندتان گفتگو کنید.",
+  },
+  {
+    review_due: "A few units are ready for review; ten minutes at home helps.",
+    practice: "More practice on the units marked for practice will help.",
+    teacher_suggestion: "The teacher has suggested some practice for your child.",
+    attendance: "Coming to class regularly helps progress.",
+    talk_to_teacher: "The teacher suggests a conversation about your child's progress.",
+  },
 );

@@ -20,6 +20,7 @@ export const CATEGORIES = [
   "academic_alert",
   "weekly_report",
   "guardian_link",
+  "review_due",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Channel = "email" | "sms" | "push";

@@ -340,6 +340,7 @@ def exam_questions_out(db: Session, e: Exam) -> list[ExamQuestionOut]:
         ExamQuestionOut(
             id=x.id,
             question_id=x.question_id,
+            unit_id=x.unit_id,
             position=x.position,
             kind=x.kind,
             prompt=x.prompt,
@@ -374,6 +375,7 @@ def _copy(db: Session, e: Exam, rows: Sequence[Question], points: Decimal | None
                 school_id=e.school_id,
                 exam_id=e.id,
                 question_id=row.id,
+                unit_id=row.unit_id,
                 position=position,
                 kind=row.kind,
                 prompt=row.prompt,
@@ -430,6 +432,7 @@ def add_random(db: Session, act: Actor, exam_id: uuid.UUID, body: RandomQuestion
         difficulty=body.difficulty,
         kind=body.kind,
         tag=body.tag,
+        unit_id=body.unit_id,
     )
     in_exam = select(ExamQuestion.question_id).where(
         ExamQuestion.exam_id == e.id, ExamQuestion.question_id.is_not(None)
@@ -473,6 +476,10 @@ def update_exam_question(
         row.points = body.points
     if body.position is not None:
         _renumber(db, e, row, body.position)
+    if "unit_id" in body.model_fields_set:
+        ta = db.get(TeacherAssignment, e.teacher_assignment_id)
+        banks.check_unit(db, e.school_id, ta.subject_id if ta else None, body.unit_id)
+        row.unit_id = body.unit_id
     _touch(e)
     db.flush()
 

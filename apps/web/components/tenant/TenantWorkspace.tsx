@@ -33,6 +33,7 @@ import { AITutorSection } from "./AITutorSection";
 import { AcademicsSection } from "./AcademicsSection";
 import { AssignmentsSection } from "./AssignmentsSection";
 import { ExamsSection } from "./ExamsSection";
+import { LearningInsightsSection, MyLearningSection } from "./LearningSection";
 import { LiveSection } from "./LiveSection";
 import { MyLiveSection } from "./MyLiveSection";
 import { ContentSection } from "./ContentSection";
@@ -204,7 +205,11 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       ) : null}
       {a.roles.includes("student") ? <MyAssignmentsSection tenantId={tenantId} /> : null}
       {a.roles.includes("student") ? <MyExamsSection tenantId={tenantId} /> : null}
+      {a.roles.includes("student") ? <MyLearningSection tenantId={tenantId} /> : null}
       {a.roles.some((r) => r === "teacher" || r === "student") ? <AITutorSection tenantId={tenantId} /> : null}
+      {can("learning.insights.read") || a.roles.includes("teacher") ? (
+        <LearningInsightsSection tenantId={tenantId} schools={schoolList} wholeSchool={can("learning.insights.read")} />
+      ) : null}
       {can("assessment.manage") || can("assessment.author") ? (
         <AIAssistantSection tenantId={tenantId} schools={schoolList} canManageContent={can("lms.content.manage")} />
       ) : null}

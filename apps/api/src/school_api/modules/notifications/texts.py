@@ -68,6 +68,10 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
         "fa": ("درخواست اتصال به فرزند", "$result"),
         "en": ("Child link request", "$result"),
     },
+    "review_due": {
+        "fa": ("وقت مرور", "امروز $count مبحث برای مرور دارید: $units."),
+        "en": ("Time to review", "You have $count topics to review today: $units."),
+    },
 }
 
 # Fixed phrases used inside the texts above (reasons, changes, summaries).

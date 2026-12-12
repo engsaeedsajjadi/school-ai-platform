@@ -305,6 +305,7 @@ def assignment_out(db: Session, a: Assignment) -> AssignmentOut:
         late_until=a.late_until,
         max_score=a.max_score,
         rubric_id=a.rubric_id,
+        unit_id=a.unit_id,
         published_at=a.published_at,
         created_by_user_id=a.created_by_user_id,
         attachments=[FileOut.model_validate(f) for f in attachments],
@@ -340,6 +341,15 @@ def _max_from_rubric(db: Session, act: Actor, rubric_id: uuid.UUID) -> Decimal:
     return sum((c.max_points for c in criteria), Decimal(0))
 
 
+def _check_unit(
+    db: Session, school_id: uuid.UUID, subject_id: uuid.UUID | None, unit_id: uuid.UUID | None
+) -> None:
+    # Imported late: the exam bank imports this module.
+    from school_api.modules.exams.bank import check_unit
+
+    check_unit(db, school_id, subject_id, unit_id)
+
+
 def create_assignment(db: Session, act: Actor, body: AssignmentCreate) -> Assignment:
     ta = db.scalar(
         select(TeacherAssignment).where(
@@ -354,6 +364,7 @@ def create_assignment(db: Session, act: Actor, body: AssignmentCreate) -> Assign
     if body.rubric_id is not None:
         max_score = _max_from_rubric(db, act, body.rubric_id)
     assert max_score is not None  # noqa: S101 - the schema requires one of the two
+    _check_unit(db, act.school.id, ta.subject_id, body.unit_id)
     row = Assignment(
         tenant_id=act.tenant_id,
         school_id=act.school.id,
@@ -369,6 +380,7 @@ def create_assignment(db: Session, act: Actor, body: AssignmentCreate) -> Assign
         late_until=body.late_until,
         max_score=max_score,
         rubric_id=body.rubric_id,
+        unit_id=body.unit_id,
         created_by_user_id=act.user_id,
     )
     db.add(row)
@@ -401,6 +413,9 @@ def update_assignment(
         raise invalid("With a rubric the maximum is the rubric's total", "max_score")
     if "title" in fields:
         fields["title"] = fields["title"].strip()
+    if "unit_id" in fields:
+        ta = db.get(TeacherAssignment, row.teacher_assignment_id)
+        _check_unit(db, row.school_id, ta.subject_id if ta else None, fields["unit_id"])
     for key, value in fields.items():
         setattr(row, key, value)
     if row.late_until is not None and (row.late_until <= row.due_at or not row.accept_late):

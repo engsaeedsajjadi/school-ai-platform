@@ -1051,6 +1051,7 @@ export type Assignment = {
   late_until: string | null;
   max_score: string;
   rubric_id: string | null;
+  unit_id: string | null;
   published_at: string | null;
   created_by_user_id: string | null;
   attachments: StoredFile[];
@@ -1070,6 +1071,7 @@ export type AssignmentInput = {
   late_until: string | null;
   max_score: number | null;
   rubric_id: string | null;
+  unit_id: string | null;
   students: { student_user_id: string; note: string | null }[];
   groups: { name: string; student_user_ids: string[] }[];
 };
@@ -1272,6 +1274,7 @@ export type Question = {
   id: string;
   bank_id: string;
   category_id: string | null;
+  unit_id: string | null;
   kind: QuestionKind;
   prompt: string;
   data: QuestionData;
@@ -1293,6 +1296,7 @@ export type QuestionInput = {
   difficulty: Difficulty;
   tags: string[];
   category_id: string | null;
+  unit_id: string | null;
   explanation: string | null;
   image_id: string | null;
 };
