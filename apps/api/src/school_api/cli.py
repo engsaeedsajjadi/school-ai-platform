@@ -337,9 +337,14 @@ def storage_init(wait_seconds: float = 60.0) -> int:
         try:
             store.ensure_bucket()
             break
-        except StorageUnavailableError:
+        except StorageUnavailableError as exc:
             if time.monotonic() + delay > deadline:
-                print("Object storage is not configured or not reachable.", file=sys.stderr)
+                # The kind of failure, not its text: that can carry the endpoint and key id.
+                cause = type(exc.__cause__).__name__ if exc.__cause__ else "unknown"
+                print(
+                    f"Object storage is not configured or not reachable ({cause}).",
+                    file=sys.stderr,
+                )
                 return 1
             time.sleep(delay)
             delay = min(delay * 2, 5.0)

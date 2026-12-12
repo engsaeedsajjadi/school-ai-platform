@@ -180,6 +180,25 @@ def test_cli_storage_init_gives_up_after_the_wait(monkeypatch: pytest.MonkeyPatc
         get_settings.cache_clear()
 
 
+def test_cli_storage_init_names_the_kind_of_failure_but_not_the_endpoint(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An endpoint nothing listens on (as a container reaching for its own localhost):
+    the message says it could not connect, and leaks neither the address nor the key."""
+    monkeypatch.setenv("SCHOOL_STORAGE_ENDPOINT_URL", "http://127.0.0.1:9")
+    monkeypatch.setattr("school_api.cli.time.sleep", lambda _s: None)
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["storage-init", "--wait", "0"]) == 1
+    finally:
+        get_settings.cache_clear()
+    err = capsys.readouterr().err
+    assert "EndpointConnectionError" in err
+    assert "127.0.0.1" not in err
+    key = get_settings().storage_access_key
+    assert key is None or key.get_secret_value() not in err
+
+
 def test_cli_storage_init_fails_at_once_when_storage_is_not_configured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
