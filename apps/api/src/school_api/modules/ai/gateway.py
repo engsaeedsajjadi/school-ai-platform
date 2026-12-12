@@ -407,7 +407,10 @@ def complete(
     max_tokens: int | None = None,
     cache: bool = True,
     flags: list[str] | None = None,
+    keep: Callable[[str], bool] | None = None,
 ) -> Answer:
+    """`keep` decides whether an answer may be cached: an answer the caller is about to reject
+    (bad JSON, a leaked prompt) must not come back from the cache on the next try."""
     rule = policy(db, caller.tenant_id)
     if not rule.enabled:
         record_blocked(caller, feature, purpose, "ai_disabled")
@@ -493,6 +496,7 @@ def complete(
             and settings.ai_cache_ttl_seconds > 0
             and out.finish == "stop"
             and out.text.strip()
+            and (keep is None or keep(out.text))
         ):
             # Another request may have stored the same answer meanwhile: keep the first.
             exists = db.scalar(

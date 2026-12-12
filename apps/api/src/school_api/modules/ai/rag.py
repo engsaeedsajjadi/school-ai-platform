@@ -37,7 +37,7 @@ from school_api.modules.tenancy.deps import TenantAccess
 logger = logging.getLogger("school_api.ai")
 
 INDEX = "ai.index_content"
-_TEXT_KINDS = ("lesson", "pdf", "slide", "handout")
+TEXT_KINDS = ("lesson", "pdf", "slide", "handout")
 _PDF = "application/pdf"
 _DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -202,6 +202,14 @@ def _text_of(settings: Settings, content: Content, version: ContentVersion | Non
     return _clean("\n\n".join(p for p in parts if p))
 
 
+def content_text(db: Session, settings: Settings, content: Content) -> str:
+    """The plain text of a learning item (raises ExtractionError when a file can't be read)."""
+    version = (
+        db.get(ContentVersion, content.current_version_id) if content.current_version_id else None
+    )
+    return _text_of(settings, content, version)
+
+
 def index_content(db: Session, payload: dict[str, Any], settings: Settings | None = None) -> None:
     settings = settings or get_settings()
     content = db.get(Content, uuid.UUID(payload["content_id"]))
@@ -209,10 +217,10 @@ def index_content(db: Session, payload: dict[str, Any], settings: Settings | Non
         return  # deleted; its chunks went with it
     source = _source(db, content)
     source.updated_at = _now()
-    if content.status != "published" or content.kind not in _TEXT_KINDS:
+    if content.status != "published" or content.kind not in TEXT_KINDS:
         _drop(db, content.id)
         source.status, source.chunk_count, source.fingerprint = "skipped", 0, None
-        source.error_code = None if content.kind in _TEXT_KINDS else "unsupported_type"
+        source.error_code = None if content.kind in TEXT_KINDS else "unsupported_type"
         return
     version = (
         db.get(ContentVersion, content.current_version_id) if content.current_version_id else None

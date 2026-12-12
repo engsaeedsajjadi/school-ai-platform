@@ -56,6 +56,9 @@ class Permission(StrEnum):
     NOTIFICATIONS_MANAGE = "notifications.manage"
     # Messages to one's own classes and to the guardians of one's own students (relationship).
     NOTIFICATIONS_SEND = "notifications.send"
+    # The organization's AI policy (on/off, external providers, limits, budget) and its usage
+    # report, which never shows what anyone asked (phase 9).
+    AI_MANAGE = "ai.manage"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -71,6 +74,8 @@ ADMIN_PERMISSIONS = frozenset(
         Permission.ACADEMICS_MANAGE,
         Permission.ENROLLMENTS_MANAGE,
         Permission.TEACHING_ASSIGNMENTS_MANAGE,
+        # Decides whether learners' questions may leave for an external AI provider.
+        Permission.AI_MANAGE,
     }
 )
 
@@ -115,6 +120,7 @@ _ORG_ADMIN = (
             Permission.TENANT_CONSENTS_READ,
             Permission.TENANT_SUPPORT_GRANT,
             Permission.REPORTS_READ,
+            Permission.AI_MANAGE,
         }
     )
     | _ACADEMIC_ADMIN

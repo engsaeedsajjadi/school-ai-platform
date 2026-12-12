@@ -449,7 +449,18 @@ def update_content(db: Session, act: Actor, content_id: uuid.UUID, body: Content
         _check_publishable(db, row)
     _touch(row)
     db.flush()
+    _reindex(db, row)
     return row
+
+
+def _reindex(db: Session, row: Content) -> None:
+    """Keep the AI knowledge index in step with the item (phase 9): it indexes a published
+    text item and drops one that was unpublished. Imported here because the AI engine itself
+    reads content through this module."""
+    from school_api.modules.ai import rag
+
+    if row.kind in rag.TEXT_KINDS:
+        rag.schedule(db, row)
 
 
 def _touch(row: Content | LearningPath) -> None:
@@ -565,6 +576,7 @@ def upload_version(
     row.current_version_id = version.id
     _touch(row)
     db.flush()
+    _reindex(db, row)
     return version
 
 

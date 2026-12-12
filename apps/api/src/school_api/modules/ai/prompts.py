@@ -71,11 +71,13 @@ class DraftSpec:
 
 
 _QUESTION_SHAPE = (
-    '{"questions": [{"kind": "single_choice" | "multiple_choice" | "true_false" | '
-    '"short_answer" | "essay", "prompt": str, "options": [str] (choice kinds only), '
-    '"correct": [int] (indexes into options, choice kinds), "answer": bool (true_false), '
-    '"accepted": [str] (short_answer), "explanation": str, "difficulty": 1..5}]}'
+    '{"questions": [{"kind": "single_choice" | "multi_choice" | "true_false" | '
+    '"short_answer" | "essay", "prompt": str, "options": [str] (choice kinds only, 2 to 6), '
+    '"correct": [int] (0-based indexes into options; exactly one for single_choice), '
+    '"answer": bool (true_false only), "accepted": [str] (short_answer only), '
+    '"explanation": str, "difficulty": "easy" | "medium" | "hard"}]}'
 )
+
 
 DRAFTS: dict[str, DraftSpec] = {
     "lesson_plan": DraftSpec(
