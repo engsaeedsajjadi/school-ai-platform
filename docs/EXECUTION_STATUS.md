@@ -1,8 +1,70 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
-Branch فاز جاری: `feat/phase-9-ai-engine` (روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 (موتور هوش مصنوعی) VERIFIED در PR فاز 9؛ فاز بعدی: **10 — یادگیری تطبیقی**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-10-adaptive-learning` (روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
+فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 (یادگیری تطبیقی) VERIFIED در PR فاز 10؛ فاز بعدی: **11 — موبایل و دسکتاپ**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 10 — یادگیری تطبیقی (Adaptive Learning)
+
+**وضعیت: VERIFIED** (محیط توسعه Claude، 2026-12-12، روی PostgreSQL 18 واقعی با نقش غیرمدیر و RLS، worker واقعی روی صف PostgreSQL). تصمیم‌ها: ADR-0022 و D-76 تا D-82. موارد باز در پایین.
+
+### آنچه ساخته شد
+| بخش (دستور فاز 10) | محتوا |
+|---|---|
+| 10.1 تحلیل عملکرد | شواهد از نتیجه آزمون‌هایی که برای دانش‌آموز منتشر شده (پاسخ هر سؤال با وزن دشواری آسان ۰٫۸، متوسط ۱، سخت ۱٫۲) و تکلیف‌های نمره‌دار (وزن ۲)، هر دو گره‌خورده به سرفصل؛ کاهش زمانی با نیمه‌عمر ۴۵ روز؛ تعداد تلاش و پاسخ‌های اشتباه پیاپی؛ پیشرفت محتوای LMS برای «محتوای بعدی». سؤال بانک و تکلیف اکنون فیلد اختیاری `unit_id` دارند. |
+| 10.2 مدل دانش‌آموز | برای هر سرفصل: تسلط = میانگین پسین Beta(1,1)، اطمینان = وزن/(وزن+۳)، وضعیت (`not_started`، `insufficient_data`، `learning`، `developing` از ۰٫۶، `mastered` از ۰٫۸). پروفایل: نقاط قوت و ضعف، سرعت (سرفصل‌های تسلط‌یافته در ۳۰ روز)، پایداری (نتیجه مرورهای ۹۰ روز اخیر)، سرفصل‌های نیازمند مرور و سطح نیاز به مداخله. با وزن مؤثر زیر ۱٫۹۵ هیچ حکمی ساخته نمی‌شود و اطمینان همیشه ذخیره می‌شود. |
+| 10.3 مسیر یادگیری | پیش‌نیاز سرفصل‌ها (گراف بدون دور، ۴۰۹ برای دور)؛ به ترتیب: پیشنهاد معلم، پیش‌نیاز ضعیف، جبرانی (آسان)، مرور سررسید، تمرین با سطح متناسب، محتوای بعدی؛ حداکثر ۵ برای هر درس؛ هر پیشنهاد با کد دلیل، تسلط و اطمینان همان لحظه و تا ۳ محتوای منتشرشده؛ پیشنهاد ردشده ۳۰ روز تکرار نمی‌شود. |
+| 10.4 مرور فاصله‌دار | SM-2 برای هر سرفصل تسلط‌یافته یا در حال پیشرفت؛ دانش‌آموز نتیجه مرور را ثبت می‌کند (دوباره، سخت، خوب، آسان)؛ «دوباره» فاصله را به ۱ روز برمی‌گرداند؛ گزارش مرورها غیرقابل‌ویرایش (trigger)؛ اعلان روزانه `review_due` با کلید یکتای روزانه. |
+| 10.5 داشبوردها | دانش‌آموز: «مسیر یادگیری من» با تسلط، پیشنهادها و مرورهای امروز. معلم: «یادگیری تطبیقی کلاس‌ها» با نیاز به کمک، سرفصل‌های دشوار و پیشنهاد فعالیت کلاسی (بازآموزی یا تمرین گروهی)، و جزئیات هر دانش‌آموز. والد: گزارش ساده و غیرفنی هر فرزند با «خوب پیش می‌رود»، «نیاز به تمرین بیشتر» و پیشنهاد حمایتی، بدون برچسب ماشینی. |
+| 10.6 کیفیت | گزارش کیفیت: برای هر نوع پیشنهاد تعداد انجام‌شده، ردشده، اصلاح‌شده و منقضی، و تغییر تسلط از لحظه ساخت پیشنهاد برای انجام‌شده‌ها در برابر انجام‌نشده‌ها؛ نرخ پذیرش؛ نظرهای معلم که سطح نیاز را بالا یا پایین برده‌اند و دقت هشدارها از دید معلم؛ سهم «داده کافی نیست»؛ پایداری مرور؛ و مقایسه نرخ هشدار میان کلاس‌ها با نسبت بیشینه به کمینه، با پنهان کردن کلاس‌های کمتر از ۵ نفر. معلم پیشنهاد را رد، اصلاح یا اضافه می‌کند و سطح مداخله را با دلیل تغییر می‌دهد؛ همه با audit. هیچ برچسب «ضعیف» یا سطح مداخله به دانش‌آموز یا والد نشان داده نمی‌شود (D-77). |
+| رابط کاربری | `LearningSection` (دانش‌آموز، معلم، کادر)، پیش‌نیازها در برنامه درسی، انتخاب سرفصل در تکلیف و سؤال، بخش یادگیری در پنل والد؛ فارسی و انگلیسی، RTL، روشن و تیره، موبایل، axe. |
+| داده | migration `0015_phase_10_adaptive_learning`: `unit_prerequisites`، `learner_mastery`، `learner_profiles`، `review_items`، `review_logs`، `learning_recommendations` با RLS اجباری و قیدهای FK، unique و check؛ ستون `unit_id` در `question_bank_items` و `assignments`. |
+| مجوز | `learning.insights.read` (کادر و مشاور)؛ اصلاح پیشنهاد فقط کادر و معلم همان کلاس ← [AUTHORIZATION_MATRIX](security/AUTHORIZATION_MATRIX.md). |
+| محاسبه | رویدادهای نمره تکلیف و انتشار نتیجه آزمون کار `adaptive.recompute` را روی صف می‌گذارند (یک کار منتظر برای هر دانش‌آموز)؛ sweep اعلان‌ها پروفایل‌های کهنه را دوباره محاسبه و یادآوری مرور می‌فرستد. |
+
+### Endpointهای جدید (زیر `/api/v1/tenants/{t}`)
+- دانش‌آموز: `my-learning` (GET)، `my-learning/reviews/{review}` (POST).
+- والد: `my-children/{student}/learning` (GET).
+- معلم و کادر: `schools/{s}/learners/{student}/learning` (GET)، `…/recommendations` (POST)، `…/support` (PUT)، `schools/{s}/recommendations/{r}/dismiss`، `…/{r}/override`، `schools/{s}/classrooms/{c}/learning` (GET)، `…/learning/recompute` (POST، 202).
+- کادر و مشاور: `schools/{s}/learning/quality` (GET).
+- برنامه‌ریزی: `schools/{s}/units/{u}/prerequisites` (GET، PUT).
+
+### فایل‌ها
+- جدید (API): `modules/adaptive/` (`engine.py`، `models.py`، `router.py`، `schemas.py`، `service.py`)، `migrations/versions/0015_phase_10_adaptive_learning.py`، `tests/test_adaptive.py`، `tests/test_adaptive_unit.py`.
+- جدید (وب): `components/tenant/LearningSection.tsx`، `lib/learning.ts`، `tests/phase-10.test.tsx`، `e2e/adaptive.spec.ts`.
+- جدید (سند): ADR-0022.
+- تغییر: `cli.py`، `core/authz.py`، `db/models.py`، `main.py`، ماژول‌های assignments، exams، notifications و planning، `tests/conftest.py`، `test_authz_matrix.py`، `test_migrations_and_audit.py`، `AssignmentsSection`، `ParentPortal`، `PlanningSection`، `QuestionEditor`، `TenantWorkspace`، `lib/api.ts`، `lib/messages.ts`، `lib/notify.ts`، `tests/assignments.test.tsx`، `docs/api/openapi.json`، DATABASE، AUTHORIZATION_MATRIX، DECISION_LOG.
+- وابستگی جدید: هیچ.
+
+### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
+| بررسی | نتیجه |
+|---|---|
+| pytest روی PostgreSQL 18 واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit | **۳۷۹ پاس، ۵ skip، ۰ شکست** در اجرای کامل (۲۶ تست جدید: ۱۱ یکپارچگی روی PostgreSQL و ۱۵ واحد برای موتور)؛ ۵ skip تست‌های LiveKit و مدل واقعی بودند چون env آن‌ها در آن اجرا نبود؛ همان ۵ تست جداگانه با LiveKit و Ollama واقعی **پاس** شدند. جمع: ۳۸۴ از ۳۸۴. |
+| ruff، ruff format، mypy (۱۶۷ فایل) | تمیز |
+| alembic upgrade، downgrade و upgrade دوباره، check | موفق؛ بدون تفاوت |
+| OpenAPI | `docs/api/openapi.json` با خروجی `school-api openapi` یکی است |
+| Vitest | **۱۱۹ از ۱۱۹ پاس** در ۲۰ فایل (۵ جدید، با axe) |
+| ESLint، tsc، `next build` | تمیز |
+| Playwright `e2e/adaptive.spec.ts` روی stack واقعی (API با نقش `school_app`، worker، `next start`) | **۲ از ۲ پاس** (دسکتاپ و موبایل): مدیر پیش‌نیاز تعریف می‌کند، معلم تکلیف گره‌خورده به سرفصل می‌سازد و نمره پایین می‌دهد، worker پروفایل را محاسبه می‌کند، معلم پیشنهاد جبرانی را می‌بیند و سطح نیاز را با دلیل تغییر می‌دهد، دانش‌آموز پیشنهاد و تسلط را می‌بیند ولی هیچ برچسب «نیاز به حمایت» را نه. |
+
+### اشکال واقعی که فقط E2E پیدا کرد
+- **یک تکلیف نمره‌دار هیچ حکمی نمی‌ساخت**: وزن ۲ پس از چند ثانیه کاهش زمانی کمی زیر آستانه ۲ می‌افتاد و کلاس «داده کافی نیست» نشان می‌داد. آستانه اکنون ۱٫۹۵ است و آستانه اطمینان از همان به دست می‌آید؛ تست واحد ثابت می‌کند یک تکلیف همان دقیقه کافی است و یک هفته بعد نه.
+
+### معیارهای پذیرش
+| معیار | نتیجه |
+|---|---|
+| تست محاسبه سطح تسلط (Beta، وزن دشواری، کاهش زمانی، اطمینان) | PASS |
+| تست به‌روزرسانی پروفایل (رویداد نمره و نتیجه، صف، sweep کهنه‌ها) | PASS |
+| تست زمان‌بندی مرور (SM-2، «دوباره»، گزارش غیرقابل‌ویرایش، اعلان روزانه یکتا) | PASS |
+| تست پیشنهاد مسیر یادگیری (ترتیب، پیش‌نیاز، سقف ۵، مکث ۳۰ روز، اصلاح معلم) | PASS |
+| تست عدم نشت اطلاعات (RLS همه جدول‌ها، والد فقط فرزند تأییدشده، دانش‌آموز بدون برچسب، گروه‌های زیر ۵ پنهان) | PASS |
+| تست داده ناقص (`insufficient_data`، بدون پیشنهاد، سطح نیاز «داده کافی نیست») | PASS |
+| تست داشبوردها (Vitest با axe و E2E دسکتاپ و موبایل) | PASS |
+
+### محدودیت‌ها و موارد باز
+- ارزیابی دقت پیشنهادها روی داده واقعی مدرسه فقط پس از استفاده واقعی ممکن است؛ گزارش کیفیت داده آن را جمع می‌کند (نیاز به داده مالک).
+- آزمون تعیین سطح اولیه جداگانه، IRT/BKT، پیشنهاد با مدل زبانی و کارت مرور برای هر سؤال ساخته نشد (D-82). سطح اولیه از نخستین شواهد ساخته می‌شود.
+- مقایسه Bias فعلاً میان کلاس‌هاست؛ مقایسه بر پایه ویژگی‌های جمعیتی ساخته نشد، چون سامانه چنین داده‌ای نگه نمی‌دارد و جمع کردن آن تصمیم مالک و موضوع حریم خصوصی است.
 
 ## فاز 9 — موتور هوش مصنوعی آموزشی (AI Education Engine)
 
@@ -602,8 +664,8 @@ Not Done (صریح):
 | 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | VERIFIED (6a ادغام شد؛ 6b در PR #8، منتظر ادغام) | `feat/phase-6a-assignments` / PR #7، `feat/phase-6b-exams` / PR #8 | D-41 تا D-52، ADR-0017 و ADR-0018 |
 | 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | VERIFIED (منتظر ادغام) | `feat/phase-7-live-classroom` / PR #9 | اتصال LiveKit تولیدی (مالک)، آزمون بار (فاز 13)، انتخاب دستگاه در UI |
 | 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | VERIFIED (منتظر ادغام) | `feat/phase-8-notifications-parent-portal` / PR #10 | ارسال واقعی SMS و push (مالک و استقرار)؛ گزارش هفتگی به‌جای ماهانه؛ push بومی (فاز 11)؛ D-67 |
-| 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | VERIFIED (منتظر ادغام) | `feat/phase-9-ai-engine` | آزمون زنده Claude (کلید مالک)؛ OCR، STT، TTS و streaming (D-75)؛ تحلیل فردی در فاز 10 |
-| 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | NOT STARTED | | |
+| 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | VERIFIED (منتظر ادغام) | `feat/phase-9-ai-engine` / PR #11 | آزمون زنده Claude (کلید مالک)؛ OCR، STT، TTS و streaming (D-75)؛ تحلیل فردی در فاز 10 |
+| 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | VERIFIED (منتظر ادغام) | `feat/phase-10-adaptive-learning` | آزمون تعیین سطح جداگانه، IRT/BKT و پیشنهاد با مدل زبانی (D-82)؛ دقت روی داده واقعی |
 | 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | NOT STARTED | | build iOS نیاز به macOS/Apple account (D-18) |
 | 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | NOT STARTED | | |
 | 13 — Production Hardening | load test (سناریوهای ۲۰ تا ۲۰۰۰ جلسه)، security review، observability (Prometheus/Grafana/Sentry)، DR، SBOM، release pipeline | NOT STARTED | | |
