@@ -21,6 +21,7 @@
 | `POSTGRES_MAX_CONNECTIONS` | `200` | فقط compose تولیدی. بیش از `(SCHOOL_API_WORKERS + 1) × (pool + overflow)` به‌علاوه جا برای migration و پشتیبان (PERFORMANCE.md). |
 | `SITE_ADDRESS` | — | نام میزبان عمومی برای گواهی TLS لبه (Caddy). |
 | `EDGE_BIND`، `EDGE_HTTP_PORT`، `EDGE_HTTPS_PORT` | `0.0.0.0`، `80`، `443` | جایی که لبه گوش می‌دهد (HTTPS روی TCP و UDP برای HTTP/3). |
+| `APP_SUBNET`، `APP_IP_RANGE`، `WEB_IPV4` | `172.31.250.0/24`، `172.31.250.0/25`، `172.31.250.200` | فقط compose تولیدی (SEC-09). شبکه اصلی compose، بخشی از آن که Docker خودکار به کانتینرها می‌دهد، و نشانی ثابت کانتینر web. API فقط از `WEB_IPV4` به `X-Forwarded-For` اعتماد می‌کند. `WEB_IPV4` باید درون `APP_SUBNET` و بیرون `APP_IP_RANGE` باشد؛ اگر این بازه روی میزبان به کار رفته، هر سه را با هم عوض کنید. |
 | `SCHOOL_API_IMAGE`، `SCHOOL_WEB_IMAGE` | `school-api:local`، `school-web:local` | imageها؛ rollback یعنی تغییر tag (DEPLOYMENT.md). |
 | `SCHOOL_APP_ENV_FILE` | `./deploy/env/app.env` | فایل تنظیمات اختیاری برنامه (LiveKit، AI، SMS، push، درگاه پرداخت). فقط `SCHOOL_*`/`LIVEKIT_*`. |
 | `PROMETHEUS_PORT`، `PROMETHEUS_RETENTION` | `9090` روی 127.0.0.1، `30d` | profile `monitoring`. |
