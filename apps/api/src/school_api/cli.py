@@ -227,6 +227,46 @@ def storage_init() -> int:
     return 0
 
 
+def storage_backup(out: str) -> int:
+    """Copy every object of the content bucket under ``out`` with a checksum manifest."""
+    from school_api.core.config import get_settings
+    from school_api.core.storage import StorageUnavailableError, get_store
+    from school_api.core.storage_backup import BackupError, backup_bucket
+
+    try:
+        summary = backup_bucket(get_store(get_settings()), Path(out))
+    except StorageUnavailableError:
+        print("Object storage is not configured or not reachable.", file=sys.stderr)
+        return 1
+    except BackupError as exc:
+        print(f"Backup refused: {exc}", file=sys.stderr)
+        return 1
+    print(f"Copied {summary.objects} object(s), {summary.bytes} bytes.")
+    return 0
+
+
+def storage_restore(src: str, verify_only: bool) -> int:
+    """Check a copy against its manifest and, unless asked only to check, upload it."""
+    from school_api.core.config import get_settings
+    from school_api.core.storage import StorageUnavailableError, get_store
+    from school_api.core.storage_backup import BackupError, restore_bucket, verify_backup
+
+    try:
+        if verify_only:
+            summary = verify_backup(Path(src))
+        else:
+            summary = restore_bucket(get_store(get_settings()), Path(src))
+    except StorageUnavailableError:
+        print("Object storage is not configured or not reachable.", file=sys.stderr)
+        return 1
+    except BackupError as exc:
+        print(f"Restore refused: {exc}", file=sys.stderr)
+        return 1
+    verb = "Checked" if verify_only else "Restored"
+    print(f"{verb} {summary.objects} object(s), {summary.bytes} bytes.")
+    return 0
+
+
 def purge_recordings() -> int:
     """Delete class recordings past their retention date, tenant by tenant (run daily)."""
     from school_api.core.config import get_settings
@@ -293,6 +333,11 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--role", required=True)
     sub.add_parser("seed-dev", help="Create fake demo data (development/test only)")
     sub.add_parser("storage-init", help="Create the content bucket if it is missing")
+    sb = sub.add_parser("storage-backup", help="Copy the content bucket to a directory")
+    sb.add_argument("--out", required=True, help="Empty directory to write the copy to")
+    sr = sub.add_parser("storage-restore", help="Upload a copy made by storage-backup")
+    sr.add_argument("--from", dest="src", required=True, help="Directory of the copy")
+    sr.add_argument("--verify-only", action="store_true", help="Only check the checksums")
     sub.add_parser("purge-recordings", help="Delete class recordings past their retention")
     sub.add_parser("notifications-sweep", help="Queue the timed notifications once")
     sub.add_parser("billing-sweep", help="Renew, mark past due and suspend subscriptions once")
@@ -312,6 +357,10 @@ def main(argv: list[str] | None = None) -> int:
         return grant_app_role(args.role)
     if args.command == "storage-init":
         return storage_init()
+    if args.command == "storage-backup":
+        return storage_backup(args.out)
+    if args.command == "storage-restore":
+        return storage_restore(args.src, args.verify_only)
     if args.command == "purge-recordings":
         return purge_recordings()
     if args.command == "notifications-sweep":
