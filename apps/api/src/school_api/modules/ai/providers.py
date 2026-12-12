@@ -66,7 +66,16 @@ class ChatProvider(Protocol):
     external: bool
     pricing: Pricing
 
-    def complete(self, system: str, messages: list[ChatMessage], max_tokens: int) -> Completion: ...
+    def complete(
+        self,
+        system: str,
+        messages: list[ChatMessage],
+        max_tokens: int,
+        *,
+        json_output: bool = False,
+    ) -> Completion:
+        """`json_output` asks for one JSON object where the provider can enforce it."""
+        ...
 
 
 class EmbeddingProvider(Protocol):
@@ -127,7 +136,14 @@ class OpenAICompatible:
     pricing: Pricing = field(default_factory=Pricing)
     name: str = "openai"
 
-    def complete(self, system: str, messages: list[ChatMessage], max_tokens: int) -> Completion:
+    def complete(
+        self,
+        system: str,
+        messages: list[ChatMessage],
+        max_tokens: int,
+        *,
+        json_output: bool = False,
+    ) -> Completion:
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}]
@@ -136,9 +152,23 @@ class OpenAICompatible:
             "temperature": 0.3,
             "stream": False,
         }
-        data = _post_json(
-            self.base_url.rstrip("/") + "/chat/completions", body, self.api_key, self.timeout
-        )
+        url = self.base_url.rstrip("/") + "/chat/completions"
+        if json_output:
+            # JSON mode keeps small local models to the asked shape. A server that does not know
+            # the field answers 400; the same request is then sent once without it.
+            try:
+                data = _post_json(
+                    url,
+                    {**body, "response_format": {"type": "json_object"}},
+                    self.api_key,
+                    self.timeout,
+                )
+            except ProviderError as e:
+                if e.code != "http_400":
+                    raise
+                data = _post_json(url, body, self.api_key, self.timeout)
+        else:
+            data = _post_json(url, body, self.api_key, self.timeout)
         try:
             choice = data["choices"][0]
             text = choice["message"]["content"] or ""
@@ -217,7 +247,14 @@ class AnthropicClaude:
             )
         return self._client
 
-    def complete(self, system: str, messages: list[ChatMessage], max_tokens: int) -> Completion:
+    def complete(
+        self,
+        system: str,
+        messages: list[ChatMessage],
+        max_tokens: int,
+        *,
+        json_output: bool = False,
+    ) -> Completion:
         params: dict[str, Any] = {
             "model": self.model,
             "max_tokens": max_tokens,

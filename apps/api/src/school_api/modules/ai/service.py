@@ -910,6 +910,7 @@ def _finish_draft(
             msgs,
             flags=flags,
             keep=lambda t: _usable_output(row.kind, t),
+            json_output=True,
         )
     except AppError as e:
         row.status, row.error_code, row.updated_at = "failed", e.code, _now()

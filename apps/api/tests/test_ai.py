@@ -67,9 +67,18 @@ class FakeChat:
     default: str = "عدد صحیح شامل عددهای مثبت، منفی و صفر است [1]."
     script: list[str | Completion | ProviderError] = field(default_factory=list)
     calls: list[tuple[str, list[ChatMessage], int]] = field(default_factory=list)
+    json_asked: list[bool] = field(default_factory=list)
 
-    def complete(self, system: str, messages: list[ChatMessage], max_tokens: int) -> Completion:
+    def complete(
+        self,
+        system: str,
+        messages: list[ChatMessage],
+        max_tokens: int,
+        *,
+        json_output: bool = False,
+    ) -> Completion:
         self.calls.append((system, messages, max_tokens))
+        self.json_asked.append(json_output)
         item = self.script.pop(0) if self.script else self.default
         if isinstance(item, ProviderError):
             raise item
@@ -254,6 +263,7 @@ def test_safety_signals() -> None:
 
 class _Wire(BaseHTTPRequestHandler):
     status = 200
+    reject_json = False  # answer 400 to a request that asks for JSON mode
     seen: ClassVar[list[tuple[str, dict[str, str], dict[str, Any]]]] = []
 
     def log_message(self, *_: Any) -> None:
@@ -262,8 +272,9 @@ class _Wire(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         _Wire.seen.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
-        if _Wire.status != 200:
-            self.send_response(_Wire.status)
+        status = 400 if _Wire.reject_json and "response_format" in body else _Wire.status
+        if status != 200:
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(b'{"error": {"type": "x", "message": "x"}}')
@@ -303,7 +314,7 @@ class _Wire(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def wire() -> Iterator[str]:
-    _Wire.status, _Wire.seen = 200, []
+    _Wire.status, _Wire.reject_json, _Wire.seen = 200, False, []
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Wire)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_address[1]}"
@@ -317,6 +328,14 @@ def test_openai_compatible_adapter_speaks_the_wire_format(wire: str) -> None:
     path, headers, body = _Wire.seen[-1]
     assert path == "/v1/chat/completions" and headers["authorization"] == "Bearer k-test"
     assert body["messages"][0] == {"role": "system", "content": "sys"}
+    assert "response_format" not in body
+    # Drafts ask for JSON mode; a server that refuses the field gets the plain request once more.
+    p.complete("sys", [ChatMessage("user", "x")], 10, json_output=True)
+    assert _Wire.seen[-1][2]["response_format"] == {"type": "json_object"}
+    _Wire.reject_json = True
+    assert p.complete("sys", [ChatMessage("user", "x")], 10, json_output=True).text == "سلام"
+    assert ["response_format" in b for _, _, b in _Wire.seen[-2:]] == [True, False]
+    _Wire.reject_json = False
     vectors, tokens = OpenAIEmbeddings(base_url=wire + "/v1", model="e", timeout=5).embed(
         ["a", "b"]
     )
@@ -412,6 +431,7 @@ def test_tutor_answers_from_visible_school_material_with_citations(
     assert "عدد صحیح شامل عددهای مثبت" in sent
     assert "کلاس دیگر" not in sent  # another class's material never reaches the model
     assert CANARY in chat.calls[-1][0]  # the system prompt carries the leak marker
+    assert chat.json_asked[-1] is False  # the tutor answers in prose
     assert "<learner>" in sent  # the learner's words are fenced off as data
 
     # A follow-up in the same conversation sends the earlier turns, and is not cached.
@@ -673,6 +693,7 @@ def test_question_draft_runs_in_the_background_and_goes_into_a_bank(
     assert chat.calls == []
     _index(db)
     assert len(chat.calls) == 1 and "<material>" in chat.sent()
+    assert chat.json_asked == [True]
     r = client.get(s.hw.s(f"/ai/drafts/{draft['id']}"), headers=s.hw.teacher)
     out = r.json()
     assert out["status"] == "ready", out

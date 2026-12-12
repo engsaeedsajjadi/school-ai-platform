@@ -408,6 +408,7 @@ def complete(
     cache: bool = True,
     flags: list[str] | None = None,
     keep: Callable[[str], bool] | None = None,
+    json_output: bool = False,
 ) -> Answer:
     """`keep` decides whether an answer may be cached: an answer the caller is about to reject
     (bad JSON, a leaked prompt) must not come back from the cache on the next try."""
@@ -460,7 +461,7 @@ def complete(
                 )
         started = time.monotonic()
         try:
-            out: Completion = provider.complete(sys_text, msgs, limit)
+            out: Completion = provider.complete(sys_text, msgs, limit, json_output=json_output)
         except ProviderError as e:
             if e.transient:
                 breaker.failure(
