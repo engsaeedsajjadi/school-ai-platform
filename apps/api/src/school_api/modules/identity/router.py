@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,7 @@ from school_api.core.security import (
 )
 from school_api.db.session import get_db
 from school_api.modules.audit import service as audit
-from school_api.modules.identity import mfa, service
+from school_api.modules.identity import mfa, reset, service
 from school_api.modules.identity.deps import (
     Principal,
     get_principal,
@@ -31,6 +31,10 @@ from school_api.modules.identity.schemas import (
     MfaVerifyRequest,
     NativeRefreshRequest,
     PasswordChange,
+    PasswordResetAccepted,
+    PasswordResetConfirm,
+    PasswordResetDone,
+    PasswordResetRequest,
     TokenResponse,
     TotpConfirm,
     TotpSetup,
@@ -362,9 +366,42 @@ def change_password(
         raise AppError(422, "password_unchanged", "Choose a password you have not used here")
     user.password_hash = hash_password(body.new_password)
     user.must_change_password = False
+    reset.end_open(db, user.id, "password_changed")
     service.revoke_other_sessions(db, user.id, keep=principal.session_id)
     audit.record(db, "auth.password_changed", "success", actor_user_id=user.id)
     return service.user_out(db, user)
+
+
+@router.post("/password-reset", response_model=PasswordResetAccepted, status_code=202)
+def password_reset_request(
+    body: PasswordResetRequest,
+    request: Request,
+    tasks: BackgroundTasks,
+    db: Session = Depends(get_db, scope="function"),
+    settings: Settings = Depends(get_settings),
+) -> PasswordResetAccepted:
+    """Ask for a one-time reset link by e-mail (REM-014). The answer is the same whether or
+    not the address has an account; the e-mail goes out after the response."""
+    msg = reset.request(db, settings, body.email, _client_ip(request))
+    if msg is not None:
+        tasks.add_task(reset.send, settings, msg)
+    return PasswordResetAccepted(expires_in_minutes=settings.password_reset_ttl_minutes)
+
+
+@router.post("/password-reset/confirm", response_model=PasswordResetDone)
+def password_reset_confirm(
+    body: PasswordResetConfirm,
+    db: Session = Depends(get_db, scope="function"),
+    settings: Settings = Depends(get_settings),
+) -> PasswordResetDone:
+    """Set a new password with the link's token. Every session of the account is signed out;
+    the user then signs in, with the second factor if it is on."""
+    if not reset.available(settings):
+        raise AppError(
+            503, "password_reset_unavailable", "Password reset by e-mail is not set up here"
+        )
+    user = reset.confirm(db, body.token, body.new_password)
+    return PasswordResetDone(mfa_required=user.mfa_enabled_at is not None)
 
 
 @router.post("/mfa/verify", response_model=TokenResponse)

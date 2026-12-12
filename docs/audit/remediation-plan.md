@@ -34,7 +34,7 @@
 | REM-011 | Low | انتقال دانش‌آموز بین مدارس | RTM-026 | **پیاده‌سازی شد** در شاخه `feat/school-transfers` (migration 0025، D-106): درخواست مدرسه مبدأ، پذیرش یا رد مدرسه مقصد، پس‌گرفتن، تاریخچه کامل و audit. | توسعه |
 | REM-012 | Low | streaming پاسخ tutor | RTM-080 | **پیاده‌سازی شد** در شاخه `feat/ai-tutor-streaming` (D-107، بدون migration): `POST /ai/tutor/stream` با SSE، stream واقعی در adapterهای OpenAI-compatible و Anthropic، نگه‌داشتن انتهای متن برای بررسی نشت، fallback پیش از نخستین قطعه، و نمایش تدریجی در وب. | توسعه |
 | REM-013 | Low | Prompt Registry با rollback و محیط آزمایشی | RTM-094 | جدول نسخه prompt با فعال‌سازی و مقایسه روی dataset ارزیابی. | توسعه |
-| REM-014 | Low | حذف داده به درخواست (حق حذف) و بازیابی رمز با ایمیل | RTM-114، SEC-12 | ابزار CLI برای حذف یا ناشناس‌سازی کاربر و مدرسه با گزارش، و بازیابی رمز با لینک یک‌بارمصرف. | توسعه |
+| REM-014 | Low | حذف داده به درخواست (حق حذف) و بازیابی رمز با ایمیل | RTM-114، SEC-12 | **بخش ۱ پیاده‌سازی شد** در شاخه `feat/password-reset-email` (migration 0026، D-108): پیوند یک‌بارمصرف ایمیل، صفحه‌های `/forgot-password` و `/reset-password`. بخش ۲ (حذف یا ناشناس‌سازی کاربر و مدرسه با گزارش) باز است. | توسعه |
 | REM-015 | Low | RPO پانزده‌دقیقه‌ای | بند ۲۳ | WAL archiving (pgBackRest یا wal-g) به ذخیره‌ساز بیرونی. | عملیات |
 | REM-016 | Low | Valkey با رمز، شبکه backend جدا | SEC-14، DEP-02 | `--requirepass` از secret و شبکه `internal: true`. | توسعه + عملیات |
 | REM-017 | Low | image با digest و Trivy برای imageهای شخص ثالث | SEC-08، DEP-04 | Renovate یا Dependabot برای digest، و Trivy روی postgres، valkey، seaweedfs و caddy. | توسعه |

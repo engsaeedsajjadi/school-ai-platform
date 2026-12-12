@@ -88,7 +88,8 @@ TABLES = (
     "student_profiles, teacher_profiles, import_rows, import_batches, background_jobs, "
     "teacher_assignments, enrollments, classrooms, subjects, fields, grade_levels, terms, "
     "academic_years, support_access_grants, consent_records, guardian_student_relations, "
-    "memberships, schools, regions, auth_sessions, audit_events, tenants, organizations, users"
+    "memberships, schools, regions, password_reset_tokens, auth_sessions, audit_events, "
+    "tenants, organizations, users"
 )
 admin_engine: Engine = create_engine(ADMIN_URL)
 AdminSession = sessionmaker(bind=admin_engine, expire_on_commit=False)

@@ -46,7 +46,7 @@
 | SEC-09 | Low | `FORWARDED_ALLOW_IPS` به کل بازه شبکه Docker اعتماد می‌کند | compose | OPEN |
 | SEC-10 | Low | ۵ آسیب‌پذیری moderate در ابزار توسعه موبایل | `apps/mobile` | ACCEPTED (در runtime نیست) |
 | SEC-11 | Info | `prometheus-client` تنها وابستگی بازه‌دار است (lock دقیق است) | `pyproject.toml` | OPEN |
-| SEC-12 | Info | بازیابی رمز با ایمیل و حذف خودکار داده (حق حذف) نیست | — | OPEN (قابلیت، REM-014) |
+| SEC-12 | Info | بازیابی رمز با ایمیل و حذف خودکار داده (حق حذف) نیست | — | بخش بازیابی رمز **رفع شد** (شاخه `feat/password-reset-email`، D-108)؛ بخش حذف داده OPEN (REM-014 بخش ۲) |
 | SEC-13 | Info | آزمون نفوذ انسانی، WAF و محافظت DDoS بیرون از مخزن است | — | OPEN |
 | SEC-14 | Low | **جدید:** Valkey در production رمز ندارد | `docker-compose.yml` | OPEN |
 | SEC-15 | Info | **جدید:** ترافیک داخلی کانتینرها (PostgreSQL، Valkey، S3) روی شبکه bridge خصوصی رمز نمی‌شود | compose | OPEN، پذیرفته برای میزبان واحد |
@@ -85,7 +85,7 @@
 | Tenant Isolation | امن | RLS اجباری (FORCE) روی همه جدول‌های tenant، از جمله دو جدول تازه 0021 (`every_tenant_table_has_forced_row_level_security`). اپ با نقش NOBYPASSRLS اجرا می‌شود. `no_tenant_route_lets_another_tenants_owner_in` مالک tenant دیگر را روی هر مسیر می‌آزماید. |
 | IDOR و دسترسی به مدارس دیگر | امن | ۴۲ مسیر × ۴ نقش در آزمون پویا. ولی برای فرزند دیگران 404 می‌گیرد. شناسه نامعتبر و شناسه tenant دیگر پاسخ یکسان دارند (`missing_and_foreign_tenant_are_indistinguishable`). گزارش و یادداشت مشاوره مدرسه دیگر 404 یا 403 می‌گیرد (`test_safeguarding.py`). |
 | مدیریت نشست، توکن و انقضا | امن | چرخش refresh با تشخیص استفاده دوباره، grace برای پاسخ گم‌شده، revoke در خروج و غیرفعال‌سازی (`refresh_rotates_and_reuse_revokes_session`، `deactivated_user_loses_access_immediately`، ۹ تست دیگر). |
-| بازیابی رمز و فرایندهای حساس | قابل قبول | `school-api reset-credentials` برای اپراتور (SEC-02). بازیابی خودکار با ایمیل نیست (SEC-12). MFA برای کارهای مدیریتی (`mfa_policy_blocks_admin_actions_without_second_factor`). |
+| بازیابی رمز و فرایندهای حساس | قابل قبول | `school-api reset-credentials` برای اپراتور (SEC-02). بازیابی با پیوند یک‌بارمصرف ایمیل (D-108): پاسخ یکسان برای هر نشانی، فقط hash در پایگاه داده، سقف درخواست، بستن همه نشست‌ها، و TOTP دست‌نخورده. MFA برای کارهای مدیریتی (`mfa_policy_blocks_admin_actions_without_second_factor`). |
 
 ### ب) امنیت API و وب
 

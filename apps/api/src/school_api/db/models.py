@@ -73,7 +73,7 @@ from school_api.modules.grading.models import (
     Rubric,
     RubricCriterion,
 )
-from school_api.modules.identity.models import AuthSession, User
+from school_api.modules.identity.models import AuthSession, PasswordResetToken, User
 from school_api.modules.imports.models import ImportBatch, ImportRow
 from school_api.modules.jobs.models import BackgroundJob
 from school_api.modules.live.models import (
@@ -218,6 +218,7 @@ __all__ = [
     "NotificationPreference",
     "NotificationTemplate",
     "Organization",
+    "PasswordResetToken",
     "Payment",
     "Plan",
     "PlatformSetting",

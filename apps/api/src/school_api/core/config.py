@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     login_max_failures_per_account: int = Field(default=5, ge=1)
     login_max_failures_per_ip: int = Field(default=30, ge=1)
     login_failure_window_seconds: int = Field(default=900, ge=60)
+    # Password reset by an e-mailed one-time link (REM-014). Needs SMTP and SCHOOL_PUBLIC_WEB_URL.
+    password_reset_enabled: bool = True
+    password_reset_ttl_minutes: int = Field(default=30, ge=5, le=1440)
+    password_reset_per_account_per_hour: int = Field(default=3, ge=1, le=100)
+    password_reset_per_ip_per_hour: int = Field(default=20, ge=1, le=10000)
 
     # Ceiling on requests per minute for the whole API, on top of the per-feature limits.
     # A signed-in client is counted by its access token, an anonymous one by its address.
