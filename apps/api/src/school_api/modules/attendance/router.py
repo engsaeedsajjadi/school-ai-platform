@@ -6,7 +6,7 @@ marks through `/my-attendance` and the parent portal.
 """
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -69,7 +69,9 @@ def my_attendance(
     access: TenantAccess = Depends(TENANT_READ),
     db: Session = DB,
 ) -> list[RecordOut]:
-    end = date.today()
+    # Schools east of UTC are already on the next day; a mark is never ahead of its school's
+    # date, so ending the range one UTC day ahead includes today everywhere.
+    end = datetime.now(UTC).date() + timedelta(days=1)
     return service.student_records(
-        db, access.tenant.id, access.principal.user.id, end - timedelta(days=days), end
+        db, access.tenant.id, access.principal.user.id, end - timedelta(days=days + 1), end
     )
