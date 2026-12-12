@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     login_max_failures_per_ip: int = Field(default=30, ge=1)
     login_failure_window_seconds: int = Field(default=900, ge=60)
 
+    # Ceiling on requests per minute for the whole API, on top of the per-feature limits.
+    # A signed-in client is counted by its access token, an anonymous one by its address.
+    # 0 turns a limit off. Health checks, /metrics and signed provider webhooks are exempt.
+    api_rate_limit_per_minute: int = Field(default=1200, ge=0)
+    api_rate_limit_anonymous_per_minute: int = Field(default=300, ge=0)
+
     # base64 of 32 random bytes (openssl rand -base64 32). Encrypts MFA secrets at rest.
     data_encryption_key: SecretStr | None = None
     # When true, platform and tenant administration needs a session that passed TOTP.
