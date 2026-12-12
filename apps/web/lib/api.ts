@@ -388,6 +388,14 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return (await res.json()) as T;
 }
 
+/** A call without the signed-in user's token (a guest of a live class has no account). */
+export async function publicRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await send(path, init, false);
+  if (!res.ok) throw await toApiError(res);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
 /** A file answer (spreadsheet template, CSV) with the same auth and refresh handling. */
 export async function requestFile(path: string, init: RequestInit = {}): Promise<Blob> {
   return (await authorised(path, init)).blob();

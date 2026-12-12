@@ -104,6 +104,9 @@
 | `SCHOOL_LIVEKIT_WEBHOOK_MAX_BODY_BYTES` | `65536` | | |
 | `SCHOOL_LIVE_JOIN_EARLY_MINUTES` | `15` | | چند دقیقه پیش از شروع می‌توان وارد شد. |
 | `SCHOOL_LIVE_CHAT_MAX_PER_MINUTE` | `20` | | |
+| `SCHOOL_LIVE_FILE_MAX_MB` | `25` | | سقف اندازه هر فایل کلاس زنده (REM-008). |
+| `SCHOOL_LIVE_MAX_FILES` | `50` | | سقف تعداد فایل هر جلسه. |
+| `SCHOOL_LIVE_GUEST_REQUESTS_PER_HOUR` | `20` | | سقف درخواست ورود مهمان از هر IP در ساعت. |
 | `SCHOOL_LIVE_RECORDING_ENABLED` | `false` | | ضبط پیش‌فرض خاموش است و رضایت می‌خواهد. |
 | `SCHOOL_LIVE_RECORDING_RETENTION_DAYS` | `90` | | |
 | `SCHOOL_LIVE_RECORDING_PURGE_INTERVAL_SECONDS` | `21600` | | worker هر این‌قدر ثانیه ضبط‌های گذشته از مهلت نگهداری را حذف می‌کند (اولین بار یک دقیقه پس از شروع)؛ `0` خاموش. |

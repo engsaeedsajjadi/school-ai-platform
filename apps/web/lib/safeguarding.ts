@@ -40,6 +40,8 @@ export type ReportInput = {
   school_id: string;
   category: ReportCategory;
   context: ReportContext;
+  context_ref?: string | null;
+  subject_user_id?: string | null;
   description: string;
 };
 export type CounselingNote = {

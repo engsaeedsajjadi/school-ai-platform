@@ -58,6 +58,9 @@ class LiveSessionUpdate(_In):
     students_can_video: bool | None = None
     recording_allowed: bool | None = None
     max_participants: int | None = Field(default=None, ge=2, le=1000)
+    private_chat_enabled: bool | None = None
+    students_can_share_files: bool | None = None
+    guests_allowed: bool | None = None
 
 
 class CancelIn(_In):
@@ -88,6 +91,9 @@ class LiveSessionOut(BaseModel):
     students_can_video: bool
     recording_allowed: bool
     max_participants: int
+    private_chat_enabled: bool
+    students_can_share_files: bool
+    guests_allowed: bool
     row_version: int
     participant_count: int
     connected_count: int
@@ -166,14 +172,22 @@ class JoinOut(BaseModel):
 
 
 class MessageIn(_In):
-    kind: Literal["chat", "question", "announcement"] = "chat"
+    kind: Literal["chat", "question", "announcement", "private"] = "chat"
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
     client_msg_id: ClientId
+    # Required for "private", refused otherwise.
+    recipient_participant_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _recipient_only_for_private(self) -> "MessageIn":
+        if (self.kind == "private") != (self.recipient_participant_id is not None):
+            raise ValueError("recipient_participant_id goes with kind 'private' only")
+        return self
 
 
 class MessageOut(BaseModel):
     id: uuid.UUID
-    kind: Literal["chat", "question", "announcement"]
+    kind: Literal["chat", "question", "announcement", "private"]
     body: str | None  # None when hidden (moderators still see it)
     hidden: bool
     sender_participant_id: uuid.UUID
@@ -181,6 +195,92 @@ class MessageOut(BaseModel):
     sender_role: Role
     created_at: datetime
     answered_at: datetime | None
+    recipient_participant_id: uuid.UUID | None = None
+    recipient_name: str | None = None
+
+
+class LiveFileOut(BaseModel):
+    id: uuid.UUID
+    file_name: str
+    mime_type: str
+    size_bytes: int
+    uploader_participant_id: uuid.UUID
+    uploader_name: str
+    uploader_role: Role
+    created_at: datetime
+    can_delete: bool
+
+
+class LiveFileLink(BaseModel):
+    url: str
+    expires_at: datetime
+
+
+class GuestInviteIn(_In):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    expires_in_minutes: int = Field(default=120, ge=5, le=24 * 60)
+    max_uses: int = Field(default=1, ge=1, le=50)
+
+
+class GuestInviteOut(BaseModel):
+    id: uuid.UUID
+    label: str
+    expires_at: datetime
+    max_uses: int
+    uses: int
+    revoked: bool
+    created_at: datetime
+
+
+class GuestInviteCreated(GuestInviteOut):
+    # Shown once: only a hash of the secret is stored.
+    token: str
+
+
+class GuestOut(BaseModel):
+    id: uuid.UUID
+    display_name: str
+    status: Literal["waiting", "admitted", "denied", "removed"]
+    invite_label: str
+    connected: bool
+    can_unmute: bool
+    can_video: bool
+    created_at: datetime
+    decided_at: datetime | None
+
+
+class GuestDecision(_In):
+    decision: Literal["admit", "deny", "remove"]
+    can_unmute: bool = True
+    can_video: bool = True
+
+
+class GuestRequestIn(_In):
+    invite_token: Annotated[str, StringConstraints(min_length=20, max_length=200)]
+    display_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)
+    ]
+
+
+class GuestStatusOut(BaseModel):
+    guest_id: uuid.UUID
+    status: Literal["waiting", "admitted", "denied", "removed"]
+    session_title: str
+    session_status: SessionStatus
+    display_name: str
+
+
+class GuestRequested(GuestStatusOut):
+    # The guest's credential for this class, shown once; send it as X-Live-Guest-Token.
+    guest_token: str
+
+
+class GuestJoinOut(BaseModel):
+    url: str
+    token: str
+    expires_at: datetime
+    identity: str
+    sources: list[str]
 
 
 class PollCreate(_In):
@@ -296,6 +396,10 @@ class StateOut(BaseModel):
     hands: list[HandOut]
     whiteboard_seq: int
     recording: bool
+    files: list[LiveFileOut] = []
+    # Everyone in class sees who the guests are (by the name they gave); moderators also see
+    # guests still waiting to be admitted.
+    guests: list[GuestOut] = []
 
 
 class MyLiveSessionRow(BaseModel):

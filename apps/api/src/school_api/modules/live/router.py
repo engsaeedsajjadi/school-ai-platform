@@ -7,17 +7,22 @@ LiveKit token), the class state after a reconnect, chat and Q&A, polls, hands, w
 breakout rooms. LiveKit calls `/live/webhooks/livekit`, verified by signature and body hash.
 """
 
+import hashlib
+import logging
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Header, Query, Request, Response, UploadFile
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from school_api.core.authz import Permission
 from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, error_responses
+from school_api.core.redis import get_redis
 from school_api.db.session import get_db
-from school_api.modules.live import service
+from school_api.modules.live import files as live_files
+from school_api.modules.live import guests, service
 from school_api.modules.live.models import LiveRecording, LiveSession
 from school_api.modules.live.provider import LiveProvider, provider_for, unavailable
 from school_api.modules.live.schemas import (
@@ -26,8 +31,19 @@ from school_api.modules.live.schemas import (
     CancelIn,
     ConsentIn,
     ConsentOut,
+    GuestDecision,
+    GuestInviteCreated,
+    GuestInviteIn,
+    GuestInviteOut,
+    GuestJoinOut,
+    GuestOut,
+    GuestRequested,
+    GuestRequestIn,
+    GuestStatusOut,
     HandOut,
     JoinOut,
+    LiveFileLink,
+    LiveFileOut,
     LiveSessionCreate,
     LiveSessionOut,
     LiveSessionUpdate,
@@ -62,6 +78,12 @@ router = APIRouter(
     responses=error_responses(401, 403, 404, 409, 503),
 )
 webhook_router = APIRouter(prefix="/live/webhooks", tags=["live"])
+# People without an account who came through a guest link (guests.py). No tenant in the path:
+# the credential carries it.
+guest_router = APIRouter(
+    prefix="/live-guest", tags=["live"], responses=error_responses(401, 403, 404, 409, 429, 503)
+)
+logger = logging.getLogger(__name__)
 
 S = "/schools/{school_id}/live-sessions"
 M = "/live-sessions/{session_id}"
@@ -369,7 +391,7 @@ def quality(
 @router.get(M + "/messages", response_model=list[MessageOut])
 def list_messages(
     session_id: uuid.UUID,
-    kind: Literal["chat", "question", "announcement"] | None = None,
+    kind: Literal["chat", "question", "announcement", "private"] | None = None,
     limit: int = Query(default=200, ge=1, le=500),
     access: TenantAccess = Depends(TENANT_READ),
     db: Session = DB,
@@ -601,3 +623,168 @@ def _process_webhook(provider: LiveProvider, body: bytes, authorization: str) ->
         raise
     finally:
         db.close()
+
+
+# --- Private messages: safeguarding review ---------------------------------------------------
+
+
+@router.get(S + "/{session_id}/private-messages", response_model=list[MessageOut])
+def review_private_messages(
+    school_id: uuid.UUID,
+    session_id: uuid.UUID,
+    access: TenantAccess = Depends(TENANT_READ),
+    db: Session = DB,
+) -> list[MessageOut]:
+    return service.private_messages_for_review(db, access, school_id, session_id)
+
+
+# --- Files shared in class -------------------------------------------------------------------
+
+
+@router.get(M + "/files", response_model=list[LiveFileOut])
+def list_files(
+    session_id: uuid.UUID, access: TenantAccess = Depends(TENANT_READ), db: Session = DB
+) -> list[LiveFileOut]:
+    return live_files.list_files(db, access, session_id)
+
+
+@router.post(
+    M + "/files",
+    response_model=LiveFileOut,
+    status_code=201,
+    responses=error_responses(402, 413, 415),
+)
+def upload_file(
+    session_id: uuid.UUID,
+    file: UploadFile = File(),
+    access: TenantAccess = Depends(TENANT_READ),
+    settings: Settings = Depends(get_settings),
+    provider: LiveProvider | None = Provider,
+    db: Session = DB,
+) -> LiveFileOut:
+    return live_files.upload(db, access, provider, settings, session_id, file.file, file.filename)
+
+
+@router.post(M + "/files/{file_id}/link", response_model=LiveFileLink)
+def file_link(
+    session_id: uuid.UUID,
+    file_id: uuid.UUID,
+    access: TenantAccess = Depends(TENANT_READ),
+    settings: Settings = Depends(get_settings),
+    db: Session = DB,
+) -> LiveFileLink:
+    return live_files.link(db, access, settings, session_id, file_id)
+
+
+@router.delete(M + "/files/{file_id}", status_code=204)
+def delete_file(
+    session_id: uuid.UUID,
+    file_id: uuid.UUID,
+    access: TenantAccess = Depends(TENANT_READ),
+    provider: LiveProvider | None = Provider,
+    db: Session = DB,
+) -> Response:
+    live_files.delete(db, access, provider, session_id, file_id)
+    return Response(status_code=204)
+
+
+# --- Guests: moderator side ------------------------------------------------------------------
+
+
+@router.get(M + "/guest-invites", response_model=list[GuestInviteOut])
+def list_guest_invites(
+    session_id: uuid.UUID, access: TenantAccess = Depends(TENANT_READ), db: Session = DB
+) -> list[GuestInviteOut]:
+    return guests.list_invites(db, access, session_id)
+
+
+@router.post(M + "/guest-invites", response_model=GuestInviteCreated, status_code=201)
+def create_guest_invite(
+    session_id: uuid.UUID,
+    body: GuestInviteIn,
+    access: TenantAccess = Depends(TENANT_READ),
+    db: Session = DB,
+) -> GuestInviteCreated:
+    return guests.create_invite(db, access, session_id, body)
+
+
+@router.post(M + "/guest-invites/{invite_id}/revoke", response_model=GuestInviteOut)
+def revoke_guest_invite(
+    session_id: uuid.UUID,
+    invite_id: uuid.UUID,
+    access: TenantAccess = Depends(TENANT_READ),
+    db: Session = DB,
+) -> GuestInviteOut:
+    return guests.revoke_invite(db, access, session_id, invite_id)
+
+
+@router.get(M + "/guests", response_model=list[GuestOut])
+def list_guests(
+    session_id: uuid.UUID, access: TenantAccess = Depends(TENANT_READ), db: Session = DB
+) -> list[GuestOut]:
+    return guests.list_guests(db, access, session_id)
+
+
+@router.post(M + "/guests/{guest_id}/decision", response_model=GuestOut)
+def decide_guest(
+    session_id: uuid.UUID,
+    guest_id: uuid.UUID,
+    body: GuestDecision,
+    access: TenantAccess = Depends(TENANT_READ),
+    provider: LiveProvider | None = Provider,
+    db: Session = DB,
+) -> GuestOut:
+    return guests.decide(db, access, provider, session_id, guest_id, body)
+
+
+# --- Guests: their own side (no account) -----------------------------------------------------
+
+GUEST_TOKEN = Header(default=None, alias="X-Live-Guest-Token", include_in_schema=True)
+
+
+def _guest_limit(request: Request, settings: Settings) -> None:
+    ip = request.client.host if request.client else "unknown"
+    key = "rl:live:guest:" + hashlib.sha256(ip.encode()).hexdigest()[:32]
+    try:
+        pipe = get_redis().pipeline(transaction=True)
+        pipe.incr(key)
+        pipe.expire(key, 3600, nx=True)
+        pipe.ttl(key)
+        count, _, ttl = pipe.execute()
+    except RedisError:
+        logger.warning("live_guest_limiter_unavailable")
+        raise AppError(503, "service_unavailable", "Please try again in a moment") from None
+    if int(count) > settings.live_guest_requests_per_hour:
+        raise AppError(
+            429,
+            "too_many_requests",
+            "Too many requests from this address",
+            headers={"Retry-After": str(max(int(ttl), 1))},
+        )
+
+
+@guest_router.post("/requests", response_model=GuestRequested, status_code=201)
+def guest_request(
+    body: GuestRequestIn,
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    provider: LiveProvider | None = Provider,
+    db: Session = DB,
+) -> GuestRequested:
+    _guest_limit(request, settings)
+    return guests.request_entry(db, provider, body)
+
+
+@guest_router.get("/me", response_model=GuestStatusOut)
+def guest_status(token: str | None = GUEST_TOKEN, db: Session = DB) -> GuestStatusOut:
+    return guests.my_status(db, token)
+
+
+@guest_router.post("/join", response_model=GuestJoinOut)
+def guest_join(
+    token: str | None = GUEST_TOKEN,
+    settings: Settings = Depends(get_settings),
+    provider: LiveProvider | None = Provider,
+    db: Session = DB,
+) -> GuestJoinOut:
+    return guests.join(db, provider, settings, token)

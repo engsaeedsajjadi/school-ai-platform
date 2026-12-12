@@ -60,6 +60,11 @@ const nextConfig: NextConfig = {
         source: "/t/:tenantId/live/:sessionId",
         headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(self), geolocation=()" }],
       },
+      // A live-class guest (REM-008) gets audio and video only, never the screen.
+      {
+        source: "/live-guest",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(), geolocation=()" }],
+      },
       // The service worker must be re-checked on every visit so a fix reaches every device.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];

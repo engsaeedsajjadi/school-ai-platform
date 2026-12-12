@@ -35,6 +35,8 @@ _DOCS = frozenset(
 )
 KIND_TYPES["assignment"] = _DOCS | KIND_TYPES["image"]
 KIND_TYPES["submission"] = _DOCS | KIND_TYPES["image"] | KIND_TYPES["audio"]
+# Files shared in a live class (slides, worksheets, a photo of the board).
+KIND_TYPES["live"] = _DOCS | KIND_TYPES["image"]
 
 # Shown in the page (video, audio, images, PDF); the rest is a download.
 INLINE_TYPES = frozenset(

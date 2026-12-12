@@ -219,3 +219,89 @@ test("live class: schedule, start, two people connected over LiveKit, interact, 
   await expect(report).toContainText("اخراج‌شده");
   await s.context().close();
 });
+
+test("live class extras: private messages, shared files and an admitted guest (REM-008)", async ({ page, browser }, info) => {
+  const slug = `lg-${info.project.name}-${Date.now()}`;
+  const owner = `${slug}-owner@school.example.com`;
+  const teacher = `${slug}-teacher@school.example.com`;
+  const student = `${slug}-student@school.example.com`;
+  const password = "e2e-member-password-123";
+  await setUpSchool(page, slug, owner, teacher, student, password);
+
+  await signIn(page, teacher, password);
+  await page.getByRole("link", { name: new RegExp(`فضای ${slug}`) }).click();
+  const card = page.getByRole("region", { name: "کلاس‌های زنده" });
+  const form = card.getByRole("region", { name: "برنامه‌ریزی کلاس زنده" });
+  await form.getByLabel("کلاس و درس").selectOption({ index: 1 });
+  await form.getByLabel("عنوان").fill("کلاس با مهمان");
+  await form.getByLabel("زمان شروع").fill(now());
+  await form.getByLabel("مدت (دقیقه)").fill("60");
+  await form.getByRole("button", { name: "برنامه‌ریزی" }).click();
+  await expect(form.getByRole("status")).toContainText("برنامه‌ریزی شد");
+  await card.getByRole("link", { name: "شروع و ورود" }).click();
+  await page.getByRole("button", { name: "شروع کلاس و ورود" }).click();
+  await expect(page.getByText("به کلاس وصل هستید")).toBeVisible({ timeout: 30_000 });
+
+  // The teacher shares a file; students cannot upload while the setting is off.
+  const files = page.getByRole("region", { name: "فایل‌های کلاس" });
+  await files.locator("input[type=file]").setInputFiles({ name: "worksheet.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") });
+  await expect(files.getByRole("button", { name: "worksheet.pdf" })).toBeVisible({ timeout: 15_000 });
+
+  const s = await studentPage(browser, info.project.use.baseURL);
+  await signIn(s, student, password);
+  await s.getByRole("link", { name: new RegExp(`فضای ${slug}`) }).click();
+  await s.getByRole("region", { name: "کلاس‌های زنده من" }).getByRole("link", { name: "ورود به کلاس" }).click();
+  await s.getByRole("button", { name: "ورود به کلاس" }).click();
+  await expect(s.getByText("به کلاس وصل هستید")).toBeVisible({ timeout: 30_000 });
+  const sFiles = s.getByRole("region", { name: "فایل‌های کلاس" });
+  await expect(sFiles.getByRole("button", { name: "worksheet.pdf" })).toBeVisible({ timeout: 15_000 });
+  await expect(sFiles.locator("input[type=file]")).toHaveCount(0);
+
+  // A private message from the student reaches the teacher only; the notice says staff can read it.
+  const sDm = s.getByRole("region", { name: "پیام خصوصی" });
+  await expect(sDm.getByRole("note")).toContainText("مسئول حفاظت");
+  await sDm.getByLabel("نوشتن پیام خصوصی").fill("سؤال خصوصی دارم");
+  await sDm.getByRole("button", { name: "فرستادن پیام خصوصی" }).click();
+  await expect(page.getByRole("region", { name: "پیام خصوصی" })).toContainText("سؤال خصوصی دارم", { timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "گفتگو و پرسش" })).not.toContainText("سؤال خصوصی دارم");
+
+  // Guests: the teacher allows them and makes a one-use invite.
+  // The box follows the saved setting, so it ticks once the API has answered.
+  const allowGuests = page.getByRole("region", { name: "تنظیمات کلاس" }).getByLabel("ورود مهمان با لینک دعوت و تأیید معلم");
+  await allowGuests.click();
+  await expect(allowGuests).toBeChecked({ timeout: 15_000 });
+  const guests = page.getByRole("region", { name: "مهمان‌ها" });
+  await guests.getByLabel("برای چه کسی؟ (فقط برای شما نمایش داده می‌شود)").fill("ناظر آموزشی");
+  await guests.getByRole("button", { name: "ساخت لینک دعوت" }).click();
+  const link = await guests.getByLabel("لینک دعوت").inputValue();
+  expect(link).toMatch(/\/live-guest#/);
+
+  // The guest has no account: a fresh browser opens the link and asks to join.
+  const g = await studentPage(browser, info.project.use.baseURL);
+  await g.goto(link);
+  await expect(g).toHaveURL(/\/live-guest$/);
+  await g.getByLabel("نام نمایشی").fill("ناظر مهمان");
+  await g.getByRole("button", { name: "درخواست ورود" }).click();
+  await expect(g.getByText(/منتظر تأیید معلم/)).toBeVisible();
+  await expect(guests.getByRole("region", { name: "در انتظار تأیید" })).toContainText("ناظر مهمان", { timeout: 15_000 });
+  await guests.getByRole("button", { name: "پذیرش" }).click();
+
+  // Admitted: the guest connects over LiveKit; everyone sees the guest banner.
+  await expect(g.getByText("در کلاس", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/مهمان در کلاس حضور دارد/)).toContainText("ناظر مهمان", { timeout: 15_000 });
+  await expect(s.getByText(/مهمان در کلاس حضور دارد/)).toContainText("ناظر مهمان", { timeout: 15_000 });
+  await expect(page.getByRole("figure").filter({ hasText: "ناظر مهمان" })).toBeVisible({ timeout: 30_000 });
+  // The guest sees no chat, files or private messages.
+  await expect(g.getByRole("region", { name: "فایل‌های کلاس" })).toHaveCount(0);
+  await expect(g.getByRole("region", { name: "گفتگو و پرسش" })).toHaveCount(0);
+
+  // The teacher removes the guest; the guest is told and drops out of the room.
+  await guests.getByRole("button", { name: "خارج کردن" }).click();
+  await expect(g.getByText("معلم ورود شما را نپذیرفت یا شما را از کلاس خارج کرد.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/مهمان در کلاس حضور دارد/)).toHaveCount(0, { timeout: 15_000 });
+
+  await page.getByRole("button", { name: "پایان کلاس برای همه" }).click();
+  await expect(page.getByText("این کلاس به پایان رسید.")).toBeVisible({ timeout: 15_000 });
+  await g.context().close();
+  await s.context().close();
+});

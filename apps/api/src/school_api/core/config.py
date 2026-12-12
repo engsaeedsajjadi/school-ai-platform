@@ -143,6 +143,12 @@ class Settings(BaseSettings):
     # Hosts may open the room this long before the scheduled start.
     live_join_early_minutes: int = Field(default=15, ge=0, le=120)
     live_chat_max_per_minute: int = Field(default=20, ge=1, le=120)
+    # Files shared in a live class (documents and images only).
+    live_file_max_mb: int = Field(default=25, ge=1, le=500)
+    live_max_files: int = Field(default=50, ge=1, le=500)
+    # Guest links: requests per address per hour, and how long an admitted guest's media
+    # token lives (they ask for a new one through their guest credential).
+    live_guest_requests_per_hour: int = Field(default=20, ge=1, le=1000)
     # Recording needs this, object storage, LiveKit Egress, and consent (ADR-0019).
     live_recording_enabled: bool = False
     live_recording_retention_days: int = Field(default=90, ge=1, le=3650)

@@ -59,3 +59,8 @@
 - **ضبط**: Egress از نوع room composite مستقیم به bucket خصوصی می‌نویسد (`live/{tenant}/{school}/{session}/{recording}.mp4`)؛ وضعیت از webhookهای `egress_*` به‌روز می‌شود؛ برداشتن رضایت معلم ضبط در حال اجرا را متوقف می‌کند؛ ضبط تازه بدون رضایت همه شروع نمی‌شود.
 - **سلامت**: `GET /platform/health/media` جدا از `/ready` است تا قطع LiveKit بقیه سامانه را از سرویس خارج نکند.
 - **تست**: CI سرور LiveKit v1.14.0 و Egress v1.12.0 واقعی را با کلیدهای تصادفی همان اجرا بالا می‌آورد؛ تست‌های `test_live_livekit.py` و E2E `live.spec.ts` روی آن‌ها اجرا می‌شوند.
+
+## پیام خصوصی، فایل و مهمان (REM-008، migration 0022، D-101 تا D-103)
+- **پیام خصوصی** نوع `private` در `live_messages` با `recipient_participant_id` است. CHECKها در پایگاه داده: گیرنده فقط برای پیام خصوصی و نه خود فرستنده. قاعده «یک طرف کادر» در سرویس است. غیرکادر در `state` فقط پیام‌هایی را می‌بیند که خودش فرستاده یا گرفته است. صف بازبینی `GET /schools/{sid}/live-sessions/{id}/private-messages` فقط برای `safeguarding.manage`.
+- **فایل** در `live_files` (کلید ذخیره‌ساز یکتا، sha256) با همان مسیر امضاشده محتوا (`register_file_kind("lf")`). حذف شیء در صف کار است.
+- **مهمان** هویت جدا از کاربران دارد: `live_guest_invites` (hash لینک) و `live_guests` (hash اعتبار مهمان، وضعیت waiting/admitted/denied/removed). اعتبار مهمان با سرتیتر `X-Live-Guest-Token` و بدون کوکی فرستاده می‌شود. identity در LiveKit `guest-<id>` است؛ webhook هر `guest-*` پذیرفته‌نشده یا در اتاق دیگر را مثل نفوذی بیرون می‌اندازد. صفحه `/live-guest` فقط دوربین و میکروفون را در Permissions-Policy باز می‌کند.
