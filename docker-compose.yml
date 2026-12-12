@@ -20,6 +20,13 @@ x-api-env: &api-env
   SCHOOL_ASSIGNMENT_MAX_UPLOAD_MB: ${SCHOOL_ASSIGNMENT_MAX_UPLOAD_MB:-25}
   SCHOOL_ASSIGNMENT_MAX_FILES: ${SCHOOL_ASSIGNMENT_MAX_FILES:-10}
   SCHOOL_EXAM_GRACE_SECONDS: ${SCHOOL_EXAM_GRACE_SECONDS:-30}
+  # Notifications (ADR-0020). Local email goes to Mailpit (web UI on 127.0.0.1:8025); point
+  # these at a real relay with TLS for anything else. Production refuses SMTP_SECURITY=none.
+  SCHOOL_PUBLIC_WEB_URL: ${SCHOOL_PUBLIC_WEB_URL:-http://localhost:8080}
+  SCHOOL_SMTP_HOST: ${SCHOOL_SMTP_HOST:-mailpit}
+  SCHOOL_SMTP_PORT: ${SCHOOL_SMTP_PORT:-1025}
+  SCHOOL_SMTP_SECURITY: ${SCHOOL_SMTP_SECURITY:-none}
+  SCHOOL_SMTP_FROM: ${SCHOOL_SMTP_FROM:-School AI <no-reply@school.localhost>}
 
 services:
   postgres:
@@ -125,8 +132,13 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # Healthy while the worker loop reaches the database (it touches a heartbeat file each loop).
     healthcheck:
-      disable: true
+      test: ["CMD", "school-api", "worker-health", "--max-age", "300"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
     stop_grace_period: 30s
     restart: unless-stopped
 
@@ -143,6 +155,14 @@ services:
     # client address the API's rate limits rely on.
     expose:
       - "3000"
+
+  # Catches every email the local stack sends; nothing leaves the machine.
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports:
+      - "127.0.0.1:8025:8025"
+    expose:
+      - "1025"
 
   edge:
     image: caddy:2.11.9-alpine

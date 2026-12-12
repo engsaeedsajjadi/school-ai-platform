@@ -552,7 +552,9 @@ def test_files_are_checked_and_reach_only_who_may_see_them(
     assert link(att["id"], "attachment", hw.outsider).status_code == 404
     url = link(photo["id"], "submission", hw.teacher).json()["url"]
     assert client.get(url).content == PNG
-    assert client.get(url).headers["content-security-policy"].startswith("sandbox")
+    csp = client.get(url).headers["content-security-policy"]
+    # Sandboxed with no script source: an uploaded file can never run script on this origin.
+    assert csp.startswith("sandbox;") and "default-src 'none'" in csp and "script-src" not in csp
     # A classmate, the other teacher and another tenant cannot get a link to the answer.
     assert link(photo["id"], "submission", hw.student2).status_code == 404
     assert link(photo["id"], "submission", hw.other_teacher).status_code == 404
@@ -576,3 +578,107 @@ def test_other_tenant_and_other_roles_cannot_reach_assessment(
     cm_h = auth(login(client, "content@a.example.com"))
     assert client.get(hw.s("/assignments"), headers=cm_h).status_code == 403
     assert client.get(hw.s("/rubrics"), headers=hw.student).status_code == 403
+
+
+def _statements(client: TestClient, url: str, headers: dict[str, str]) -> tuple[Any, int]:
+    """The response to one GET and how many SQL statements the API ran for it."""
+    from sqlalchemy import event
+
+    from school_api.db.session import get_engine
+
+    seen: list[str] = []
+
+    def count(*_: Any) -> None:
+        seen.append("x")
+
+    engine = get_engine()
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        r = client.get(url, headers=headers)
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert r.status_code == 200, r.text
+    return r.json(), len(seen)
+
+
+def test_the_class_list_reads_a_fixed_number_of_queries_and_matches_each_assignment(
+    client: TestClient, hw: Hw
+) -> None:
+    """Phase 13 load test: the list used to cost nine queries for every assignment in it."""
+
+    def one_of_each() -> None:
+        _published(client, hw)
+        _published(
+            client,
+            hw,
+            audience="selected",
+            students=[{"student_user_id": hw.student_id, "note": "فقط زوج‌ها"}],
+        )
+        g = _create(client, hw, kind="group", title="پروژه گروهی")
+        r = client.patch(
+            hw.s(f"/assignments/{g['id']}"),
+            json={"groups": [{"name": "گروه ۱", "student_user_ids": [hw.student_id]}]},
+            headers=hw.teacher,
+        )
+        assert r.status_code == 200, r.text
+        aid = _published(client, hw)["id"]
+        assert _send(client, hw, aid, hw.student).status_code == 201
+
+    url = hw.s(f"/assignments?classroom_id={hw.ac.class_a}")
+    one_of_each()
+    small, few = _statements(client, url, hw.teacher)
+    for _ in range(4):
+        one_of_each()
+    large, many = _statements(client, url, hw.teacher)
+    assert len(small) == 4 and len(large) == 20
+    assert many == few, (few, many)
+    # Each item of the list is exactly what the assignment's own page shows.
+    for item in large:
+        own = client.get(hw.s(f"/assignments/{item['id']}"), headers=hw.teacher)
+        assert own.status_code == 200
+        assert own.json() == item
+    submitted = [i for i in large if i["counts"]["submitted"] == 1]
+    assert len(submitted) == 5 and all(i["counts"]["recipients"] == 2 for i in submitted)
+    chosen = [i for i in large if i["audience"] == "selected"]
+    assert all(i["counts"]["recipients"] == 1 and i["students"] for i in chosen)
+    groups = [i for i in large if i["kind"] == "group"]
+    assert all(i["counts"]["recipients"] == 1 and i["groups"][0]["members"] for i in groups)
+
+
+def test_the_learner_list_and_the_report_do_not_grow_a_query_per_assignment(
+    client: TestClient, hw: Hw
+) -> None:
+    def one_of_each() -> str:
+        _published(client, hw)
+        g = _create(client, hw, kind="group", title="پروژه گروهی")
+        r = client.patch(
+            hw.s(f"/assignments/{g['id']}"),
+            json={"groups": [{"name": "گروه ۱", "student_user_ids": [hw.student_id]}]},
+            headers=hw.teacher,
+        )
+        assert r.status_code == 200, r.text
+        r = client.post(hw.s(f"/assignments/{g['id']}/publish"), headers=hw.teacher)
+        assert r.status_code == 200, r.text
+        assert _send(client, hw, g["id"], hw.student).status_code == 201
+        aid = str(_published(client, hw)["id"])
+        assert _send(client, hw, aid, hw.student).status_code == 201
+        return aid
+
+    one_of_each()
+    mine_small, mine_few = _statements(client, hw.t("/my-assignments"), hw.student)
+    report_small, report_few = _statements(client, hw.s("/assignment-report"), hw.teacher)
+    sent = [one_of_each() for _ in range(4)]
+    mine, mine_many = _statements(client, hw.t("/my-assignments"), hw.student)
+    report, report_many = _statements(client, hw.s("/assignment-report"), hw.teacher)
+    assert (len(mine_small), len(mine)) == (3, 15)
+    assert (len(report_small), len(report)) == (3, 15)
+    assert mine_many == mine_few, (mine_few, mine_many)
+    assert report_many == report_few, (report_few, report_many)
+    # What the list says about each piece of work is what was really sent.
+    status = {m["id"]: m["work_status"] for m in mine}
+    assert all(status[a] == "submitted" for a in sent)
+    assert sum(1 for m in mine if m["kind"] == "group" and m["work_status"] == "submitted") == 5
+    assert sum(1 for m in mine if m["work_status"] != "submitted") == 5
+    assert all(m["can_submit"] for m in mine if m["work_status"] != "submitted")
+    sent_counts = [r["counts"]["submitted"] for r in report]
+    assert sorted(sent_counts) == [0] * 5 + [1] * 10

@@ -25,6 +25,18 @@ const byCode = localized({
   bank_in_use: "این بانک سؤال دارد؛ به‌جای حذف، آن را بایگانی کنید.",
   exam_published: "این آزمون منتشر شده است؛ سؤال‌ها و زمان‌بندی آن دیگر تغییر نمی‌کند و پایان آن فقط دیرتر می‌شود.",
   exam_in_progress: "دانش‌آموزان این آزمون را شروع کرده‌اند؛ به‌جای حذف، آن را ببندید.",
+  live_unavailable: "سرویس کلاس زنده روی سرور پیکربندی نشده یا در دسترس نیست.",
+  live_removed: "معلم شما را از این کلاس خارج کرده است.",
+  live_not_started: "کلاس هنوز شروع نشده است.",
+  live_too_early: "هنوز زمان ورود به این کلاس نرسیده است.",
+  live_session_closed: "این کلاس به پایان رسیده یا لغو شده است.",
+  live_session_not_cancellable: "کلاسی که شروع شده یا پایان یافته لغو نمی‌شود.",
+  live_chat_disabled: "گفتگوی این کلاس بسته است.",
+  breakouts_open: "اتاق‌های گروهی هنوز باز هستند؛ ابتدا آن‌ها را ببندید.",
+  poll_closed: "این نظرسنجی بسته شده است.",
+  poll_not_draft: "این نظرسنجی قبلاً باز شده است.",
+  recording_not_ready: "ضبط کلاس هنوز ممکن نیست؛ شرایط ضبط را بررسی کنید.",
+  recording_running: "ضبط این کلاس در جریان است.",
   not_enough_questions: "سؤال کافی با این شرایط در بانک نیست.",
   attempt_limit: "به سقف دفعات مجاز این آزمون رسیده‌اید.",
   exam_not_open: "این آزمون اکنون باز نیست.",
@@ -44,6 +56,36 @@ const byCode = localized({
   credentials_gone: "رمزهای موقت قبلاً دریافت شده یا مهلت ۲۴ ساعته آن گذشته است.",
   policy_outdated: "متن رضایت‌نامه به‌روز شده است. صفحه را دوباره بارگذاری کنید و متن جدید را بخوانید.",
   network_error: "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.",
+  too_many_requests: "تعداد درخواست‌ها از سقف مجاز گذشته است. کمی بعد دوباره امتحان کنید.",
+  no_match: "دانش‌آموزی با این شماره و تاریخ تولد در این مدرسه پیدا نشد.",
+  invalid_token: "این پیوند معتبر نیست یا منقضی شده است.",
+  ai_disabled: "دستیار هوشمند برای این سازمان خاموش است.",
+  ai_unavailable: "دستیار هوشمند اکنون در دسترس نیست. کمی بعد دوباره امتحان کنید.",
+  ai_provider_failed: "دستیار هوشمند پاسخ نداد. کمی بعد دوباره امتحان کنید.",
+  ai_rate_limited: "پرسش‌ها پشت سر هم زیاد بود. یک دقیقه صبر کنید و دوباره بپرسید.",
+  ai_daily_limit: "سهم امروز شما از دستیار هوشمند تمام شده است و فردا دوباره باز می‌شود.",
+  review_not_due: "هنوز زمان مرور این سرفصل نرسیده است.",
+  prerequisite_cycle: "با این پیش‌نیازها یک دور بسته ساخته می‌شود؛ یکی را بردارید.",
+  ai_budget_exhausted: "بودجه ماهانه هوش مصنوعی سازمان تمام شده است. با مدیر مدرسه تماس بگیرید.",
+  ai_tutor_disabled: "معلم هوشمند برای این سازمان خاموش است.",
+  ai_tutor_not_for_role: "معلم هوشمند برای دانش‌آموزانِ ثبت‌نام‌شده در یک کلاس و معلمانی است که کلاسی دارند.",
+  ai_consent_required: "برای استفاده از معلم هوشمند، رضایت ولی شما لازم است.",
+  ai_exam_in_progress: "تا پایان آزمونی که شروع کرده‌اید، معلم هوشمند بسته است.",
+  billing_off: "پرداخت و اشتراک روی این سامانه فعال نیست.",
+  billing_unavailable: "درگاه پرداخت موقتاً در دسترس نیست. کمی بعد دوباره امتحان کنید.",
+  plan_unavailable: "این پلن در دسترس نیست.",
+  plan_limit_reached: "به سقف پلن فعلی رسیده‌اید. برای ادامه، پلن را ارتقا دهید.",
+  plan_feature_unavailable: "این قابلیت در پلن فعلی سازمان نیست.",
+  subscription_inactive: "اشتراک سازمان معلق است؛ تا پرداخت صورت‌حساب باز فقط امکان مشاهده دارید.",
+  usage_exceeds_plan: "مصرف فعلی از سقف پلن انتخابی بیشتر است؛ ابتدا مصرف را کم کنید.",
+  invoice_not_open: "این صورت‌حساب باز نیست.",
+  refund_not_supported: "این درگاه بازپرداخت خودکار ندارد؛ بازپرداخت را دستی ثبت کنید.",
+  provider_unavailable: "این روش پرداخت روی سرور پیکربندی نشده است.",
+  payment_gateway_error: "درگاه پرداخت پاسخ معتبری نداد. کمی بعد دوباره امتحان کنید.",
+  duplicate_payment: "پرداختی با این شماره پیگیری قبلاً ثبت شده است.",
+  amount_mismatch: "مبلغ پرداخت با صورت‌حساب نمی‌خواند.",
+  currency_mismatch: "واحد پول با صورت‌حساب یکی نیست.",
+  manual_has_no_checkout: "پرداخت دستی از طریق کارت به کارت یا حواله ثبت می‌شود، نه درگاه.",
   internal_error: "خطای غیرمنتظره‌ای رخ داد. کد پیگیری را به پشتیبانی بدهید.",
 }, {
   unauthorized: "The email or password is not correct.",
@@ -69,6 +111,18 @@ const byCode = localized({
   bank_in_use: "This bank has questions; archive it instead of deleting it.",
   exam_published: "This exam is published; its questions and timing can no longer change, and its end can only move later.",
   exam_in_progress: "Students have started this exam; close it instead of deleting it.",
+  live_unavailable: "The live class service is not configured on the server or is unavailable.",
+  live_removed: "Your teacher removed you from this class.",
+  live_not_started: "The class has not started yet.",
+  live_too_early: "It is not time to join this class yet.",
+  live_session_closed: "This class has ended or was cancelled.",
+  live_session_not_cancellable: "A class that has started or ended cannot be cancelled.",
+  live_chat_disabled: "Chat is closed in this class.",
+  breakouts_open: "Breakout rooms are still open; close them first.",
+  poll_closed: "This poll is closed.",
+  poll_not_draft: "This poll was already opened.",
+  recording_not_ready: "The class cannot be recorded yet; check the recording conditions.",
+  recording_running: "This class is already being recorded.",
   not_enough_questions: "The bank does not have enough questions that match.",
   attempt_limit: "You have used all the attempts allowed for this exam.",
   exam_not_open: "This exam is not open now.",
@@ -88,6 +142,36 @@ const byCode = localized({
   credentials_gone: "The temporary passwords were already downloaded or their 24-hour window has passed.",
   policy_outdated: "The consent text has been updated. Reload the page and read the new text.",
   network_error: "Could not reach the server. Check your internet connection.",
+  too_many_requests: "Too many requests. Try again a little later.",
+  no_match: "No student of this school has that number and date of birth.",
+  invalid_token: "This link is not valid or has expired.",
+  ai_disabled: "The AI assistant is turned off for this organization.",
+  ai_unavailable: "The AI assistant isn't available right now. Try again shortly.",
+  ai_provider_failed: "The AI assistant didn't answer. Try again shortly.",
+  ai_rate_limited: "Too many questions in a row. Wait a minute and ask again.",
+  ai_daily_limit: "Your AI allowance for today is used up; it renews tomorrow.",
+  review_not_due: "This unit is not due for review yet.",
+  prerequisite_cycle: "These prerequisites would make a loop; remove one.",
+  ai_budget_exhausted: "The organization's monthly AI budget is used up. Contact your school admin.",
+  ai_tutor_disabled: "The AI tutor is turned off for this organization.",
+  ai_tutor_not_for_role: "The AI tutor is for students enrolled in a class and for teachers with a class.",
+  ai_consent_required: "A guardian's consent is needed before you use the AI tutor.",
+  ai_exam_in_progress: "The AI tutor is closed until the exam you started ends.",
+  billing_off: "Plans and billing are not turned on for this platform.",
+  billing_unavailable: "The payment gateway is unavailable right now. Try again shortly.",
+  plan_unavailable: "This plan is not available.",
+  plan_limit_reached: "You have reached a limit of your current plan. Upgrade to continue.",
+  plan_feature_unavailable: "This feature is not in your organization's plan.",
+  subscription_inactive: "Your organization's subscription is suspended; you can only read until the open invoice is paid.",
+  usage_exceeds_plan: "Current usage is above that plan's limits; reduce it first.",
+  invoice_not_open: "This invoice is not open.",
+  refund_not_supported: "This gateway has no automatic refunds; record the refund by hand.",
+  provider_unavailable: "This payment method is not configured on the server.",
+  payment_gateway_error: "The payment gateway did not answer properly. Try again shortly.",
+  duplicate_payment: "A payment with this bank reference is already recorded.",
+  amount_mismatch: "The payment amount does not match the invoice.",
+  currency_mismatch: "The currency does not match the invoice.",
+  manual_has_no_checkout: "Manual payments are recorded from a bank transfer, not a gateway.",
   internal_error: "An unexpected error occurred. Give the reference code to support.",
 });
 
@@ -437,4 +521,231 @@ export const resultsPolicyLabels = localized(
 export const examStateLabels = localized(
   { upcoming: "هنوز شروع نشده", open: "باز", closed: "پایان‌یافته" },
   { upcoming: "Not open yet", open: "Open", closed: "Over" },
+);
+
+export const liveStatusLabels = localized(
+  { scheduled: "برنامه‌ریزی‌شده", live: "در حال برگزاری", ended: "پایان‌یافته", cancelled: "لغوشده" },
+  { scheduled: "Scheduled", live: "Live", ended: "Ended", cancelled: "Cancelled" },
+);
+
+export const liveRoleLabels = localized(
+  { host: "معلم", moderator: "دستیار", student: "دانش‌آموز" },
+  { host: "Teacher", moderator: "Moderator", student: "Student" },
+);
+
+export const liveQualityLabels = localized(
+  { excellent: "عالی", good: "خوب", poor: "ضعیف", lost: "قطع" },
+  { excellent: "Excellent", good: "Good", poor: "Poor", lost: "Lost" },
+);
+
+export const attendanceStatusLabels = localized(
+  { present: "حاضر", absent: "غایب", removed: "اخراج‌شده" },
+  { present: "Present", absent: "Absent", removed: "Removed" },
+);
+
+export const recordingStatusLabels = localized(
+  { starting: "در حال شروع", active: "در حال ضبط", ending: "در حال پایان", complete: "کامل", failed: "ناموفق", deleted: "حذف‌شده" },
+  { starting: "Starting", active: "Recording", ending: "Stopping", complete: "Complete", failed: "Failed", deleted: "Deleted" },
+);
+
+/** Why recording cannot start yet (RecordingReadiness.reasons). */
+export const recordingReasonLabels = localized(
+  {
+    disabled: "ضبط کلاس روی این سرور غیرفعال است.",
+    storage: "فضای ذخیره فایل پیکربندی نشده است.",
+    provider: "سرویس کلاس زنده در دسترس نیست.",
+    not_allowed: "ضبط برای این کلاس مجاز نشده است.",
+    not_live: "کلاس هنوز در حال برگزاری نیست.",
+    host_consent: "معلم هنوز با ضبط موافقت نکرده است.",
+    student_consent: "برای همه دانش‌آموزان رضایت ضبط ثبت نشده است.",
+  },
+  {
+    disabled: "Recording is turned off on this server.",
+    storage: "File storage is not configured.",
+    provider: "The live class service is unavailable.",
+    not_allowed: "Recording is not allowed for this class.",
+    not_live: "The class is not live yet.",
+    host_consent: "The teacher has not agreed to recording yet.",
+    student_consent: "Consent to recording is missing for some students.",
+  },
+);
+
+// --- Phase 8: notifications, attendance and the guardian portal ----------------------------
+
+export const categoryLabels = localized(
+  {
+    assignment_new: "تکلیف جدید",
+    assignment_due_soon: "نزدیک‌شدن مهلت تکلیف",
+    grade_recorded: "ثبت نمره",
+    attendance_absent: "غیبت",
+    attendance_late: "تأخیر",
+    exam_new: "آزمون جدید",
+    exam_results: "نتیجه آزمون",
+    live_new: "کلاس زنده جدید",
+    live_changed: "تغییر کلاس زنده",
+    message: "پیام مدرسه و معلم",
+    conversation: "پاسخ در گفتگو با مدرسه",
+    academic_alert: "هشدار آموزشی",
+    weekly_report: "گزارش هفتگی",
+    guardian_link: "درخواست اتصال به فرزند",
+    review_due: "یادآوری مرور درس‌ها",
+  },
+  {
+    assignment_new: "New assignment",
+    assignment_due_soon: "Assignment due soon",
+    grade_recorded: "Grade recorded",
+    attendance_absent: "Absence",
+    attendance_late: "Late arrival",
+    exam_new: "New exam",
+    exam_results: "Exam results",
+    live_new: "New live class",
+    live_changed: "Live class changed",
+    message: "Messages from school and teachers",
+    conversation: "Replies in school conversations",
+    academic_alert: "Academic alert",
+    weekly_report: "Weekly report",
+    guardian_link: "Child link request",
+    review_due: "Review reminders",
+  },
+);
+
+export const channelLabels = localized(
+  { in_app: "داخل برنامه", push: "اعلان مرورگر", email: "ایمیل", sms: "پیامک" },
+  { in_app: "In the app", push: "Browser push", email: "Email", sms: "SMS" },
+);
+
+export const deliveryStatusLabels = localized(
+  { queued: "در صف", sending: "در حال ارسال", sent: "ارسال‌شده", failed: "ناموفق", skipped: "ارسال نشد" },
+  { queued: "Queued", sending: "Sending", sent: "Sent", failed: "Failed", skipped: "Not sent" },
+);
+
+export const markStatusLabels = localized(
+  { present: "حاضر", absent: "غایب", late: "تأخیر", excused: "غیبت موجه" },
+  { present: "Present", absent: "Absent", late: "Late", excused: "Excused" },
+);
+
+export const audienceLabels = localized(
+  { school: "کل مدرسه", grade_level: "یک پایه", classroom: "یک کلاس", teacher_assignment: "یک کلاس و درس من" },
+  { school: "Whole school", grade_level: "A grade level", classroom: "A class", teacher_assignment: "One of my classes" },
+);
+
+export const broadcastStatusLabels = localized(
+  { scheduled: "زمان‌بندی‌شده", sent: "ارسال‌شده", cancelled: "لغوشده" },
+  { scheduled: "Scheduled", sent: "Sent", cancelled: "Cancelled" },
+);
+
+export const linkStatusLabels = localized(
+  { pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده", withdrawn: "پس‌گرفته‌شده" },
+  { pending: "Awaiting review", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" },
+);
+
+// --- Phase 10: adaptive learning -----------------------------------------------------------
+
+export const unitStatusLabels = localized(
+  {
+    not_started: "شروع نشده",
+    insufficient_data: "داده کافی نیست",
+    learning: "در حال یادگیری",
+    developing: "رو به پیشرفت",
+    mastered: "مسلط",
+  },
+  {
+    not_started: "Not started",
+    insufficient_data: "Not enough evidence",
+    learning: "Learning",
+    developing: "Developing",
+    mastered: "Mastered",
+  },
+);
+
+export const recKindLabels = localized(
+  {
+    teacher: "پیشنهاد معلم",
+    prerequisite: "مرور پیش‌نیاز",
+    remedial: "تمرین جبرانی",
+    review: "مرور",
+    practice: "تمرین بیشتر",
+    next_content: "گام بعدی",
+  },
+  {
+    teacher: "From your teacher",
+    prerequisite: "Revisit a prerequisite",
+    remedial: "Catch-up practice",
+    review: "Review",
+    practice: "More practice",
+    next_content: "Next step",
+  },
+);
+
+export const recReasonLabels = localized(
+  {
+    prerequisite_gap: "این سرفصل پایه سرفصل بعدی است و هنوز جا نیفتاده.",
+    low_mastery: "نتیجه کارهای این سرفصل هنوز پایین است.",
+    almost_mastered: "تقریباً مسلط شده‌اید؛ کمی تمرین دیگر کافی است.",
+    review_due: "زمان مرور این سرفصل رسیده است.",
+    start_course: "نقطه شروع این درس.",
+    next_in_course: "پیش‌نیازهای این سرفصل آماده است.",
+    teacher: "معلم این را پیشنهاد کرده است.",
+  },
+  {
+    prerequisite_gap: "This unit underpins the next one and is not settled yet.",
+    low_mastery: "Work on this unit is still scoring low.",
+    almost_mastered: "Almost there; a little more practice will do.",
+    review_due: "This unit is due for review.",
+    start_course: "Where this course starts.",
+    next_in_course: "Its prerequisites are in place.",
+    teacher: "Your teacher suggested this.",
+  },
+);
+
+export const recStatusLabels = localized(
+  { open: "باز", done: "انجام‌شده", dismissed: "کنار گذاشته شد", overridden: "جایگزین شد", expired: "منقضی" },
+  { open: "Open", done: "Done", dismissed: "Set aside", overridden: "Replaced", expired: "Expired" },
+);
+
+export const levelLabels = localized(
+  { insufficient_data: "داده کافی نیست", none: "نیازی دیده نمی‌شود", watch: "زیر نظر", support: "نیاز به حمایت" },
+  { insufficient_data: "Not enough evidence", none: "No need seen", watch: "Keep an eye on", support: "Needs support" },
+);
+
+export const levelReasonLabels = localized(
+  { low_mastery_units: "سرفصل‌های با تسلط پایین", declining: "افت نسبت به قبل", low_attendance: "حضور کم در ۳۰ روز اخیر" },
+  { low_mastery_units: "Units with low mastery", declining: "Lower than before", low_attendance: "Low attendance, 30 days" },
+);
+
+export const ratingLabels = localized(
+  { again: "یادم نبود", hard: "سخت بود", good: "خوب بود", easy: "آسان بود" },
+  { again: "Forgot", hard: "Hard", good: "Good", easy: "Easy" },
+);
+
+export const difficultyWordLabels = localized(
+  { easy: "سطح آسان", medium: "سطح متوسط", hard: "سطح سخت" },
+  { easy: "Easy level", medium: "Medium level", hard: "Hard level" },
+);
+
+export const classSuggestionLabels = localized(
+  { reteach: "تدریس دوباره برای کل کلاس", group_practice: "تمرین گروهی برای چند نفر" },
+  { reteach: "Reteach to the whole class", group_practice: "Group practice for a few" },
+);
+
+export const trendLabels = localized(
+  { improving: "رو به بهبود", steady: "پایدار", declining: "کمی افت کرده", unknown: "هنوز کار کافی برای قضاوت نیست" },
+  { improving: "Improving", steady: "Steady", declining: "A little lower lately", unknown: "Not enough work yet to tell" },
+);
+
+export const childSuggestionLabels = localized(
+  {
+    review_due: "چند سرفصل آماده مرور است؛ ده دقیقه مرور در خانه کمک می‌کند.",
+    practice: "تمرین بیشتر در سرفصل‌های «نیازمند تمرین» مفید است.",
+    teacher_suggestion: "معلم برای فرزندتان تمرینی پیشنهاد کرده است.",
+    attendance: "حضور منظم در کلاس به پیشرفت کمک می‌کند.",
+    talk_to_teacher: "معلم پیشنهاد می‌کند درباره پیشرفت فرزندتان گفتگو کنید.",
+  },
+  {
+    review_due: "A few units are ready for review; ten minutes at home helps.",
+    practice: "More practice on the units marked for practice will help.",
+    teacher_suggestion: "The teacher has suggested some practice for your child.",
+    attendance: "Coming to class regularly helps progress.",
+    talk_to_teacher: "The teacher suggests a conversation about your child's progress.",
+  },
 );

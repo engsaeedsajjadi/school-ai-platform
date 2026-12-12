@@ -1,0 +1,23 @@
+# Prometheus for the production stack (docker-compose.prod.yml, profile "monitoring").
+# The API answers GET /metrics on its own port inside the compose network; the token comes from
+# the file Prometheus reads, which the compose file fills from SCHOOL_METRICS_TOKEN.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: school-api
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/metrics_token
+    static_configs:
+      - targets: ["api:8000"]

@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     String,
     Text,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -76,6 +77,7 @@ class AuthSession(UUIDPk, CreatedAt, Base):
     __tablename__ = "auth_sessions"
     __table_args__ = (
         Index("ix_auth_sessions_user_active", "user_id", postgresql_where="revoked_at IS NULL"),
+        CheckConstraint("client IN ('web', 'native')", name="client_valid"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -88,6 +90,11 @@ class AuthSession(UUIDPk, CreatedAt, Base):
     # treated as token theft. See rotate_session.
     previous_refresh_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Whether that last rotation was a recovery (see rotate_session): a second one in a row
+    # is treated as reuse, so a stolen token cannot be kept alive by trading recoveries.
+    last_rotation_recovered: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default=false()
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_used_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
@@ -98,4 +105,10 @@ class AuthSession(UUIDPk, CreatedAt, Base):
     # Authentication methods used for this session: "pwd" or "pwd+totp".
     amr: Mapped[str] = mapped_column(
         String(32), nullable=False, default="pwd", server_default="pwd"
+    )
+    # "web": the refresh token lives in an httpOnly cookie. "native": the mobile or desktop app
+    # keeps it in the OS keystore and sends it in the body. A token refreshes only through the
+    # path its session was created for (ADR-0023).
+    client: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="web", server_default="web"
     )

@@ -99,6 +99,7 @@ E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD='<رمز>' pnpm --filter @s
 | `uv run alembic upgrade head` | اجرای migrationها (در Compose: سرویس `migrate`) |
 | `uv run alembic downgrade -1` | برگشت یک migration (فقط پس از backup) |
 | `uv run school-api bootstrap-admin` | ساخت اولین مدیر پلتفرم؛ رمز از `SCHOOL_BOOTSTRAP_ADMIN_PASSWORD` یا prompt |
+| `uv run school-api reset-credentials --email <e> [--clear-mfa]` | رمز یک‌بار مصرف برای کاربر قفل‌شده (از `SCHOOL_RESET_PASSWORD` یا prompt)، بستن همه نشست‌ها، و در صورت نیاز خاموش کردن MFA |
 | `uv run school-api grant-app-role --role school_app` | دادن دسترسی جدول‌ها به نقش runtime (با آدرس مالک schema اجرا شود؛ superuser/BYPASSRLS را رد می‌کند) |
 | `uv run school-api storage-init` | ساخت bucket خصوصی فایل‌ها (در Compose: سرویس `migrate`) |
 | `uv run school-api seed-dev` | داده نمونه ساختگی؛ فقط development/test؛ رمز از `SCHOOL_SEED_PASSWORD` |
@@ -131,9 +132,5 @@ E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD='<رمز>' pnpm --filter @s
 
 متغیر وب: `API_INTERNAL_URL` (هنگام **build**، پیش‌فرض `http://localhost:8000`).
 
-## Backup و restore (حداقلی، تا فاز I)
-```bash
-docker compose exec postgres pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > backup.dump
-docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean < backup.dump
-```
-restore را در محیط آزمایشی تمرین کنید؛ این دستورالعمل هنوز drill نشده است.
+## Backup و restore
+پشتیبان‌گیری و بازگردانی با `scripts/backup.sh` و `scripts/restore.sh` انجام می‌شود. روش کامل، زمان‌بندی و تمرین بازگردانی در [BACKUP_RESTORE.md](BACKUP_RESTORE.md) آمده است.

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "setup",
+  "description": "The app's own setup page may read and save the school address. Nothing else gets any command: the school's web pages are remote and have no capability.",
+  "windows": ["main"],
+  "permissions": ["allow-get-server", "allow-set-server", "allow-app-info"]
+}

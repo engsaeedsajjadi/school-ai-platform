@@ -213,6 +213,8 @@ class CurriculumUnit(SchoolOwned, Base):
         UniqueConstraint(
             "tenant_id", "school_id", "course_id", "id", name="uq_curriculum_units_scope_course_id"
         ),
+        # Lets questions, exam questions and assignments name the unit they assess (0015).
+        UniqueConstraint("tenant_id", "school_id", "id", name="uq_curriculum_units_scope_id"),
         CheckConstraint("position >= 1", name="position_positive"),
         CheckConstraint(
             "planned_sessions IS NULL OR planned_sessions BETWEEN 1 AND 200",
@@ -225,3 +227,13 @@ class CurriculumUnit(SchoolOwned, Base):
     title: Mapped[str] = mapped_column(String(150), nullable=False)
     objectives: Mapped[str | None] = mapped_column(Text, nullable=True)
     planned_sessions: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+
+
+def unit_fk(column: str = "unit_id") -> ForeignKeyConstraint:
+    """(tenant_id, school_id, <column>) -> curriculum_units, cleared (only that column) when the
+    unit is deleted: the work stays, it just no longer counts towards a unit (phase 10)."""
+    return ForeignKeyConstraint(
+        ["tenant_id", "school_id", column],
+        ["curriculum_units.tenant_id", "curriculum_units.school_id", "curriculum_units.id"],
+        ondelete=f"SET NULL ({column})",
+    )

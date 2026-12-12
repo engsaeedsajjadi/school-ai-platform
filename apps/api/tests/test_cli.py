@@ -1,8 +1,11 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from school_api import cli
-from tests.conftest import login
+from tests.conftest import World, login
 
 
 def test_bootstrap_admin_creates_once(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -180,3 +183,116 @@ def test_concurrent_bootstraps_create_one_admin(monkeypatch: pytest.MonkeyPatch)
     with get_sessionmaker()() as db:
         count = db.scalar(select(func.count()).where(User.platform_role == "platform_super_admin"))
     assert count == 1
+
+
+def test_vapid_keygen_prints_a_fresh_p256_key_the_api_accepts(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from school_api.core.config import get_settings
+    from school_api.modules.notifications.channels import vapid_public_key
+
+    assert cli.main(["vapid-keygen"]) == 0
+    first = capsys.readouterr().out
+    assert cli.main(["vapid-keygen"]) == 0
+    assert capsys.readouterr().out != first
+    key = serialization.load_pem_private_key(first.encode(), password=None)
+    assert isinstance(key, ec.EllipticCurvePrivateKey)
+    assert isinstance(key.curve, ec.SECP256R1)
+    monkeypatch.setenv("SCHOOL_WEBPUSH_VAPID_PRIVATE_KEY", first)
+    get_settings.cache_clear()
+    try:
+        assert len(vapid_public_key(get_settings())) == 87  # 65 bytes, base64url, no padding
+    finally:
+        monkeypatch.delenv("SCHOOL_WEBPUSH_VAPID_PRIVATE_KEY")
+        get_settings.cache_clear()
+
+
+def test_worker_heartbeat_and_health_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import os
+    import threading
+
+    from school_api.core.config import get_settings
+    from school_api.db.session import get_sessionmaker
+    from school_api.modules.jobs import service as jobs
+
+    beat = tmp_path / "worker-heartbeat"
+    monkeypatch.setenv("SCHOOL_WORKER_HEARTBEAT_FILE", str(beat))
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["worker-health"]) == 1  # no heartbeat yet
+        stop = threading.Event()
+        loop = threading.Thread(
+            target=jobs.run_forever,
+            args=(get_sessionmaker(), stop),
+            kwargs={"poll_seconds": 0.05, "heartbeat": beat},
+        )
+        loop.start()
+        for _ in range(100):
+            if beat.exists():
+                break
+            stop.wait(0.05)
+        stop.set()
+        loop.join(timeout=5)
+        assert cli.main(["worker-health"]) == 0
+        old = beat.stat().st_mtime - 600
+        os.utime(beat, (old, old))
+        assert cli.main(["worker-health", "--max-age", "300"]) == 1
+        assert "last heartbeat" in capsys.readouterr().err
+    finally:
+        get_settings.cache_clear()
+
+
+def test_reset_credentials_recovers_a_locked_out_user(
+    client: TestClient, world: World, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from school_api.modules.audit.models import AuditEvent
+    from school_api.modules.identity.models import User
+    from tests.conftest import PASSWORD, auth
+
+    email = world.owner_a.email
+    old_token = login(client, email)
+    # The user has MFA on and has lost the authenticator: sign-in stops at the second step.
+    user = db.get(User, world.owner_a.id)
+    assert user is not None
+    user.mfa_totp_secret_enc = "lost-device-secret"
+    user.mfa_enabled_at = datetime.now(UTC)
+    db.commit()
+    r = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert r.status_code == 200 and r.json().get("access_token") is None
+
+    monkeypatch.setenv(cli.RESET_PASSWORD_ENV, "one-time-password-long")
+    assert cli.main(["reset-credentials", "--email", email.upper(), "--clear-mfa"]) == 0
+
+    # Every earlier session is signed out.
+    assert client.get("/api/v1/auth/me", headers=auth(old_token)).status_code == 401
+    # The one-time password works without MFA, and must be changed before anything else.
+    r = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "one-time-password-long"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["must_change_password"] is True
+    assert r.json()["user"]["mfa_enabled"] is False
+    db.expire_all()
+    event = db.scalar(select(AuditEvent).where(AuditEvent.action == "platform.credentials_reset"))
+    assert event is not None and event.target_id == str(world.owner_a.id)
+    assert "one-time-password-long" not in str(event.details)
+
+
+def test_reset_credentials_refuses_unknown_users_and_short_passwords(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(cli.RESET_PASSWORD_ENV, "one-time-password-long")
+    assert cli.main(["reset-credentials", "--email", "nobody@ops.example.com"]) == 1
+    assert cli.main(["reset-credentials", "--email", "not-an-email"]) == 1
+    monkeypatch.setenv(cli.RESET_PASSWORD_ENV, "short")
+    with pytest.raises(SystemExit):
+        cli.main(["reset-credentials", "--email", "root@ops.example.com"])

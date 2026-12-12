@@ -3,7 +3,7 @@
 
 Usage:
   pip-licenses --from=mixed --format=json > py.json
-  pnpm --dir apps/web licenses list --prod --json > node.json
+  pnpm licenses list --prod --json > node.json   # whole workspace: web, mobile, desktop, packages
   python3 scripts/check_licenses.py --python py.json --node node.json
 Exits non-zero if any production dependency has a license that is neither allowed nor an
 explicitly reviewed exception.
@@ -32,10 +32,16 @@ REVIEWED = {
     # Not copyleft: dual Apache-2.0 / BSD-3-Clause, but its classifiers add "Dual License".
     "python-dateutil": "Apache Software License",
 }
+# Reviewed copyleft exceptions by package-name prefix (platform-specific binaries of one tool).
+REVIEWED_PREFIX = {
+    # MPL-2.0 (file-level copyleft): the CSS compiler inside Expo's bundler (@expo/metro-config).
+    # It runs on the build machine only; nothing of it is in the Android or iOS app (D-89).
+    "lightningcss": "MPL-2.0",
+}
 IGNORED_PACKAGES = {"school-api", "pip-licenses", "prettytable", "wcwidth"}
 ALIASES = {
     "MIT License": "MIT", "Apache Software License": "Apache-2.0",
-    "Apache License 2.0": "Apache-2.0", "BSD License": "BSD-3-Clause",
+    "Apache License 2.0": "Apache-2.0", "Apache 2.0": "Apache-2.0", "BSD License": "BSD-3-Clause",
     "The Unlicense (Unlicense)": "Unlicense", "ISC License (ISCL)": "ISC",
     # defusedxml: the PSF License Agreement, an allowed permissive license.
     "PSFL": "PSF-2.0", "Python Software Foundation License": "PSF-2.0",
@@ -43,15 +49,27 @@ ALIASES = {
 
 
 def _ids(expr: str) -> list[list[str]]:
-    """Split 'A OR B' alternatives and '; '-separated classifier lists into SPDX ids."""
+    """Split 'A OR B' alternatives into lists of SPDX ids that must all be allowed: 'A AND B'
+    terms and '; '-separated classifier lists (pip-licenses' mixed format)."""
     alternatives = re.split(r"\s+OR\s+", expr.strip("() "))
-    return [[ALIASES.get(p.strip(), p.strip()) for p in alt.split(";") if p.strip()]
+    return [[_id(p) for p in re.split(r";|\s+AND\s+", alt) if p.strip("() ")]
             for alt in alternatives]
+
+
+def _id(term: str) -> str:
+    term = term.strip()
+    if term in ALIASES:
+        return ALIASES[term]
+    bare = term.strip("() ")
+    return ALIASES.get(bare, bare)
 
 
 def ok(name: str, expr: str) -> bool:
     if name in REVIEWED:
         return REVIEWED[name] in expr
+    for prefix, lic in REVIEWED_PREFIX.items():
+        if (name == prefix or name.startswith(prefix + "-")) and expr == lic:
+            return True
     return any(all(i in ALLOWED for i in alt) for alt in _ids(expr))
 
 

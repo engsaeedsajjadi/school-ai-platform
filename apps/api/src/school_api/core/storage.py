@@ -52,6 +52,11 @@ class ObjectStore:
         self._client = client
         self.bucket = bucket
 
+    @property
+    def client(self) -> "S3Client":
+        """The raw S3 client, for whole-bucket work such as backups."""
+        return self._client
+
     def ensure_bucket(self) -> None:
         try:
             try:

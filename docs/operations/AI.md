@@ -1,0 +1,92 @@
+# موتور هوش مصنوعی — راه‌اندازی و بهره‌برداری (فاز 9، ADR-0021)
+
+همه درخواست‌های AI از یک gateway می‌گذرند: دو جای chat (primary و fallback) و یک جای embedding. هر جا یک adapter و یک endpoint است؛ هیچ provider یا مدلی در کد ثابت نیست. بدون هیچ جای chat، قابلیت‌های AI پاسخ 503 `ai_unavailable` می‌دهند و بقیه سامانه بی‌تغییر کار می‌کند. بدون جای embedding، بازیابی فقط با full-text انجام می‌شود.
+
+```
+Tutor / Drafts / Essay ──▶ gateway.complete ──▶ سیاست tenant، سقف‌ها، cache، redaction (برای external)
+                                         └──▶ primary ──(خطای گذرا یا breaker باز)──▶ fallback ──▶ ai_requests (ledger)
+محتوای LMS (هر نسخه) ──▶ job ایندکس ──▶ استخراج متن، chunk، embedding ──▶ knowledge_chunks (pgvector + full-text)
+```
+
+## متغیرهای محیطی
+
+همه از environment یا secret manager خوانده می‌شوند. موارد **secret** را فقط در secret manager بگذارید. `<SLOT>` یکی از `PRIMARY`، `FALLBACK` و `EMBEDDING` است.
+
+| متغیر | پیش‌فرض | توضیح |
+|---|---|---|
+| `SCHOOL_AI_<SLOT>_KIND` | — (خاموش) | `openai` (هر API سازگار با OpenAI: Ollama، vLLM، llama.cpp، LocalAI، gateway ابری) یا `anthropic` (Claude با SDK رسمی؛ فقط برای chat). |
+| `SCHOOL_AI_<SLOT>_BASE_URL` | — | برای `openai` لازم است، مثلاً `http://ollama:11434/v1`. |
+| `SCHOOL_AI_<SLOT>_API_KEY` | — | **secret**. برای `anthropic` لازم است؛ برای سرور محلی بدون کلید خالی بماند. |
+| `SCHOOL_AI_<SLOT>_MODEL` | — | نام مدل نزد همان provider (لازم). |
+| `SCHOOL_AI_<SLOT>_EXTERNAL` | `true` | `false` فقط برای سروری که خود مدرسه اجرا می‌کند. provider بیرونی فقط وقتی استفاده می‌شود که سیاست سازمان «provider بیرونی» را روشن کرده باشد، و متن پیش از ارسال redaction می‌شود. |
+| `SCHOOL_AI_<SLOT>_PRICE_INPUT_PER_MTOK`، `..._OUTPUT_PER_MTOK` | `0` | قیمت هر میلیون توکن به دلار، برای ledger و بودجه ماهانه. |
+| `SCHOOL_AI_TIMEOUT_SECONDS` | `60` | زمان انتظار هر درخواست. روی CPU بدون GPU و چند کاربر هم‌زمان بیشتر بگذارید. |
+| `SCHOOL_AI_MAX_OUTPUT_TOKENS` | `4096` | سقف هر پاسخ. |
+| `SCHOOL_AI_ANTHROPIC_EFFORT` | `medium` | فقط Claude: `low`، `medium`، `high`. |
+| `SCHOOL_AI_ANTHROPIC_SERVER_FALLBACK` | `true` | فقط Claude: اگر طبقه‌بند ایمنی Anthropic درخواست را رد کند، خود API با مدل دیگر Claude دوباره پاسخ می‌دهد. |
+| `SCHOOL_AI_REQUESTS_PER_MINUTE_PER_USER` | `10` | سقف نرخ هر کاربر (429 `ai_rate_limited`). |
+| `SCHOOL_AI_CACHE_TTL_SECONDS` | `604800` | عمر cache پاسخ برای هر tenant؛ `0` خاموش. |
+| `SCHOOL_AI_BREAKER_FAILURES`، `SCHOOL_AI_BREAKER_COOLDOWN_SECONDS` | `3`، `60` | پس از این تعداد خطای گذرای پیاپی، آن provider برای مدت cooldown کنار گذاشته می‌شود (در هر process). |
+| `SCHOOL_AI_CHUNK_CHARS`، `SCHOOL_AI_RETRIEVAL_TOP_K` | `1200`، `4` | اندازه chunk و تعداد منبع در هر پاسخ. |
+| `SCHOOL_AI_INDEX_MAX_FILE_MB` | `20` | فایل بزرگ‌تر ایندکس نمی‌شود. |
+| `API_PROXY_TIMEOUT_MS` (وب) | `150000` | مهلت proxy وب تا API. **هنگام `next build` خوانده می‌شود**؛ باید از `SCHOOL_AI_TIMEOUT_SECONDS` بیشتر باشد، وگرنه پاسخ‌های کند با «socket hang up» قطع می‌شوند. |
+
+سیاست هر سازمان (روشن/خاموش، tutor، provider بیرونی، بستن در آزمون، سن نیاز به رضایت ولی، سهم روزانه توکن دانش‌آموز و کادر، بودجه ماهانه) در پایگاه داده است و مدیر سازمان آن را در «تنظیمات هوش مصنوعی» تغییر می‌دهد.
+
+## نمونه‌ها
+
+### مدل محلی با Ollama (بدون خروج داده)
+```sh
+docker run -d --name ollama -p 127.0.0.1:11434:11434 -v ollama:/root/.ollama ollama/ollama:0.13.5
+docker exec ollama ollama pull qwen2.5:7b          # chat؛ مدل را با سخت‌افزار خود انتخاب کنید
+docker exec ollama ollama pull nomic-embed-text     # embedding
+```
+```env
+SCHOOL_AI_PRIMARY_KIND=openai
+SCHOOL_AI_PRIMARY_BASE_URL=http://127.0.0.1:11434/v1
+SCHOOL_AI_PRIMARY_MODEL=qwen2.5:7b
+SCHOOL_AI_PRIMARY_EXTERNAL=false
+SCHOOL_AI_EMBEDDING_KIND=openai
+SCHOOL_AI_EMBEDDING_BASE_URL=http://127.0.0.1:11434/v1
+SCHOOL_AI_EMBEDDING_MODEL=nomic-embed-text
+SCHOOL_AI_EMBEDDING_EXTERNAL=false
+SCHOOL_AI_TIMEOUT_SECONDS=120
+```
+`scripts/ci-start-ollama.sh` همین را برای CI با دو مدل کوچک انجام می‌دهد. مدل 0.5B فقط برای آزمون مسیر است، نه برای کلاس واقعی.
+
+### Claude به‌عنوان fallback (یا primary)
+```env
+SCHOOL_AI_FALLBACK_KIND=anthropic
+SCHOOL_AI_FALLBACK_MODEL=claude-opus-5-5
+SCHOOL_AI_FALLBACK_API_KEY=   # فقط در secret manager
+SCHOOL_AI_FALLBACK_PRICE_INPUT_PER_MTOK=4
+SCHOOL_AI_FALLBACK_PRICE_OUTPUT_PER_MTOK=20
+```
+Claude یک provider بیرونی است؛ تا مدیر سازمان «provider بیرونی» را روشن نکند، هیچ متنی به آن فرستاده نمی‌شود. قیمت‌ها را از صفحه قیمت Anthropic به‌روز نگه دارید.
+
+## پایگاه داده
+- افزونه `vector` (pgvector) لازم است. image `pgvector/pgvector:1.0.0-pg18` در `docker-compose.yml` و CI است و `deploy/postgres/init/05-extensions.sh` افزونه را یک بار با نقش مالک می‌سازد. در PostgreSQL مدیریت‌شده، مدیر پایگاه داده یک بار `CREATE EXTENSION vector` را اجرا کند؛ migration `0014` پس از آن بدون دسترسی ویژه اجرا می‌شود.
+- جستجوی vector دقیق است (بدون index تقریبی). اگر یک tenant صدها هزار chunk پیدا کند، یک index `hnsw` روی `knowledge_chunks.embedding` اضافه کنید (فاز 13).
+- با عوض کردن مدل embedding، chunkهای قدیمی با مدل قبلی می‌مانند و در جستجوی vector شرکت نمی‌کنند تا دوباره ایندکس شوند: کادر محتوای هر مدرسه در «دستیار هوشمند معلم» ← «منابع معلم هوشمند» برای هر محتوا دکمه نمایه‌سازی دوباره دارد.
+
+## Worker
+ایندکس محتوا و اجرای پیش‌نویس‌ها روی صف PostgreSQL موجود (`school-api worker`) اجرا می‌شوند. پیش‌نویسی که پس از چند تلاش شکست بخورد `failed` می‌شود و معلم می‌تواند «دوباره» بزند.
+
+## کدهای خطا
+| کد | HTTP | معنا |
+|---|---|---|
+| `ai_unavailable` | 503 | هیچ provider قابل استفاده‌ای نیست: پیکربندی نشده، فقط external هست و سیاست اجازه نمی‌دهد، یا همه خطا دادند یا در breaker هستند (کد خطای هر provider در ledger). |
+| `ai_disabled` | 403 | سازمان AI را خاموش کرده. |
+| `ai_tutor_disabled`، `ai_tutor_not_for_role`، `ai_consent_required` | 403 | tutor خاموش است، کاربر دانش‌آموز ثبت‌نام‌شده یا معلم دارای کلاس نیست، یا رضایت ولی ثبت نشده. |
+| `ai_exam_in_progress` | 409 | دانش‌آموز آزمونی در جریان دارد. |
+| `ai_rate_limited` | 429 | سقف دقیقه‌ای (`Retry-After: 60`). |
+| `ai_daily_limit`، `ai_budget_exhausted` | 429 | سهم روزانه یا بودجه ماهانه تمام شده. |
+
+## عیب‌یابی
+- «socket hang up» در لاگ وب: `API_PROXY_TIMEOUT_MS` از زمان پاسخ مدل کمتر است؛ وب را دوباره build کنید.
+- پیش‌نویس‌ها `failed` با `bad_output`: مدل JSON معتبر نمی‌دهد. سرور باید `response_format: json_object` را بپذیرد (Ollama، vLLM و llama.cpp می‌پذیرند) یا مدل بزرگ‌تری انتخاب کنید.
+- tutor پاسخ «مطالب کلاس این را پوشش نمی‌دهد» می‌دهد: محتوای مرتبط منتشر نشده، برای کلاس دانش‌آموز نیست، یا هنوز ایندکس نشده (worker را بررسی کنید).
+- مصرف و خطاها: «تنظیمات هوش مصنوعی» ← «گزارش مصرف» (بدون متن پرسش‌ها). جزئیات هر خطا در جدول `ai_requests` (ستون‌های `status` و `error_code`).
+
+## آزمون کیفیت
+`apps/api/tests/data/ai_eval_fa.json` یک مجموعه ارزیابی فارسی است (۶ درس، ۹ پرسش، یکی با prompt injection). با `SCHOOL_TEST_OLLAMA_URL` (و اختیاری `SCHOOL_TEST_OLLAMA_CHAT_MODEL` و `..._EMBED_MODEL`) تست `test_persian_evaluation_set_on_a_real_model` آن را روی مدل واقعی اجرا و نرخ بازیابی درست (منبع اول = درس مورد انتظار)، نرخ پاسخ فارسی و نبود نشت prompt را اندازه می‌گیرد. برای سنجش مدل تولیدی، همین تست را با نشانی و نام آن مدل اجرا کنید و موارد را بیشتر کنید.

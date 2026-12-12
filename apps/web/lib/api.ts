@@ -329,6 +329,15 @@ async function refreshNow(): Promise<TokenResponse | null> {
     await sleep(250);
     res = await send("/auth/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } }, false);
   }
+  if (res.status === 409) {
+    // Still the old cookie: the response carrying the new one never arrived (the page was
+    // reloaded while a refresh was in flight). Ask the server to rotate the old one once.
+    res = await send(
+      "/auth/refresh",
+      { method: "POST", headers: { "X-Requested-With": "fetch", "X-Refresh-Recover": "1" } },
+      false,
+    );
+  }
   if (res.status === 401) {
     // Only a refused refresh cookie ends the session.
     setAccessToken(null);
@@ -1051,6 +1060,7 @@ export type Assignment = {
   late_until: string | null;
   max_score: string;
   rubric_id: string | null;
+  unit_id: string | null;
   published_at: string | null;
   created_by_user_id: string | null;
   attachments: StoredFile[];
@@ -1070,6 +1080,7 @@ export type AssignmentInput = {
   late_until: string | null;
   max_score: number | null;
   rubric_id: string | null;
+  unit_id: string | null;
   students: { student_user_id: string; note: string | null }[];
   groups: { name: string; student_user_ids: string[] }[];
 };
@@ -1272,6 +1283,7 @@ export type Question = {
   id: string;
   bank_id: string;
   category_id: string | null;
+  unit_id: string | null;
   kind: QuestionKind;
   prompt: string;
   data: QuestionData;
@@ -1293,6 +1305,7 @@ export type QuestionInput = {
   difficulty: Difficulty;
   tags: string[];
   category_id: string | null;
+  unit_id: string | null;
   explanation: string | null;
   image_id: string | null;
 };

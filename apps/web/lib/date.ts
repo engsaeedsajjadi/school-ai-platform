@@ -144,3 +144,20 @@ export function jalaliDayOfMonth(isoDate: string): string {
 export function formatClock(clock: string): string {
   return toPersianDigits(clock);
 }
+
+/** The calendar date ("YYYY-MM-DD", Gregorian) of an instant in the school's time zone. */
+export function isoDateIn(value: string | Date = new Date(), timeZone = DEFAULT_TIME_ZONE): string {
+  const parts = new Intl.DateTimeFormat("en-CA-u-ca-gregory-nu-latn", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(toDate(value));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** An ISO calendar date moved by whole days. */
+export function addDays(isoDate: string, days: number): string {
+  return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}

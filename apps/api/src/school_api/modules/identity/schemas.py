@@ -10,10 +10,16 @@ Locale = Literal["fa", "en"]
 Theme = Literal["system", "light", "dark"]
 
 
+ClientKind = Literal["web", "native"]
+
+
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: Email
     password: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
+    # "native": the mobile or desktop app. The refresh token comes back in the body (for the
+    # OS keystore) instead of a cookie, and refreshes only at /auth/native/refresh.
+    client: ClientKind = "web"
 
 
 class MembershipOut(BaseModel):
@@ -62,6 +68,14 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"  # noqa: S105  # OAuth token type, not a secret
     expires_in: int
     user: UserOut
+    # Native clients only; web clients get it as an httpOnly cookie.
+    refresh_token: str | None = None
+    refresh_expires_in: int | None = None
+
+
+class NativeRefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    refresh_token: Annotated[str, StringConstraints(min_length=1, max_length=512)]
 
 
 class MfaChallenge(BaseModel):
@@ -76,6 +90,7 @@ class MfaVerifyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mfa_token: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
     code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
+    client: ClientKind = "web"
 
 
 class TotpConfirm(BaseModel):

@@ -29,6 +29,7 @@ from school_api.modules.identity.schemas import (
     LoginRequest,
     MfaChallenge,
     MfaVerifyRequest,
+    NativeRefreshRequest,
     PasswordChange,
     TokenResponse,
     TotpConfirm,
@@ -40,6 +41,8 @@ from school_api.modules.identity.schemas import (
 router = APIRouter(prefix="/auth", tags=["auth"], responses=error_responses(401, 403, 429, 503))
 COOKIE_PATH = "/api/v1/auth"
 CSRF_HEADER = "X-Requested-With"
+# Sent by the web client only after a retry still met "superseded": see rotate_session.
+RECOVER_HEADER = "X-Refresh-Recover"
 
 
 def get_rate_limiter(settings: Settings = Depends(get_settings)) -> LoginRateLimiter:
@@ -80,6 +83,20 @@ def _token_response(
         expires_in=settings.access_token_ttl_seconds,
         user=service.user_out(db, user),
     )
+
+
+def _issue(
+    db: Session, settings: Settings, response: Response, user: User, issued: service.IssuedSession
+) -> TokenResponse:
+    """A web session gets its refresh token as a cookie; a native one in the body."""
+    out = _token_response(db, settings, user, issued.session)
+    if issued.session.client == "native":
+        out.refresh_token = issued.refresh_token
+        out.refresh_expires_in = settings.refresh_token_ttl_seconds
+        response.headers["Cache-Control"] = "no-store"
+    else:
+        _set_refresh_cookie(response, settings, issued.refresh_token)
+    return out
 
 
 def _require_csrf_header(value: str | None) -> None:
@@ -133,7 +150,9 @@ def login(
             mfa_token=issue_mfa_token(settings, user.id),
             expires_in=settings.mfa_challenge_ttl_seconds,
         )
-    issued = service.create_session(db, settings, user, request.headers.get("user-agent"))
+    issued = service.create_session(
+        db, settings, user, request.headers.get("user-agent"), client=body.client
+    )
     audit.record(
         db,
         "auth.login",
@@ -141,9 +160,9 @@ def login(
         actor_user_id=user.id,
         target_type="auth_session",
         target_id=issued.session.id,
+        details={"client": body.client},
     )
-    _set_refresh_cookie(response, settings, issued.refresh_token)
-    return _token_response(db, settings, user, issued.session)
+    return _issue(db, settings, response, user, issued)
 
 
 @router.post("/refresh", response_model=TokenResponse)
@@ -151,6 +170,7 @@ def refresh(
     request: Request,
     response: Response,
     x_requested_with: str | None = Header(default=None, alias=CSRF_HEADER),
+    x_refresh_recover: str | None = Header(default=None, alias=RECOVER_HEADER),
     db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
@@ -159,7 +179,9 @@ def refresh(
     if not token:
         raise unauthorized("No refresh session")
     try:
-        issued = service.rotate_session(db, token, settings.refresh_race_grace_seconds)
+        issued = service.rotate_session(
+            db, token, settings.refresh_race_grace_seconds, recover=x_refresh_recover == "1"
+        )
     except service.RefreshError as exc:
         if exc.reason == "superseded":
             # Another tab rotated this session a moment ago; its new cookie is already set
@@ -167,7 +189,7 @@ def refresh(
             raise AppError(
                 409, "refresh_superseded", "The session was just refreshed; retry"
             ) from None
-        if exc.reason in ("reuse_detected", "user_inactive"):
+        if exc.reason in ("reuse_detected", "user_inactive", "wrong_client"):
             audit.record(
                 db,
                 "auth.refresh",
@@ -187,8 +209,54 @@ def refresh(
         ) from None
     user = db.get(User, issued.session.user_id)
     assert user is not None  # noqa: S101  # rotate_session verified it
+    if issued.recovered:
+        audit.record(
+            db,
+            "auth.refresh",
+            "success",
+            actor_user_id=user.id,
+            target_type="auth_session",
+            target_id=issued.session.id,
+            details={"reason": "recovered_superseded"},
+        )
     _set_refresh_cookie(response, settings, issued.refresh_token)
     return _token_response(db, settings, user, issued.session)
+
+
+@router.post("/native/refresh", response_model=TokenResponse)
+def native_refresh(
+    body: NativeRefreshRequest,
+    response: Response,
+    db: Session = Depends(get_db, scope="function"),
+    settings: Settings = Depends(get_settings),
+) -> TokenResponse:
+    """Refresh for the mobile and desktop apps: the token comes in the body, so no cookie and
+    no CSRF header are involved. Rotation, reuse detection and the race grace are the same as
+    the web path; a web session's token is refused here."""
+    try:
+        issued = service.rotate_session(
+            db, body.refresh_token, settings.refresh_race_grace_seconds, client="native"
+        )
+    except service.RefreshError as exc:
+        if exc.reason == "superseded":
+            raise AppError(
+                409, "refresh_superseded", "The session was just refreshed; retry"
+            ) from None
+        if exc.reason in ("reuse_detected", "user_inactive", "wrong_client"):
+            audit.record(
+                db,
+                "auth.refresh",
+                "denied",
+                actor_user_id=exc.session.user_id if exc.session else None,
+                target_type="auth_session",
+                target_id=exc.session.id if exc.session else None,
+                details={"reason": exc.reason, "client": "native"},
+            )
+        db.commit()
+        raise unauthorized("Refresh session is not valid") from None
+    user = db.get(User, issued.session.user_id)
+    assert user is not None  # noqa: S101  # rotate_session verified it
+    return _issue(db, settings, response, user, issued)
 
 
 @router.post("/logout", status_code=204)
@@ -321,7 +389,7 @@ def mfa_verify(
         raise AppError(401, "invalid_code", "The code is not valid")
     limiter.succeeded(user_id)
     issued = service.create_session(
-        db, settings, user, request.headers.get("user-agent"), amr="pwd+totp"
+        db, settings, user, request.headers.get("user-agent"), amr="pwd+totp", client=body.client
     )
     audit.record(
         db,
@@ -330,10 +398,9 @@ def mfa_verify(
         actor_user_id=user.id,
         target_type="auth_session",
         target_id=issued.session.id,
-        details={"amr": "pwd+totp"},
+        details={"amr": "pwd+totp", "client": body.client},
     )
-    _set_refresh_cookie(response, settings, issued.refresh_token)
-    return _token_response(db, settings, user, issued.session)
+    return _issue(db, settings, response, user, issued)
 
 
 @router.post("/mfa/totp/setup", response_model=TotpSetup)

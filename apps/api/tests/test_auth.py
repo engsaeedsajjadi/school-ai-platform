@@ -166,6 +166,101 @@ def test_refresh_racing_a_rotation_is_told_to_retry(
     assert db.scalars(select(AuthSession)).one().revoked_at is None
 
 
+def test_refresh_whose_new_cookie_never_arrived_recovers_once(
+    client: TestClient, world: World, db: Session
+) -> None:
+    """The page was reloaded while a refresh was in flight: the server rotated, but the
+    response with the new cookie was dropped, so the browser still holds the old token. Its
+    retry meets "superseded"; asking to recover rotates that token once, within the grace."""
+    login(client, "owner@a.example.com")
+    first = client.cookies.get(COOKIE)
+    assert client.post("/api/v1/auth/refresh", headers=CSRF).status_code == 200
+    never_delivered = client.cookies.get(COOKIE)
+
+    use_cookie(client, first)
+    assert client.post("/api/v1/auth/refresh", headers=CSRF).status_code == 409
+    r = client.post("/api/v1/auth/refresh", headers={**CSRF, "X-Refresh-Recover": "1"})
+    assert r.status_code == 200
+    recovered = r.cookies.get(COOKIE)
+    assert recovered and recovered not in (first, never_delivered)
+    assert client.get("/api/v1/auth/me", headers=auth(r.json()["access_token"])).status_code == 200
+    event = db.scalars(
+        select(AuditEvent).where(
+            AuditEvent.action == "auth.refresh", AuditEvent.outcome == "success"
+        )
+    ).one()
+    assert event.details == {"reason": "recovered_superseded"}
+
+    # The old token is now spent: presenting it again is reuse and ends the session.
+    use_cookie(client, first)
+    r = client.post("/api/v1/auth/refresh", headers={**CSRF, "X-Refresh-Recover": "1"})
+    assert r.status_code == 401
+    session = db.scalars(select(AuthSession)).one()
+    db.refresh(session)
+    assert session.revoked_reason == "refresh_reuse_detected"
+
+
+def test_recover_does_not_revive_a_token_past_the_grace(
+    client: TestClient, world: World, db: Session
+) -> None:
+    login(client, "owner@a.example.com")
+    first = client.cookies.get(COOKIE)
+    assert client.post("/api/v1/auth/refresh", headers=CSRF).status_code == 200
+    session = db.scalars(select(AuthSession)).one()
+    session.rotated_at = datetime.now(UTC) - timedelta(minutes=5)
+    db.commit()
+
+    use_cookie(client, first)
+    r = client.post("/api/v1/auth/refresh", headers={**CSRF, "X-Refresh-Recover": "1"})
+    assert r.status_code == 401
+    db.refresh(session)
+    assert session.revoked_reason == "refresh_reuse_detected"
+
+
+def test_two_holders_cannot_keep_a_session_alive_by_trading_recoveries(
+    client: TestClient, world: World, db: Session
+) -> None:
+    """A thief recovers with a stolen just-superseded token; when the real user's client then
+    tries to recover too, that is the second recovery in a row and ends the session."""
+    login(client, "owner@a.example.com")
+    stolen = client.cookies.get(COOKIE)
+    assert client.post("/api/v1/auth/refresh", headers=CSRF).status_code == 200
+    users_token = client.cookies.get(COOKIE)
+
+    use_cookie(client, stolen)
+    r = client.post("/api/v1/auth/refresh", headers={**CSRF, "X-Refresh-Recover": "1"})
+    assert r.status_code == 200
+
+    use_cookie(client, users_token)
+    r = client.post("/api/v1/auth/refresh", headers={**CSRF, "X-Refresh-Recover": "1"})
+    assert r.status_code == 401
+    session = db.scalars(select(AuthSession)).one()
+    db.refresh(session)
+    assert session.revoked_reason == "refresh_reuse_detected"
+
+
+def test_a_normal_rotation_after_a_recovery_allows_a_later_recovery(
+    client: TestClient, world: World, db: Session
+) -> None:
+    def refresh(token: str | None, recover: bool = False) -> str | None:
+        use_cookie(client, token)
+        headers = {**CSRF, "X-Refresh-Recover": "1"} if recover else CSRF
+        r = client.post("/api/v1/auth/refresh", headers=headers)
+        assert r.status_code == 200, r.text
+        return r.cookies.get(COOKIE)
+
+    login(client, "owner@a.example.com")
+    first = client.cookies.get(COOKIE)
+    refresh(first)
+    recovered = refresh(first, recover=True)
+    # The page that recovered keeps working: an ordinary rotation clears the mark, so a later
+    # reload during a refresh can recover again.
+    held = refresh(recovered)
+    refresh(held)
+    assert refresh(held, recover=True)
+    assert db.scalars(select(AuthSession)).one().revoked_at is None
+
+
 def test_refresh_requires_csrf_header(client: TestClient, world: World) -> None:
     login(client, "owner@a.example.com")
     r = client.post("/api/v1/auth/refresh")

@@ -52,6 +52,10 @@ jobs:
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
+      # Real SMTP for the notification tests; they read what arrived from its HTTP API.
+      mailpit:
+        image: axllent/mailpit:v1.29
+        ports: ["1025:1025", "8025:8025"]
     defaults:
       run:
         working-directory: apps/api
@@ -60,9 +64,29 @@ jobs:
       - name: Start object storage (SeaweedFS S3 API)
         working-directory: .
         run: sh scripts/ci-start-seaweedfs.sh
+      - name: Start LiveKit (fresh random keys for this run only)
+        working-directory: .
+        run: |
+          key="ci$(openssl rand -hex 6)"
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          {
+            echo "LIVEKIT_URL=ws://127.0.0.1:7880"
+            echo "LIVEKIT_API_KEY=$key"
+            echo "LIVEKIT_API_SECRET=$secret"
+          } >> "$GITHUB_ENV"
+          export LIVEKIT_API_KEY="$key" LIVEKIT_API_SECRET="$secret"
+          export LIVEKIT_REDIS_ADDRESS=127.0.0.1:6379
+          LIVEKIT_WEBHOOK_URL=http://127.0.0.1:8765/api/v1/live/webhooks/livekit \
+            sh scripts/ci-start-livekit.sh
+          # Class recording: Egress records the room and uploads the MP4 to SeaweedFS.
+          sh scripts/ci-start-livekit-egress.sh
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
+      - name: Start a local model server (two small open models, for the live AI test)
+        working-directory: .
+        run: sh scripts/ci-start-ollama.sh
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -71,8 +95,13 @@ jobs:
       - run: uv run alembic upgrade head && uv run alembic check
       - run: uv run pytest
         env:
-          # Storage tests fail instead of skipping when the store is missing.
+          # Storage and LiveKit tests fail instead of skipping when the service is missing.
           SCHOOL_TEST_REQUIRE_STORAGE: "1"
+          SCHOOL_TEST_REQUIRE_LIVEKIT: "1"
+          SCHOOL_TEST_REQUIRE_EGRESS: "1"
+          SCHOOL_TEST_OLLAMA_URL: http://127.0.0.1:11434/v1
+          SCHOOL_TEST_OLLAMA_CHAT_MODEL: qwen2.5:0.5b
+          SCHOOL_TEST_OLLAMA_EMBED_MODEL: nomic-embed-text
 
   web:
     name: Web (lint, types, unit tests, build)
@@ -115,15 +144,56 @@ jobs:
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
+      # Mail the API sends during the browser tests lands here; the parent portal test reads it.
+      mailpit:
+        image: axllent/mailpit:v1.29
+        ports: ["1025:1025", "8025:8025"]
     env:
       SCHOOL_REDIS_URL: redis://localhost:6379/0
       SCHOOL_ENVIRONMENT: development
+      SCHOOL_SMTP_HOST: localhost
+      SCHOOL_SMTP_PORT: "1025"
+      SCHOOL_SMTP_SECURITY: none
+      SCHOOL_SMTP_FROM: no-reply@school.example.com
+      SCHOOL_PUBLIC_WEB_URL: http://localhost:3000
+      E2E_MAILPIT_URL: http://localhost:8025
       E2E_ADMIN_EMAIL: e2e-admin@example.com
       E2E_ADMIN_PASSWORD: e2e-admin-password-ci-only
+      # Plans, limits and bank transfer run for real; the global setup clears the default plan
+      # so the other specs are not held to the Free plan. No payment gateway key is used.
+      SCHOOL_BILLING_MODE: saas
+      E2E_BILLING: "1"
+      # The AI engine talks to a local open model; no external AI service or key is used.
+      E2E_AI: "1"
+      SCHOOL_AI_TIMEOUT_SECONDS: "120"
+      SCHOOL_AI_PRIMARY_KIND: openai
+      SCHOOL_AI_PRIMARY_BASE_URL: http://127.0.0.1:11434/v1
+      SCHOOL_AI_PRIMARY_MODEL: qwen2.5:0.5b
+      SCHOOL_AI_PRIMARY_EXTERNAL: "false"
+      SCHOOL_AI_EMBEDDING_KIND: openai
+      SCHOOL_AI_EMBEDDING_BASE_URL: http://127.0.0.1:11434/v1
+      SCHOOL_AI_EMBEDDING_MODEL: nomic-embed-text
+      SCHOOL_AI_EMBEDDING_EXTERNAL: "false"
     steps:
       - uses: actions/checkout@v7
       - name: Start object storage (SeaweedFS S3 API)
         run: sh scripts/ci-start-seaweedfs.sh
+      - name: Start LiveKit (fresh random keys for this run only; room events go to the API)
+        run: |
+          key="ci$(openssl rand -hex 6)"
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          {
+            echo "LIVEKIT_URL=ws://127.0.0.1:7880"
+            echo "LIVEKIT_API_KEY=$key"
+            echo "LIVEKIT_API_SECRET=$secret"
+            echo "E2E_LIVEKIT=1"
+          } >> "$GITHUB_ENV"
+          LIVEKIT_API_KEY="$key" LIVEKIT_API_SECRET="$secret" \
+            LIVEKIT_WEBHOOK_URL=http://127.0.0.1:8000/api/v1/live/webhooks/livekit \
+            sh scripts/ci-start-livekit.sh
+      - name: Start a local model server (two small open models)
+        run: sh scripts/ci-start-ollama.sh
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
@@ -163,6 +233,11 @@ jobs:
           SCHOOL_DATABASE_URL: postgresql+psycopg://school_app:school_app_ci_only@localhost:5432/school_test
         run: nohup uv run --no-dev school-api worker > /tmp/worker.log 2>&1 &
       - run: pnpm install --frozen-lockfile
+      - name: Shared API client against the real API (the native apps' calls, ADR-0023)
+        run: pnpm --filter @school/api-client test
+        env:
+          SCHOOL_TEST_API_URL: http://localhost:8000
+          REQUIRE_LIVE: "1"
       - name: Build and start web
         run: |
           pnpm --filter @school/web build
@@ -171,11 +246,24 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           API_INTERNAL_URL: http://localhost:8000
+          # The page's Content-Security-Policy lets the live class reach this LiveKit server.
+          CSP_MEDIA_ORIGINS: ws://127.0.0.1:7880
       - run: pnpm --filter @school/web exec playwright install --with-deps chromium
       - run: pnpm --filter @school/web test:e2e
       - name: Service logs
         if: failure()
-        run: tail -n 200 /tmp/api.log /tmp/worker.log /tmp/web.log
+        run: |
+          tail -n 200 /tmp/api.log /tmp/worker.log /tmp/web.log
+          docker logs --tail 200 livekit || true
+          docker logs --tail 100 ollama || true
+      - name: Keep the Playwright traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: apps/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
   supply-chain:
     name: Supply chain (licenses, vulnerabilities, secrets)
@@ -202,8 +290,9 @@ jobs:
           uv venv /tmp/prodenv
           uv pip install --python /tmp/prodenv/bin/python -r /tmp/req-prod.txt pip-licenses==6.0.1
           /tmp/prodenv/bin/pip-licenses --from=mixed --format=json > /tmp/py-licenses.json
-          cd ../web && pnpm licenses list --prod --json > /tmp/node-licenses.json
-          cd ../.. && python3 scripts/check_licenses.py --python /tmp/py-licenses.json --node /tmp/node-licenses.json
+          # The whole pnpm workspace: web, mobile, desktop and the shared packages.
+          cd ../.. && pnpm licenses list --prod --json > /tmp/node-licenses.json
+          python3 scripts/check_licenses.py --python /tmp/py-licenses.json --node /tmp/node-licenses.json
       - name: Python vulnerability audit
         working-directory: apps/api
         run: |
@@ -217,3 +306,50 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tgz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
           /tmp/gitleaks git --no-banner --redact -v .
+
+  production:
+    name: Production images and stack (build, scan, smoke, backup and restore)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the API and web images
+        run: |
+          docker build -t school-api:local apps/api
+          # The LiveKit origin CI's live-class E2E uses; production passes its own.
+          docker build -t school-web:local -f apps/web/Dockerfile \
+            --build-arg CSP_MEDIA_ORIGINS=ws://127.0.0.1:7880 .
+      - name: Scan the images (fixed HIGH and CRITICAL vulnerabilities fail the job)
+        run: |
+          for image in school-api:local school-web:local; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.77.0 image --quiet --skip-version-check --scanners vuln \
+              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done
+      - name: Software bill of materials (CycloneDX, every OS and language package in each image)
+        run: |
+          mkdir -p sbom
+          for image in school-api school-web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/sbom:/out" \
+              aquasec/trivy:0.77.0 image --quiet --skip-version-check --format cyclonedx \
+              --output "/out/$image.cdx.json" "$image:local"
+            test -s "sbom/$image.cdx.json"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: sbom/
+          retention-days: 90
+      - name: Operations scripts (shellcheck)
+        run: |
+          docker run --rm -v "$PWD/scripts:/s:ro" koalaman/shellcheck:v0.12.0 \
+            /s/backup.sh /s/backup-cron.sh /s/restore.sh /s/deploy.sh /s/rollback.sh /s/verify-stack.sh /s/prod-smoke.sh
+      - name: Alert rules and routing (promtool, amtool)
+        run: |
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
+            prom/prometheus:v3.8.0 check rules /m/alerts.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
+            prom/prometheus:v3.8.0 test rules /m/alerts.test.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint amtool \
+            prom/alertmanager:v0.35.1 check-config /m/alertmanager.yml
+      - name: Production stack, then backup, wipe and restore
+        run: scripts/prod-smoke.sh
