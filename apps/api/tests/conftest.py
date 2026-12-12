@@ -68,6 +68,7 @@ TABLES = (
     "unit_prerequisites, "
     "ai_cache, ai_messages, ai_conversations, ai_drafts, ai_requests, "
     "knowledge_chunks, knowledge_sources, ai_policies, "
+    "safety_reports, counseling_notes, "
     "conversation_messages, conversations, guardian_link_requests, attendance_records, "
     "notification_deliveries, notifications, notification_preferences, push_subscriptions, "
     "push_devices, "

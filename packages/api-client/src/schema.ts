@@ -2353,6 +2353,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/my-safety-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Reports */
+        get: operations["my_reports_api_v1_tenants__tenant_id__my_safety_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/my-timetable": {
         parameters: {
             query?: never;
@@ -2698,6 +2715,23 @@ export interface paths {
         get: operations["overview_api_v1_tenants__tenant_id__reports_overview_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/safety-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** File Report */
+        post: operations["file_report_api_v1_tenants__tenant_id__safety_reports_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4399,6 +4433,40 @@ export interface paths {
         patch: operations["update_rubric_api_v1_tenants__tenant_id__schools__school_id__rubrics__rubric_id__patch"];
         trace?: never;
     };
+    "/api/v1/tenants/{tenant_id}/schools/{school_id}/safety-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** School Reports */
+        get: operations["school_reports_api_v1_tenants__tenant_id__schools__school_id__safety_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/schools/{school_id}/safety-reports/{report_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_v1_tenants__tenant_id__schools__school_id__safety_reports__report_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenants/{tenant_id}/schools/{school_id}/schedules": {
         parameters: {
             query?: never;
@@ -4469,6 +4537,24 @@ export interface paths {
         post?: never;
         /** Delete Entry */
         delete: operations["delete_entry_api_v1_tenants__tenant_id__schools__school_id__schedules__schedule_id__entries__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/schools/{school_id}/students/{student_user_id}/counseling-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notes */
+        get: operations["list_notes_api_v1_tenants__tenant_id__schools__school_id__students__student_user_id__counseling_notes_get"];
+        put?: never;
+        /** Add Note */
+        post: operations["add_note_api_v1_tenants__tenant_id__schools__school_id__students__student_user_id__counseling_notes_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5368,7 +5454,7 @@ export interface components {
             /** Full */
             full: boolean;
             /** Notes */
-            notes: components["schemas"]["NoteOut"][];
+            notes: components["schemas"]["school_api__modules__lms__schemas__NoteOut"][];
             /** Path Ids */
             path_ids: string[];
             /** Paths */
@@ -8467,6 +8553,41 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** MyReportOut */
+        MyReportOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "bullying" | "harassment" | "inappropriate_content" | "unknown_contact" | "wellbeing_concern" | "other";
+            /**
+             * Context
+             * @enum {string}
+             */
+            context: "live_class" | "conversation" | "ai_tutor" | "content" | "school" | "other";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Handled At */
+            handled_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * School Id
+             * Format: uuid
+             */
+            school_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_review" | "resolved" | "dismissed";
+        };
         /** MySubmission */
         MySubmission: {
             /**
@@ -8556,6 +8677,13 @@ export interface components {
             /** Refresh Token */
             refresh_token: string;
         };
+        /** NoteCreate */
+        NoteCreate: {
+            /** Body */
+            body: string;
+            /** Follow Up On */
+            follow_up_on?: string | null;
+        };
         /** NoteOp */
         NoteOp: {
             /** Base Version */
@@ -8582,20 +8710,6 @@ export interface components {
              * Format: uuid
              */
             op_id: string;
-        };
-        /** NoteOut */
-        NoteOut: {
-            /** Body */
-            body: string;
-            /**
-             * Content Id
-             * Format: uuid
-             */
-            content_id: string;
-            /** Row Version */
-            row_version: number;
-            /** Updated At */
-            updated_at: string | null;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -10031,74 +10145,40 @@ export interface components {
             /** Subject Name */
             subject_name: string;
         };
-        /** ReportOut */
-        ReportOut: {
-            /** Arr */
-            arr: {
-                [key: string]: number;
-            };
-            /** Churn */
-            churn: {
-                [key: string]: unknown;
-            };
-            /** Costs By Month */
-            costs_by_month: {
-                [key: string]: unknown;
-            }[];
+        /** ReportCreate */
+        ReportCreate: {
             /**
-             * End
-             * Format: date-time
+             * Category
+             * @enum {string}
              */
-            end: string;
-            /** Leads */
-            leads: {
-                [key: string]: unknown;
-            };
-            /** Mrr */
-            mrr: {
-                [key: string]: number;
-            };
-            /** Open Debt */
-            open_debt: {
-                [key: string]: number;
-            };
-            /** Renewal */
-            renewal: {
-                [key: string]: unknown;
-            };
-            /** Revenue By Month */
-            revenue_by_month: {
-                [key: string]: unknown;
-            }[];
-            /** Revenue By Tenant */
-            revenue_by_tenant: {
-                [key: string]: unknown;
-            }[];
-            /** Revenue By Year */
-            revenue_by_year: {
-                [key: string]: unknown;
-            }[];
+            category: "bullying" | "harassment" | "inappropriate_content" | "unknown_contact" | "wellbeing_concern" | "other";
             /**
-             * Start
-             * Format: date-time
+             * Context
+             * @default other
+             * @enum {string}
              */
-            start: string;
-            /** Subscriptions By Plan */
-            subscriptions_by_plan: {
-                [key: string]: unknown;
-            }[];
-            /** Subscriptions By Status */
-            subscriptions_by_status: {
-                [key: string]: number;
-            };
-            /** Trial Conversion */
-            trial_conversion: {
-                [key: string]: unknown;
-            };
-            /** Usage By Tenant */
-            usage_by_tenant: {
-                [key: string]: unknown;
-            }[];
+            context?: "live_class" | "conversation" | "ai_tutor" | "content" | "school" | "other";
+            /** Context Ref */
+            context_ref?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * School Id
+             * Format: uuid
+             */
+            school_id: string;
+            /** Subject User Id */
+            subject_user_id?: string | null;
+        };
+        /** ReportDecision */
+        ReportDecision: {
+            /** Resolution */
+            resolution?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_review" | "resolved" | "dismissed";
         };
         /** ReportRow */
         ReportRow: {
@@ -10789,7 +10869,7 @@ export interface components {
             duplicate?: boolean;
             /** Error */
             error?: string | null;
-            note?: components["schemas"]["NoteOut"] | null;
+            note?: components["schemas"]["school_api__modules__lms__schemas__NoteOut"] | null;
             /**
              * Op Id
              * Format: uuid
@@ -11589,6 +11669,75 @@ export interface components {
             /** Website */
             website?: string | null;
         };
+        /** ReportOut */
+        school_api__modules__billing__schemas__ReportOut: {
+            /** Arr */
+            arr: {
+                [key: string]: number;
+            };
+            /** Churn */
+            churn: {
+                [key: string]: unknown;
+            };
+            /** Costs By Month */
+            costs_by_month: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Leads */
+            leads: {
+                [key: string]: unknown;
+            };
+            /** Mrr */
+            mrr: {
+                [key: string]: number;
+            };
+            /** Open Debt */
+            open_debt: {
+                [key: string]: number;
+            };
+            /** Renewal */
+            renewal: {
+                [key: string]: unknown;
+            };
+            /** Revenue By Month */
+            revenue_by_month: {
+                [key: string]: unknown;
+            }[];
+            /** Revenue By Tenant */
+            revenue_by_tenant: {
+                [key: string]: unknown;
+            }[];
+            /** Revenue By Year */
+            revenue_by_year: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Subscriptions By Plan */
+            subscriptions_by_plan: {
+                [key: string]: unknown;
+            }[];
+            /** Subscriptions By Status */
+            subscriptions_by_status: {
+                [key: string]: number;
+            };
+            /** Trial Conversion */
+            trial_conversion: {
+                [key: string]: unknown;
+            };
+            /** Usage By Tenant */
+            usage_by_tenant: {
+                [key: string]: unknown;
+            }[];
+        };
         /** CancelIn */
         school_api__modules__live__schemas__CancelIn: {
             /** Reason */
@@ -11642,6 +11791,20 @@ export interface components {
              * @enum {string}
              */
             sender_role: "host" | "moderator" | "student";
+        };
+        /** NoteOut */
+        school_api__modules__lms__schemas__NoteOut: {
+            /** Body */
+            body: string;
+            /**
+             * Content Id
+             * Format: uuid
+             */
+            content_id: string;
+            /** Row Version */
+            row_version: number;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** ProgressOut */
         school_api__modules__lms__schemas__ProgressOut: {
@@ -11820,6 +11983,89 @@ export interface components {
              * @default 0
              */
             unenrolled_students?: number;
+        };
+        /** NoteOut */
+        school_api__modules__safeguarding__schemas__NoteOut: {
+            /** Author Name */
+            author_name: string;
+            /**
+             * Author User Id
+             * Format: uuid
+             */
+            author_user_id: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Follow Up On */
+            follow_up_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Student User Id
+             * Format: uuid
+             */
+            student_user_id: string;
+        };
+        /** ReportOut */
+        school_api__modules__safeguarding__schemas__ReportOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "bullying" | "harassment" | "inappropriate_content" | "unknown_contact" | "wellbeing_concern" | "other";
+            /**
+             * Context
+             * @enum {string}
+             */
+            context: "live_class" | "conversation" | "ai_tutor" | "content" | "school" | "other";
+            /** Context Ref */
+            context_ref: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Handled At */
+            handled_at: string | null;
+            /** Handled By User Id */
+            handled_by_user_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reporter Name */
+            reporter_name: string;
+            /**
+             * Reporter User Id
+             * Format: uuid
+             */
+            reporter_user_id: string;
+            /** Resolution */
+            resolution: string | null;
+            /**
+             * School Id
+             * Format: uuid
+             */
+            school_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_review" | "resolved" | "dismissed";
+            /** Subject Name */
+            subject_name: string | null;
+            /** Subject User Id */
+            subject_user_id: string | null;
         };
     };
     responses: never;
@@ -14163,7 +14409,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReportOut"];
+                    "application/json": components["schemas"]["school_api__modules__billing__schemas__ReportOut"];
                 };
             };
             /** @description Unauthorized */
@@ -24440,6 +24686,91 @@ export interface operations {
             };
         };
     };
+    my_reports_api_v1_tenants__tenant_id__my_safety_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReportOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     my_timetable_api_v1_tenants__tenant_id__my_timetable_get: {
         parameters: {
             query?: {
@@ -26663,6 +26994,95 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    file_report_api_v1_tenants__tenant_id__safety_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38324,6 +38744,185 @@ export interface operations {
             };
         };
     };
+    school_reports_api_v1_tenants__tenant_id__schools__school_id__safety_reports_get: {
+        parameters: {
+            query?: {
+                status?: ("open" | "in_review" | "resolved" | "dismissed") | null;
+            };
+            header?: never;
+            path: {
+                school_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["school_api__modules__safeguarding__schemas__ReportOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    decide_api_v1_tenants__tenant_id__schools__school_id__safety_reports__report_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                school_id: string;
+                report_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["school_api__modules__safeguarding__schemas__ReportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_schedules_api_v1_tenants__tenant_id__schools__school_id__schedules_get: {
         parameters: {
             query?: {
@@ -38861,6 +39460,184 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_notes_api_v1_tenants__tenant_id__schools__school_id__students__student_user_id__counseling_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                school_id: string;
+                student_user_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["school_api__modules__safeguarding__schemas__NoteOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    add_note_api_v1_tenants__tenant_id__schools__school_id__students__student_user_id__counseling_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                school_id: string;
+                student_user_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["school_api__modules__safeguarding__schemas__NoteOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -50,6 +50,7 @@ import { ConversationsSection, LinkReviewSection, MyLinkRequestsSection } from "
 import { MyTimetableSection, PlanningSection } from "./PlanningSection";
 import { ProfilePanel } from "./ProfilePanel";
 import { ReportsSection } from "./ReportsSection";
+import { CounselingSection, SafeguardingQueueSection, SafetyReportSection } from "./SafeguardingSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
@@ -150,6 +151,9 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
         <ConversationsSection tenantId={tenantId} />
       ) : null}
       {a.roles.includes("student") ? <MyAttendanceSection tenantId={tenantId} /> : null}
+      {a.via_support_grant ? null : <SafetyReportSection tenantId={tenantId} schools={schoolList} />}
+      {can("safeguarding.manage") && !a.via_support_grant ? <SafeguardingQueueSection tenantId={tenantId} schools={schoolList} /> : null}
+      {can("counseling.notes") && !a.via_support_grant ? <CounselingSection tenantId={tenantId} schools={schoolList} /> : null}
       {can("reports.read") ? <ReportsSection tenantId={tenantId} /> : null}
       <SchoolsSection
         tenantId={tenantId}

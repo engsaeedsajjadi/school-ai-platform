@@ -118,6 +118,7 @@ from school_api.modules.planning.models import (
 )
 from school_api.modules.portal.models import Conversation, ConversationMessage, GuardianLinkRequest
 from school_api.modules.profiles.models import StudentProfile, TeacherProfile
+from school_api.modules.safeguarding.models import CounselingNote, SafetyReport
 from school_api.modules.tenancy.models import (
     ConsentRecord,
     GuardianStudentRelation,
@@ -159,6 +160,7 @@ __all__ = [
     "Conversation",
     "ConversationMessage",
     "CostEntry",
+    "CounselingNote",
     "Course",
     "CurriculumUnit",
     "Enrollment",
@@ -221,6 +223,7 @@ __all__ = [
     "ReviewLog",
     "Rubric",
     "RubricCriterion",
+    "SafetyReport",
     "Schedule",
     "ScheduleEntry",
     "School",
