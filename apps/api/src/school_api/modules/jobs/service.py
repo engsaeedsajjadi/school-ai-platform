@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy import and_, or_, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from school_api.core.context import correlation_id_var, get_correlation_id
 from school_api.db.context import set_tenant
 from school_api.modules.jobs.models import BackgroundJob
 
@@ -53,7 +54,9 @@ def enqueue(
     """Queue a job; with run_after it is not picked up before that time."""
     if kind not in HANDLERS:
         raise ValueError(f"no handler for job kind {kind}")
-    job = BackgroundJob(tenant_id=tenant_id, kind=kind, payload=payload)
+    job = BackgroundJob(
+        tenant_id=tenant_id, kind=kind, payload=payload, correlation_id=get_correlation_id()
+    )
     if run_after is not None:
         job.run_after = run_after
     db.add(job)
@@ -126,6 +129,9 @@ def run_one(make_session: sessionmaker[Session], worker_id: str | None = None) -
     if job is None:
         return False
     handler = HANDLERS.get(job.kind)
+    # Run under the id of the request that queued the job (or a fresh one), so its logs, its
+    # audit entries and any job it queues in turn carry the same trace.
+    trace = correlation_id_var.set(job.correlation_id or uuid.uuid4().hex)
     try:
         if handler is None:
             raise LookupError(f"no handler for job kind {job.kind}")
@@ -148,6 +154,8 @@ def run_one(make_session: sessionmaker[Session], worker_id: str | None = None) -
             exc_info=True,
         )
         _finish_failed(make_session, job, exc)
+    finally:
+        correlation_id_var.reset(trace)
     return True
 
 

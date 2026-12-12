@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from school_api.core.context import correlation_id_var, get_correlation_id
 from school_api.core.phone import normalize_phone
 from school_api.db.context import set_tenant
 from school_api.db.session import get_sessionmaker
@@ -513,3 +514,30 @@ def test_jobs_and_imports_are_tenant_isolated(
     with get_sessionmaker()() as s:
         set_tenant(s, world.tenant_a.id)
         assert s.scalar(select(func.count()).select_from(ImportBatch)) == 1
+
+
+def test_a_job_runs_under_the_correlation_id_of_the_request_that_queued_it(
+    world: World,
+) -> None:
+    seen: list[str | None] = []
+
+    def run(db: Session, payload: dict[str, Any]) -> None:
+        seen.append(get_correlation_id())
+
+    jobs.register("test.trace", jobs.JobHandler(run))
+    try:
+        token = correlation_id_var.set("req-trace-0001")
+        try:
+            traced = _enqueue(world, "test.trace")
+        finally:
+            correlation_id_var.reset(token)
+        untraced = _enqueue(world, "test.trace")  # queued outside any request
+        with AdminSession() as s:
+            assert s.get(BackgroundJob, traced).correlation_id == "req-trace-0001"  # type: ignore[union-attr]
+            assert s.get(BackgroundJob, untraced).correlation_id is None  # type: ignore[union-attr]
+        assert work() == 2
+    finally:
+        jobs.HANDLERS.pop("test.trace", None)
+    assert seen[0] == "req-trace-0001"
+    assert seen[1] is not None and len(seen[1]) == 32  # a fresh id of its own, not None
+    assert get_correlation_id() is None  # the worker does not leak the job's id
