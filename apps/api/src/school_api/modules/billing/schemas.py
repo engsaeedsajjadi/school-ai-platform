@@ -157,6 +157,7 @@ class BillingOverview(BaseModel):
     usage: list[UsageLine]
     open_invoices: list[InvoiceOut]
     providers: list[str]
+    bank_transfer: bool
     seller_name: str
     support_email: str
 

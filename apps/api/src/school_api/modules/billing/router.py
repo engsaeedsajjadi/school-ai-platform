@@ -231,6 +231,7 @@ def overview(
         usage=_usage(db, tid, eff.plan if settings.billing_mode == "saas" else None),
         open_invoices=[InvoiceOut.model_validate(i) for i in invoices],
         providers=[p for p in enabled if p != "manual" and gateways.configured(settings, p)],
+        bank_transfer="manual" in enabled,
         seller_name=billing_settings.get(db, "seller_name"),
         support_email=billing_settings.get(db, "support_email"),
     )

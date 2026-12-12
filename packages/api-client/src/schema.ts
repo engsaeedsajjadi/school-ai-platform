@@ -5133,6 +5133,8 @@ export interface components {
         };
         /** BillingOverview */
         BillingOverview: {
+            /** Bank Transfer */
+            bank_transfer: boolean;
             /**
              * Mode
              * @enum {string}

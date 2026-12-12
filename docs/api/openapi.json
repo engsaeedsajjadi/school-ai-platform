@@ -1493,6 +1493,10 @@
       },
       "BillingOverview": {
         "properties": {
+          "bank_transfer": {
+            "title": "Bank Transfer",
+            "type": "boolean"
+          },
           "mode": {
             "enum": [
               "off",
@@ -1574,6 +1578,7 @@
           "usage",
           "open_invoices",
           "providers",
+          "bank_transfer",
           "seller_name",
           "support_email"
         ],

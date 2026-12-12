@@ -780,6 +780,7 @@ def test_card_checkout_and_the_signed_stripe_webhook(
     inv = r.json()["invoice"]
     ov = client.get(tb(tid), headers=bill.owner_a).json()
     assert set(ov["providers"]) == {"stripe", "zarinpal"}
+    assert ov["bank_transfer"] is True
     r = client.post(
         tb(tid, f"/invoices/{inv['id']}/checkout"),
         json={"provider": "stripe"},
