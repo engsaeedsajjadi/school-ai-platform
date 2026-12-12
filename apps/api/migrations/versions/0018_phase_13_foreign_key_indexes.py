@@ -6,9 +6,10 @@ covers the key's own column(s); the tenant scope columns are left out when the k
 selective column.
 
 The indexes are built with CREATE INDEX CONCURRENTLY, outside a transaction, so a database that
-already holds data keeps taking writes while they build. If a build is interrupted, PostgreSQL
-leaves an INVALID index behind: drop it (DROP INDEX CONCURRENTLY <name>) and run the upgrade
-again.
+already holds data keeps taking writes while they build. Because of that, an interrupted upgrade
+or downgrade leaves some indexes done and the revision unchanged; both steps can simply be run
+again. The upgrade first drops any INVALID index of these names that an interrupted build left
+behind, then builds only the ones that are missing; the downgrade drops only those that exist.
 
 Revision ID: 0018
 Revises: 0017
@@ -17,6 +18,7 @@ Create Date: 2026-12-12
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0018"
@@ -302,12 +304,24 @@ INDEXES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 
 
 def upgrade() -> None:
+    names = [name for name, _, _ in INDEXES]
     with op.get_context().autocommit_block():
+        invalid = op.get_bind().execute(
+            sa.text(
+                "SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                "WHERE NOT i.indisvalid AND c.relname = ANY(:names)"
+            ),
+            {"names": names},
+        )
+        for (name,) in invalid.all():
+            op.execute(sa.text(f'DROP INDEX CONCURRENTLY IF EXISTS "{name}"'))
         for name, table, columns in INDEXES:
-            op.create_index(name, table, list(columns), postgresql_concurrently=True)
+            op.create_index(
+                name, table, list(columns), postgresql_concurrently=True, if_not_exists=True
+            )
 
 
 def downgrade() -> None:
     with op.get_context().autocommit_block():
         for name, table, _ in reversed(INDEXES):
-            op.drop_index(name, table_name=table, postgresql_concurrently=True)
+            op.drop_index(name, table_name=table, postgresql_concurrently=True, if_exists=True)

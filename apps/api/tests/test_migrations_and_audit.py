@@ -4,6 +4,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -65,7 +66,43 @@ def test_downgrade_and_upgrade_roundtrip() -> None:
     command.upgrade(cfg, "head")
     _ensure_app_role()  # tables were re-created: grant the app role again
     with get_engine().connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0018"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0019"
+
+
+def test_the_index_migration_can_be_run_again_after_an_interruption() -> None:
+    """0018 builds and drops indexes outside a transaction, so an interrupted run leaves some
+    done and the revision unchanged. Running the step again must finish the job."""
+    from tests.conftest import admin_engine
+
+    cfg = alembic_config()
+    m0018 = ScriptDirectory.from_config(cfg).get_revision("0018").module
+    (done, done_table, done_cols), (bad, bad_table, bad_cols) = m0018.INDEXES[:2]
+    try:
+        # A downgrade that stopped half-way: one index is already gone, the revision is 0019.
+        with admin_engine.begin() as conn:
+            conn.execute(text(f'DROP INDEX "{done}"'))
+        command.downgrade(cfg, "0017")
+        # An upgrade that stopped half-way: one index built, one left INVALID by a failed build.
+        with admin_engine.begin() as conn:
+            conn.execute(text(f'CREATE INDEX "{done}" ON {done_table} ({", ".join(done_cols)})'))
+            conn.execute(text(f'CREATE INDEX "{bad}" ON {bad_table} ({", ".join(bad_cols)})'))
+            conn.execute(
+                text(
+                    "UPDATE pg_index SET indisvalid = false WHERE indexrelid = CAST(:n AS regclass)"
+                ),
+                {"n": bad},
+            )
+    finally:
+        command.upgrade(cfg, "head")
+    with admin_engine.connect() as conn:
+        valid = conn.execute(
+            text(
+                "SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                "WHERE i.indisvalid AND c.relname = ANY(:names)"
+            ),
+            {"names": [name for name, _, _ in m0018.INDEXES]},
+        ).scalar()
+    assert valid == len(m0018.INDEXES)
 
 
 def test_upgrade_backfills_school_for_v1_school_roles() -> None:
