@@ -2,11 +2,11 @@
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
 Branch فاز جاری: `feat/phase-11-mobile-desktop` (روی `feat/phase-10-adaptive-learning`، PR #12، روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 (موبایل و دسکتاپ) TESTING در PR فاز 11 تا نتیجه ساخت‌های بومی در CI؛ فاز بعدی: **12 — تجاری‌سازی و SaaS**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز بعدی: **12 — تجاری‌سازی و SaaS**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
 
 ## فاز 11 — اپلیکیشن موبایل و دسکتاپ (Mobile & Desktop)
 
-**وضعیت: TESTING** (محیط توسعه Claude، 2026-12-12). هر چه این محیط می‌توانست اجرا کند اجرا شد و پاس شد؛ ساخت Android، iOS، ویندوز و macOS در CI (`native.yml`) اجرا می‌شود و تا نتیجه آن معلوم نشود فاز VERIFIED نیست. تصمیم‌ها: [ADR-0023](architecture/adr/0023-native-clients.md) و D-83 تا D-88.
+**وضعیت: VERIFIED** (2026-12-12). همه بررسی‌های محیط توسعه پاس شد و در CI روی commit `7399d8c` هر ۴ job در `ci.yml` و هر ۶ job در `native.yml` (موبایل، APK Android، iOS برای شبیه‌ساز، دسکتاپ روی Ubuntu، Windows و macOS) موفق بودند. انتشار و امضا BLOCKED است (پایین). تصمیم‌ها: [ADR-0023](architecture/adr/0023-native-clients.md) و D-83 تا D-88.
 
 ### آنچه ساخته شد
 | بخش (دستور فاز 11) | محتوا |
@@ -48,14 +48,15 @@ Branch فاز جاری: `feat/phase-11-mobile-desktop` (روی `feat/phase-10-ad
 | دسکتاپ: `cargo test`، `cargo fmt --check`، `cargo clippy -D warnings`، تست UI | **۹ از ۹** و **۳ از ۳ پاس**، تمیز |
 | دسکتاپ: `tauri build` روی Linux | deb، rpm و AppImage ساخته شد |
 | دسکتاپ: اجرای واقعی زیر Xvfb روی وب‌اپ و API واقعی | راه‌اندازی، رد نشانی ناامن، ذخیره نشانی بدون query، باز شدن صفحه ورود مدرسه، ورود مدیر، ماندن ورود پس از بستن و باز کردن دوباره (تصویرها در `docs/desktop/screenshots`) |
-| ساخت Android (Gradle)، iOS (Xcode)، Windows و macOS | در CI؛ نتیجه پس از اجرای `native.yml` اینجا ثبت می‌شود |
+| ساخت Android (Gradle)، iOS (Xcode)، Windows و macOS | **موفق در CI** (`native.yml`، اجرای 48946272217 روی `7399d8c`): APK release با کلید debug، ساخت iOS بی‌امضا برای شبیه‌ساز، نصب‌کننده دسکتاپ روی Ubuntu 24.04، Windows 2025 و macOS 15 |
+| CI اصلی (`ci.yml`، اجرای 48946272278) | Web، API، Supply chain و E2E موفق |
 
 ### معیارهای پذیرش
 | معیار | نتیجه |
 |---|---|
-| Build Android | منتظر CI (Android SDK در این محیط در دسترس نیست) |
-| Build iOS در محیط سازگار | منتظر CI روی macOS (شبیه‌ساز، بدون امضا) |
-| Build Desktop | PASS روی Linux؛ Windows و macOS منتظر CI |
+| Build Android | PASS (CI، APK release با کلید debug) |
+| Build iOS در محیط سازگار | PASS (CI روی macOS، شبیه‌ساز، بدون امضا) |
+| Build Desktop | PASS روی Linux، Windows و macOS (CI) |
 | تست ورود | PASS (`test_native.py`، تست زنده api-client، دسکتاپ زیر Xvfb) |
 | تست آزمون | PASS (۸ نوع پاسخ در Jest؛ آزمون کامل با قطع شبکه و راه‌اندازی دوباره در تست زنده) |
 | تست اعلان | PASS برای سرور (FCM روی گیرنده HTTP محلی: ارسال، retry، حذف توکن مرده)؛ BLOCKED برای گوشی واقعی (پروژه Firebase مالک) |
@@ -739,7 +740,7 @@ Not Done (صریح):
 | 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | VERIFIED (منتظر ادغام) | `feat/phase-8-notifications-parent-portal` / PR #10 | ارسال واقعی SMS و push (مالک و استقرار)؛ گزارش هفتگی به‌جای ماهانه؛ push بومی (فاز 11)؛ D-67 |
 | 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | VERIFIED (منتظر ادغام) | `feat/phase-9-ai-engine` / PR #11 | آزمون زنده Claude (کلید مالک)؛ OCR، STT، TTS و streaming (D-75)؛ تحلیل فردی در فاز 10 |
 | 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | VERIFIED (منتظر ادغام) | `feat/phase-10-adaptive-learning` / PR #12 | آزمون تعیین سطح جداگانه، IRT/BKT و پیشنهاد با مدل زبانی (D-82)؛ دقت روی داده واقعی |
-| 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | TESTING | `feat/phase-11-mobile-desktop` | انتشار در فروشگاه‌ها، امضا، Firebase و APNs، کلید به‌روزرسان (مالک، D-88) |
+| 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | VERIFIED (منتظر ادغام) | `feat/phase-11-mobile-desktop` / PR #13 | انتشار در فروشگاه‌ها، امضا، Firebase و APNs، کلید به‌روزرسان (مالک، D-88) |
 | 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | NOT STARTED | | |
 | 13 — Production Hardening | load test (سناریوهای ۲۰ تا ۲۰۰۰ جلسه)، security review، observability (Prometheus/Grafana/Sentry)، DR، SBOM، release pipeline | NOT STARTED | | |
 
