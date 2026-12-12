@@ -136,7 +136,9 @@ describe("guardian portal", () => {
         return json(201, { id: "lr1", school_id: "sc1", school_name: school.name, student_number: (body as { student_number: string }).student_number, relationship: "father", status: "pending", created_at: "2026-12-11T00:00:00Z", decided_at: null, decision_reason: null });
       return undefined;
     });
-    render(<MyLinkRequestsSection tenantId="t1" schools={[school]} />);
+    // Schools arrive after the section mounts, as they do in the workspace.
+    const view = render(<MyLinkRequestsSection tenantId="t1" schools={[]} />);
+    view.rerender(<MyLinkRequestsSection tenantId="t1" schools={[school]} />);
     await userEvent.click(await screen.findByRole("button", { name: "ثبت درخواست" }));
     expect(screen.getByText("شماره دانش‌آموزی را بنویسید.")).toBeTruthy();
     await userEvent.type(screen.getByLabelText("شماره دانش‌آموزی"), "1402-17");
@@ -176,10 +178,10 @@ describe("guardian portal", () => {
       return undefined;
     });
     render(<LinkReviewSection tenantId="t1" schools={[school]} />);
-    const items = await screen.findAllByRole("listitem");
-    expect(within(items[1]).getByRole("button", { name: "تأیید و اتصال" })).toHaveProperty("disabled", true);
-    await userEvent.selectOptions(within(items[0]).getByLabelText("روش احراز"), "school_records");
-    await userEvent.click(within(items[0]).getByRole("button", { name: "تأیید و اتصال" }));
+    const [match, unmatched] = (await screen.findAllByRole("listitem")) as [HTMLElement, HTMLElement];
+    expect(within(unmatched).getByRole("button", { name: "تأیید و اتصال" })).toHaveProperty("disabled", true);
+    await userEvent.selectOptions(within(match).getByLabelText("روش احراز"), "school_records");
+    await userEvent.click(within(match).getByRole("button", { name: "تأیید و اتصال" }));
     expect(await screen.findByText("ولی به دانش‌آموز متصل شد.")).toBeTruthy();
     expect(calls.find((c) => c.url.endsWith("/approve"))?.body).toEqual({ method: "school_records" });
     // Rejecting needs a reason the guardian will see.

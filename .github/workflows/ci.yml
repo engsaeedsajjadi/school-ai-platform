@@ -138,9 +138,19 @@ jobs:
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
+      # Mail the API sends during the browser tests lands here; the parent portal test reads it.
+      mailpit:
+        image: axllent/mailpit:v1.29
+        ports: ["1025:1025", "8025:8025"]
     env:
       SCHOOL_REDIS_URL: redis://localhost:6379/0
       SCHOOL_ENVIRONMENT: development
+      SCHOOL_SMTP_HOST: localhost
+      SCHOOL_SMTP_PORT: "1025"
+      SCHOOL_SMTP_SECURITY: none
+      SCHOOL_SMTP_FROM: no-reply@school.example.com
+      SCHOOL_PUBLIC_WEB_URL: http://localhost:3000
+      E2E_MAILPIT_URL: http://localhost:8025
       E2E_ADMIN_EMAIL: e2e-admin@example.com
       E2E_ADMIN_PASSWORD: e2e-admin-password-ci-only
     steps:

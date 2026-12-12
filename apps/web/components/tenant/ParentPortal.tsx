@@ -515,7 +515,9 @@ const RELATIONSHIPS: Relationship[] = ["mother", "father", "legal_guardian", "ot
 /** A guardian asks the school to link a child, giving the student number and date of birth. */
 export function MyLinkRequestsSection({ tenantId, schools }: { tenantId: string; schools: School[] }) {
   const [list, reload] = useLoad<LinkRequest[]>(useCallback(() => portal.myLinkRequests(tenantId), [tenantId]));
-  const [schoolId, setSchoolId] = useState(schools[0]?.id ?? "");
+  const [picked, setSchoolId] = useState("");
+  // Schools load after this section mounts, so fall back to the first one once they arrive.
+  const schoolId = schools.find((s) => s.id === picked)?.id ?? schools[0]?.id ?? "";
   const [number, setNumber] = useState("");
   const [birth, setBirth] = useState("");
   const [rel, setRel] = useState<Relationship>("mother");

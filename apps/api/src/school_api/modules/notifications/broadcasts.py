@@ -238,7 +238,26 @@ def _students(db: Session, b: NotificationBroadcast) -> list[uuid.UUID]:
         (Membership.user_id == Enrollment.student_user_id)
         & (Membership.tenant_id == Enrollment.tenant_id),
     ).where(Membership.role == "student", Membership.status == "active")
-    return list(db.scalars(q.distinct()).all())
+    found = set(db.scalars(q.distinct()).all())
+    if b.audience == "school":
+        # The whole school also reaches students registered there but not yet in a class.
+        found |= set(_school_members(db, b, "student"))
+    return list(found)
+
+
+def _school_members(db: Session, b: NotificationBroadcast, role: str) -> list[uuid.UUID]:
+    return list(
+        db.scalars(
+            select(Membership.user_id)
+            .where(
+                Membership.tenant_id == b.tenant_id,
+                Membership.school_id == b.school_id,
+                Membership.role == role,
+                Membership.status == "active",
+            )
+            .distinct()
+        ).all()
+    )
 
 
 def _teachers(db: Session, b: NotificationBroadcast) -> list[uuid.UUID]:
@@ -253,7 +272,10 @@ def _teachers(db: Session, b: NotificationBroadcast) -> list[uuid.UUID]:
         q = q.where(TeacherAssignment.classroom_id == b.target_id)
     elif b.audience == "teacher_assignment":
         q = q.where(TeacherAssignment.id == b.target_id)
-    return list(db.scalars(q.distinct()).all())
+    found = set(db.scalars(q.distinct()).all())
+    if b.audience == "school":
+        found |= set(_school_members(db, b, "teacher"))
+    return list(found)
 
 
 def recipients(db: Session, b: NotificationBroadcast) -> list[Recipient]:

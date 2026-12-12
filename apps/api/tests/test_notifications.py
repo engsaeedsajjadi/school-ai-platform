@@ -558,6 +558,27 @@ def test_teachers_message_their_own_class_and_managers_the_school(
     assert r.status_code in (403, 404)
 
 
+def test_a_school_message_reaches_people_registered_there_but_not_yet_in_a_class(
+    client: TestClient, hw: Hw, db: Session, world: World
+) -> None:
+    newcomer = make_user(db, "newcomer@a.example.com")
+    grant(db, newcomer, world.tenant_a, "student")
+    new_teacher = make_user(db, "new-teacher@a.example.com")
+    grant(db, new_teacher, world.tenant_a, "teacher")
+    db.commit()
+    r = _broadcast(client, hw, hw.owner, audience="school", to_teachers=True)
+    assert r.status_code == 201, r.text
+    run_jobs()
+    for email in ("newcomer@a.example.com", "new-teacher@a.example.com"):
+        h = auth(login(client, email))
+        assert [n["category"] for n in inbox(client, hw, h)] == ["message"]
+    # A class message still goes only to that class.
+    r = _broadcast(client, hw, hw.owner, audience="teacher_assignment", target_id=hw.ta)
+    assert r.status_code == 201
+    run_jobs()
+    assert len(inbox(client, hw, auth(login(client, "newcomer@a.example.com")))) == 1
+
+
 def test_broadcasts_are_rate_limited(
     client: TestClient, hw: Hw, monkeypatch: pytest.MonkeyPatch
 ) -> None:
