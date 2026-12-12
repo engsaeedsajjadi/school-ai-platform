@@ -30,6 +30,8 @@ CONTENT_MANAGE = ACADEMICS_MANAGE | {"content_manager"}
 CONTENT_ACCESS = CONTENT_MANAGE | {"teacher"}
 # Phase 6: assessment of the whole school; teachers set and grade work for their own classes.
 ASSESSMENT_ACCESS = ACADEMICS_MANAGE | {"teacher"}
+# Phase 9: the AI policy and its usage report belong to the organization's admins only.
+AI_MANAGE = {"organization_owner", "organization_admin"}
 
 
 @pytest.mark.parametrize("role", TENANT_ROLES)
@@ -100,5 +102,19 @@ def test_tenant_endpoints_by_role(role: str, client: TestClient, db: Session) ->
     assert rubric.status_code == (201 if role in ASSESSMENT_ACCESS else 403), rubric.text
     assert client.get(f"{base}/my-assignments", headers=h).status_code == 200
     assert client.get(f"{base}/my-exams", headers=h).status_code == 200
+    # Phase 9: everyone may ask whether the assistant is open to them and list their own
+    # conversations; teacher drafts follow assessment, the knowledge index follows content.
+    assert client.get(f"{base}/ai/status", headers=h).status_code == 200
+    assert client.get(f"{base}/ai/conversations", headers=h).status_code == 200
+    for path in ("/ai/policy", "/ai/usage"):
+        assert client.get(f"{base}{path}", headers=h).status_code == (
+            200 if role in AI_MANAGE else 403
+        ), (role, path)
+    assert client.get(f"{sbase}/ai/drafts", headers=h).status_code == (
+        200 if role in ASSESSMENT_ACCESS else 403
+    ), role
+    assert client.get(f"{sbase}/ai/knowledge", headers=h).status_code == (
+        200 if role in CONTENT_MANAGE else 403
+    ), role
     for path in ("/api/v1/platform/tenants",):
         assert client.get(path, headers=h).status_code == 403
