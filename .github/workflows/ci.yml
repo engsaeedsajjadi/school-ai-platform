@@ -85,6 +85,7 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
       - name: Start a local model server (two small open models, for the live AI test)
+        working-directory: .
         run: sh scripts/ci-start-ollama.sh
       - run: uv sync --frozen
       - run: uv run ruff check .
