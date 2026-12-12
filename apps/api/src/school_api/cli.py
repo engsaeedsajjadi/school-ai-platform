@@ -294,6 +294,7 @@ def run_worker(once: bool = False) -> int:
     from school_api.modules.lms import service as _lms  # noqa: F401  # registers handlers
     from school_api.modules.notifications import broadcasts as _broadcasts  # noqa: F401
     from school_api.modules.notifications import events
+    from school_api.modules.privacy import service as _privacy  # registers handlers
 
     # The worker logs the same JSON lines as the API, so one log pipeline reads both.
     configure_logging(get_settings().log_level)
@@ -344,6 +345,19 @@ def run_worker(once: bool = False) -> int:
 
     if settings.live_recording_purge_interval_seconds > 0:
         threading.Thread(target=recording_purger, name="recording-purge", daemon=True).start()
+
+    def retention_purger() -> None:
+        # Data kept only for a while (REM-014, D-109): first pass five minutes after start.
+        wait = min(300, settings.retention_purge_interval_seconds)
+        while not stop.wait(wait):
+            wait = settings.retention_purge_interval_seconds
+            try:
+                _privacy.purge_all(make_session, settings)
+            except Exception:
+                logging.getLogger("school_api.privacy").exception("retention_purge_loop_error")
+
+    if settings.retention_purge_interval_seconds > 0:
+        threading.Thread(target=retention_purger, name="retention-purge", daemon=True).start()
     beat = Path(settings.worker_heartbeat_file) if settings.worker_heartbeat_file else None
     jobs.run_forever(make_session, stop, heartbeat=beat)
     return 0
@@ -458,6 +472,22 @@ def purge_recordings() -> int:
     return 0
 
 
+def purge_retention() -> int:
+    """Delete what the retention policy keeps only for a while (the worker runs it on a timer).
+    Prints counts per kind of data, never the data."""
+    from school_api.modules.privacy.service import purge_all
+
+    counts = purge_all(get_sessionmaker())
+    if counts is None:
+        print("Another worker is running the retention pass now.")
+        return 0
+    if not counts:
+        print("Nothing was past its retention period.")
+    for kind, n in sorted(counts.items()):
+        print(f"{kind}: {n}")
+    return 0
+
+
 def notifications_sweep() -> int:
     """One pass of the timed notifications (the worker also runs it on a timer)."""
     from school_api.modules.notifications import events
@@ -529,6 +559,7 @@ def main(argv: list[str] | None = None) -> int:
     sr.add_argument("--from", dest="src", required=True, help="Directory of the copy")
     sr.add_argument("--verify-only", action="store_true", help="Only check the checksums")
     sub.add_parser("purge-recordings", help="Delete class recordings past their retention")
+    sub.add_parser("purge-retention", help="Delete data past its retention period (D-109)")
     sub.add_parser("notifications-sweep", help="Queue the timed notifications once")
     sub.add_parser("billing-sweep", help="Renew, mark past due and suspend subscriptions once")
     sub.add_parser("vapid-keygen", help="Print a new Web Push (VAPID) private key in PEM")
@@ -561,6 +592,8 @@ def main(argv: list[str] | None = None) -> int:
         return storage_restore(args.src, args.verify_only)
     if args.command == "purge-recordings":
         return purge_recordings()
+    if args.command == "purge-retention":
+        return purge_retention()
     if args.command == "notifications-sweep":
         return notifications_sweep()
     if args.command == "billing-sweep":

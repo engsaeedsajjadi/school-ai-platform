@@ -79,6 +79,8 @@ class Permission(StrEnum):
     BRANDING_MANAGE = "branding.manage"
     # Ask for or accept a student's move to another school of the organization (REM-011).
     STUDENTS_TRANSFER = "students.transfer"
+    # Erase a member's personal data on request (REM-014, D-109): organization admins only.
+    DATA_ERASE = "data.erase"
     # A counselor's private notes about the students of their school (spec §4.1 Counselor).
     COUNSELING_NOTES = "counseling.notes"
 
@@ -158,6 +160,7 @@ _ORG_ADMIN = (
             Permission.SAFEGUARDING_MANAGE,
             Permission.BRANDING_MANAGE,
             Permission.STUDENTS_TRANSFER,
+            Permission.DATA_ERASE,
         }
     )
     | _ACADEMIC_ADMIN

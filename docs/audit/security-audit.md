@@ -27,7 +27,7 @@
 | High | 0 | 0 | 0 | 0 |
 | Medium | 5 | 3 (SEC-01، SEC-02، SEC-06) | 1 (SEC-05) | 1 (SEC-04، اقدام مالک) |
 | Low | 7 | 2 (SEC-03، SEC-07) | 1 (SEC-10) | 4 (SEC-08، SEC-09، SEC-14، SEC-16) |
-| Informational | 4 | 0 | 0 | 4 (SEC-11، SEC-12، SEC-13، SEC-15) |
+| Informational | 4 | 1 (SEC-12) | 0 | 3 (SEC-11، SEC-13، SEC-15) |
 
 هیچ یافته Critical یا High باز نیست.
 
@@ -46,7 +46,7 @@
 | SEC-09 | Low | `FORWARDED_ALLOW_IPS` به کل بازه شبکه Docker اعتماد می‌کند | compose | OPEN |
 | SEC-10 | Low | ۵ آسیب‌پذیری moderate در ابزار توسعه موبایل | `apps/mobile` | ACCEPTED (در runtime نیست) |
 | SEC-11 | Info | `prometheus-client` تنها وابستگی بازه‌دار است (lock دقیق است) | `pyproject.toml` | OPEN |
-| SEC-12 | Info | بازیابی رمز با ایمیل و حذف خودکار داده (حق حذف) نیست | — | بخش بازیابی رمز **رفع شد** (شاخه `feat/password-reset-email`، D-108)؛ بخش حذف داده OPEN (REM-014 بخش ۲) |
+| SEC-12 | Info | بازیابی رمز با ایمیل و حذف خودکار داده (حق حذف) نیست | — | **رفع شد**: بازیابی رمز در شاخه `feat/password-reset-email` (D-108)؛ پاک‌سازی داده فردی و قواعد نگهداری در شاخه `feat/data-erasure-retention` (D-109). حذف کل یک سازمان عمداً ابزار ندارد. |
 | SEC-13 | Info | آزمون نفوذ انسانی، WAF و محافظت DDoS بیرون از مخزن است | — | OPEN |
 | SEC-14 | Low | **جدید:** Valkey در production رمز ندارد | `docker-compose.yml` | OPEN |
 | SEC-15 | Info | **جدید:** ترافیک داخلی کانتینرها (PostgreSQL، Valkey، S3) روی شبکه bridge خصوصی رمز نمی‌شود | compose | OPEN، پذیرفته برای میزبان واحد |

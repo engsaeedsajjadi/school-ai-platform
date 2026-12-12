@@ -342,3 +342,16 @@ permission تازه `students.transfer`: مالک و ادمین سازمان (ه
 | پس‌گرفتن (`…/cancel`) | بله، تا پیش از پاسخ | 403 | 404 | 403 / 404 |
 
 هر درخواست، پذیرش، رد و پس‌گرفتن در audit ثبت می‌شود (`transfer.*`). جدول `school_transfers` RLS اجباری دارد. تست: `apps/api/tests/test_transfers.py`.
+
+## پاک‌سازی داده فردی و سیاست نگهداری (REM-014، migration 0027)
+
+permission تازه `data.erase`: فقط مالک و ادمین سازمان. مدیر مدرسه، principal، معاون، معلم، دانش‌آموز، ولی، حسابرس، ناظر منطقه و دسترسی موقت پشتیبانی آن را ندارند (پشتیبانی حتی با نقش ادمین 403 می‌گیرد).
+
+| کار | مالک و ادمین سازمان | دیگر نقش‌ها | پشتیبانی | Tenant دیگر |
+|---|---|---|---|---|
+| سیاست نگهداری (`GET /tenants/{t}/privacy/policy`) | بله | 403 | 403 | 404 |
+| فهرست پاک‌سازی‌ها (`GET …/privacy/erasures`) | بله | 403 | 403 | 404 |
+| درخواست (`POST …/privacy/erasures`) | بله؛ شخص غیرعضو 404؛ خود 422 `cannot_erase_self`؛ مالک فعال 422 `cannot_erase_owner`؛ ایمیل نادرست 422 `confirm_email_mismatch`؛ درخواست باز دوم 409 `erasure_pending` | 403 | 403 | 404 |
+| لغو (`POST …/privacy/erasures/{id}/cancel`) | بله، تا پیش از اجرا؛ پس از آن 409 `erasure_finished` | 403 | 403 | 404 |
+
+ناشناس‌سازی حساب سراسری فقط وقتی انجام می‌شود که شخص در هیچ Tenant دیگری نقش فعال و هیچ نقش سکو نداشته باشد. هر درخواست، لغو، اجرا و شکست در audit ثبت می‌شود (`privacy.erasure_*`) و حذف‌های نگهداری با `privacy.retention_purged`. جدول `data_erasure_requests` RLS اجباری دارد. تست: `apps/api/tests/test_privacy.py`.

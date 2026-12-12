@@ -54,6 +54,7 @@ import { ProfilePanel } from "./ProfilePanel";
 import { ReportsSection } from "./ReportsSection";
 import { CounselingSection, SafeguardingQueueSection, SafetyReportSection } from "./SafeguardingSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
+import { PrivacySection } from "./PrivacySection";
 import { TransfersSection } from "./TransfersSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
@@ -256,6 +257,9 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
             setMembersVersion((v) => v + 1);
           }}
         />
+      ) : null}
+      {can("data.erase") && !a.via_support_grant ? (
+        <PrivacySection tenantId={tenantId} onErased={() => setMembersVersion((v) => v + 1)} />
       ) : null}
       {can("branding.manage") && !a.via_support_grant ? (
         <BrandingSection

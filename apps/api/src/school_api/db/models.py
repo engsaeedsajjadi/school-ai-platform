@@ -121,6 +121,7 @@ from school_api.modules.planning.models import (
     ScheduleEntry,
 )
 from school_api.modules.portal.models import Conversation, ConversationMessage, GuardianLinkRequest
+from school_api.modules.privacy.models import DataErasureRequest
 from school_api.modules.profiles.models import StudentProfile, TeacherProfile
 from school_api.modules.safeguarding.models import CounselingNote, SafetyReport
 from school_api.modules.tenancy.models import (
@@ -169,6 +170,7 @@ __all__ = [
     "CounselingNote",
     "Course",
     "CurriculumUnit",
+    "DataErasureRequest",
     "Enrollment",
     "Exam",
     "ExamAnswer",

@@ -69,6 +69,12 @@
 | `SCHOOL_PASSWORD_RESET_ENABLED` | `true` | | بازیابی رمز با پیوند یک‌بارمصرف ایمیل (REM-014). فقط وقتی کار می‌کند که SMTP و `SCHOOL_PUBLIC_WEB_URL` تنظیم باشند؛ وگرنه ۵۰۳ `password_reset_unavailable`. |
 | `SCHOOL_PASSWORD_RESET_TTL_MINUTES` | `30` | | عمر پیوند (۵ تا ۱۴۴۰ دقیقه). |
 | `SCHOOL_PASSWORD_RESET_PER_ACCOUNT_PER_HOUR`، `SCHOOL_PASSWORD_RESET_PER_IP_PER_HOUR` | `3`، `20` | | سقف درخواست پیوند برای هر نشانی ایمیل و هر IP در ساعت (Valkey). |
+| `SCHOOL_DATA_ERASURE_GRACE_DAYS` | `7` | | فاصله درخواست حذف داده یک عضو تا اجرای آن (۰ تا ۹۰ روز؛ D-109). در این فاصله ادمین سازمان می‌تواند آن را لغو کند. |
+| `SCHOOL_RETENTION_AI_CONVERSATION_DAYS` | `365` | | گفتگوهای معلم هوشمند پس از این تعداد روز بی‌فعالیت پاک می‌شوند؛ `0` یعنی نگه‌داشتن. |
+| `SCHOOL_RETENTION_NOTIFICATION_DAYS` | `180` | | اعلان‌ها و گزارش ارسالشان پس از این تعداد روز پاک می‌شوند؛ `0` نگه‌داشتن. |
+| `SCHOOL_RETENTION_AUTH_SESSION_DAYS` | `30` | | نشست‌های بسته یا منقضی پس از این تعداد روز پاک می‌شوند؛ `0` نگه‌داشتن. |
+| `SCHOOL_RETENTION_PASSWORD_RESET_DAYS` | `7` | | پیوندهای بازیابی رمزِ استفاده‌شده یا منقضی پس از این تعداد روز پاک می‌شوند؛ `0` نگه‌داشتن. |
+| `SCHOOL_RETENTION_PURGE_INTERVAL_SECONDS` | `86400` | | فاصله اجرای خودکار پاک‌سازی در worker؛ `0` خاموش (دستی: `school-api purge-retention`). |
 | `SCHOOL_API_RATE_LIMIT_PER_MINUTE` | `1200` | | سقف درخواست هر access token در دقیقه برای کل API؛ `0` خاموش. |
 | `SCHOOL_API_RATE_LIMIT_ANONYMOUS_PER_MINUTE` | `300` | | همان برای درخواست بدون token، به ازای هر آدرس. |
 | `SCHOOL_API_MAX_BODY_KB` | `2048` | | بیشترین حجم بدنه درخواستی که بارگذاری فایل نیست (JSON و فرم)، به KiB. بزرگ‌تر از آن 413 می‌گیرد. سقف بارگذاری فایل از تنظیم‌های بارگذاری می‌آید. |
