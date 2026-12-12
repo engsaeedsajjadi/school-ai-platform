@@ -8,6 +8,7 @@ the database's exclusion constraints, which also hold under concurrent writes.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -332,15 +333,25 @@ def assignment_is_scheduled(db: Session, school: School, assignment_id: uuid.UUI
     ) > 0
 
 
-def my_timetable(db: Session, access: TenantAccess, on: date | None) -> list[MyTimetableEntry]:
+def my_timetable(
+    db: Session,
+    access: TenantAccess,
+    on: date | None,
+    *,
+    student_user_id: uuid.UUID | None = None,
+    student_school_ids: Sequence[uuid.UUID] = (),
+) -> list[MyTimetableEntry]:
     """Relationship-based: the active weekly schedule of the classes the caller teaches or
     attends. A term schedule applies only while its term runs (on `on`, by default today in
     the school's time zone); a year-wide one applies while its year is not archived."""
     uid, tid = access.principal.user.id, access.tenant.id
-    roles = {
+    roles: dict[str, set[uuid.UUID | None]] = {
         "teacher": {a.school_id for a in access.assignments if a.role == "teacher"},
         "student": {a.school_id for a in access.assignments if a.role == "student"},
     }
+    if student_user_id is not None:  # a guardian's checked child: their classes only
+        uid = student_user_id
+        roles = {"teacher": set(), "student": set(student_school_ids)}
     out: list[MyTimetableEntry] = []
     for role, schools in roles.items():
         schools.discard(None)
