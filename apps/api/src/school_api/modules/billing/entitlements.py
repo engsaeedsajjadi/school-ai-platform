@@ -89,6 +89,16 @@ def _storage_bytes(db: Session, tenant_id: uuid.UUID) -> int:
         )
         or 0
     )
+    from school_api.modules.branding.models import Branding
+
+    total += int(
+        db.scalar(
+            select(func.coalesce(func.sum(Branding.logo_size), 0)).where(
+                Branding.tenant_id == tenant_id
+            )
+        )
+        or 0
+    )
     return total
 
 

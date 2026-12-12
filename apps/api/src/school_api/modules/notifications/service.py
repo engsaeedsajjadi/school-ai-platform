@@ -12,6 +12,7 @@ until `notify_max_attempts`; a permanent one fails it at once. The job itself ne
 
 import hashlib
 import hmac
+import html
 import logging
 import re
 import uuid
@@ -28,6 +29,8 @@ from sqlalchemy.orm import Session
 from school_api.core import crypto
 from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, not_found
+from school_api.modules.branding import service as branding
+from school_api.modules.branding.schemas import BrandingOut
 from school_api.modules.identity.models import User
 from school_api.modules.jobs import service as jobs
 from school_api.modules.notifications import channels as ch
@@ -271,7 +274,38 @@ def _absolute(settings: Settings, link: str | None) -> str | None:
     return settings.public_web_url.rstrip("/") + link
 
 
-def _email(settings: Settings, n: Notification, user: User) -> ch.Email:
+def _branded_html(
+    settings: Settings, brand: BrandingOut, n: Notification, url: str | None, lines: list[str]
+) -> str:
+    """A small, table-free HTML e-mail: the school's name, color and logo above the text.
+
+    Everything that comes from people is escaped. The logo is linked only with an absolute
+    public URL (mail clients cannot use a relative one) and has a text alternative.
+    """
+    e = html.escape
+    color = brand.primary_color or "#0f766e"
+    base = (settings.public_web_url or "").rstrip("/")
+    logo = ""
+    if brand.logo_url and base:
+        logo = (
+            f'<img src="{e(base + brand.logo_url)}" alt="{e(brand.display_name)}" '
+            'height="40" style="height:40px;vertical-align:middle;margin-inline-end:8px">'
+        )
+    body = "".join(f"<p>{e(line)}</p>" for line in n.body.split("\n") if line.strip())
+    link = f'<p><a href="{e(url)}" style="color:{color}">{e(url)}</a></p>' if url else ""
+    footer = "<br>".join(e(x) for x in lines)
+    return (
+        '<!doctype html><html dir="auto"><body style="margin:0;font-family:Tahoma,sans-serif">'
+        f'<div style="background:{color};color:{brand.on_primary or "#ffffff"};padding:12px 16px">'
+        f"{logo}<strong>{e(brand.display_name)}</strong></div>"
+        f'<div style="padding:16px"><h1 style="font-size:18px">{e(n.title)}</h1>{body}{link}'
+        f'<hr><p style="color:#555;font-size:12px">{footer}</p></div></body></html>'
+    )
+
+
+def _email(
+    settings: Settings, n: Notification, user: User, brand: BrandingOut | None = None
+) -> ch.Email:
     url = _absolute(settings, n.link)
     unsub = None
     if settings.public_web_url:
@@ -286,7 +320,14 @@ def _email(settings: Settings, n: Notification, user: User) -> ch.Email:
     lines += ["", "—", footer]
     if unsub:
         lines.append(unsub)
-    return ch.Email(to=user.email, subject=n.title, text="\n".join(lines), unsubscribe_url=unsub)
+    page = _branded_html(settings, brand, n, url, [footer, unsub or ""]) if brand else None
+    return ch.Email(
+        to=user.email,
+        subject=n.title,
+        text="\n".join(lines),
+        unsubscribe_url=unsub,
+        html=page,
+    )
 
 
 def _sms_text(settings: Settings, n: Notification) -> str:
@@ -348,7 +389,8 @@ def _send(
     db: Session, settings: Settings, d: NotificationDelivery, n: Notification, user: User
 ) -> ch.Sent:
     if d.channel == "email":
-        return email_sender_factory(settings).send(_email(settings, n, user))
+        brand = branding.for_message(db, settings, n.tenant_id, n.school_id)
+        return email_sender_factory(settings).send(_email(settings, n, user, brand))
     if d.channel == "sms":
         if not user.phone:
             raise ch.PermanentSendError("no_address")

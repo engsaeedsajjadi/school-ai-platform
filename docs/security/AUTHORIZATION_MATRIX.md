@@ -316,3 +316,16 @@ AM = `assessment.manage`، AA = `assessment.author` (D-43). دانش‌آموز 
 | یادداشت مشاوره (`/schools/{s}/students/{u}/counseling-notes`) | 403 | 403 (حتی مدیر مدرسه) | بله، فقط برای دانش‌آموز همان مدرسه؛ متن با `SCHOOL_DATA_ENCRYPTION_KEY` رمز می‌شود | 403 |
 
 هر دیدن صف یا یادداشت‌ها و هر تصمیم در audit ثبت می‌شود؛ ردیف audit متن گزارش یا یادداشت را ندارد. تست: `apps/api/tests/test_safeguarding.py`.
+
+## برندینگ سازمان و مدرسه (REM-010، migration 0024)
+
+permission تازه `branding.manage`: مالک و ادمین سازمان، مدیر مدرسه و مدیر آموزشگاه (principal). معاون آموزشی، معلم، دانش‌آموز، ولی، حسابرس، ناظر منطقه و پشتیبان آن را ندارند.
+
+| کار | هر عضو Tenant | مالک یا ادمین سازمان | مدیر مدرسه یا principal | دیگران |
+|---|---|---|---|---|
+| دیدن برند مؤثر (`GET /tenants/{t}/branding?school_id=`) | بله | بله | بله | 404 برای Tenant دیگر؛ مدرسه Tenant دیگر 404 |
+| تغییر برند سازمان (`PATCH /tenants/{t}/branding`، `…/branding/logo`) | 403 | بله | 403 | 404 |
+| تغییر برند یک مدرسه (`PATCH /tenants/{t}/schools/{s}/branding`، `…/branding/logo`) | 403 | بله، هر مدرسه | فقط مدرسه خودش؛ مدرسه دیگر 403 | 404 |
+| لوگو (`GET /branding/{t}/{id}/logo/{v}`) | بدون ورود؛ فقط با شناسه Tenant، شناسه ردیف و نسخه درست (۱۶ نویسه hash)؛ نسخه قدیمی یا حدسی 404 | | | |
+
+هر تغییر نام، رنگ و لوگو در audit ثبت می‌شود (`branding.updated`، `branding.logo_set`، `branding.logo_removed`). تست: `apps/api/tests/test_branding.py`.

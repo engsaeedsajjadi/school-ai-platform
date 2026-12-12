@@ -70,6 +70,27 @@
   color-scheme: light;
 }
 
+/* Branding (REM-010): a tenant's or school's primary color, set as --brand-* on a .branded
+   wrapper by the workspace only when a color is set (a fallback to --color-* here would refer to
+   itself). Light and dark values are computed to stay readable (lib/branding). */
+.branded {
+  --color-primary: var(--brand-primary);
+  --color-primary-strong: var(--brand-primary-strong);
+  --color-on-primary: var(--brand-on-primary);
+}
+:root[data-theme="dark"] .branded {
+  --color-primary: var(--brand-dark-primary);
+  --color-primary-strong: var(--brand-dark-primary-strong);
+  --color-on-primary: var(--brand-dark-on-primary);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .branded {
+    --color-primary: var(--brand-dark-primary);
+    --color-primary-strong: var(--brand-dark-primary-strong);
+    --color-on-primary: var(--brand-dark-on-primary);
+  }
+}
+
 @theme inline {
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);

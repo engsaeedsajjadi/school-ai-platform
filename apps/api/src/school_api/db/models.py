@@ -54,6 +54,7 @@ from school_api.modules.billing.models import (
     PlatformSetting,
     Subscription,
 )
+from school_api.modules.branding.models import Branding
 from school_api.modules.exams.models import (
     Exam,
     ExamAnswer,
@@ -152,6 +153,7 @@ __all__ = [
     "BackgroundJob",
     "Base",
     "BillingEvent",
+    "Branding",
     "Classroom",
     "ConsentRecord",
     "Content",

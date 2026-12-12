@@ -59,6 +59,8 @@ class Email:
     subject: str
     text: str
     unsubscribe_url: str | None = None
+    # Optional HTML alternative (a branded header); the plain text stays the first part.
+    html: str | None = None
 
 
 class EmailSender(Protocol):
@@ -86,6 +88,8 @@ class SmtpSender:
             m["List-Unsubscribe"] = f"<{msg.unsubscribe_url}>"
             m["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
         m.set_content(msg.text)
+        if msg.html:
+            m.add_alternative(msg.html, subtype="html")
         return m
 
     def send(self, msg: Email) -> Sent:
