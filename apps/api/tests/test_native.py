@@ -9,6 +9,7 @@
   live FCM send needs the owner's Firebase project and is BLOCKED in EXECUTION_STATUS.md.
 """
 
+import base64
 import json
 import urllib.parse
 import uuid
@@ -343,7 +344,7 @@ def test_production_refuses_local_fcm_endpoints() -> None:
             mfa_required_for_admins=True,
             smtp_host=None,
             jwt_secret="x" * 64,
-            data_encryption_key="Y2ktb25seS1lbmNyeXB0aW9uLWtleS0zMi1ieXRlcyE=",
+            data_encryption_key=base64.b64encode(b"k" * 32).decode(),  # any 32-byte key
             fcm_allow_insecure_endpoints=True,
         )
     with pytest.raises(ValueError, match="FCM_PROJECT_ID"):
