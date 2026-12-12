@@ -49,7 +49,7 @@ from school_api.modules.ai.providers import (
 
 logger = logging.getLogger("school_api.ai")
 
-Feature = Literal["tutor", "draft", "essay_feedback", "embedding"]
+Feature = Literal["tutor", "draft", "essay_feedback", "embedding", "ocr", "stt", "tts"]
 
 
 # --- Slots ------------------------------------------------------------------------------------

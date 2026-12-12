@@ -266,6 +266,25 @@ class Settings(BaseSettings):
     ai_retrieval_top_k: int = Field(default=4, ge=1, le=12)
     # Files larger than this are not read for the index.
     ai_index_max_file_mb: int = Field(default=20, ge=1, le=200)
+    # Reading images, speech to text and text to speech (REM-007, ADR-0021). Each is off until
+    # its kind is set; a learner's image or voice never goes to an external provider.
+    ai_ocr_kind: Literal["tesseract"] | None = None
+    ai_ocr_command: str = "tesseract"
+    ai_ocr_languages: str = Field(default="fas+eng", pattern=r"^[a-z_]{3,16}(\+[a-z_]{3,16}){0,5}$")
+    ai_stt_kind: Literal["openai"] | None = None
+    ai_stt_base_url: str | None = Field(default=None, pattern=r"^https?://")
+    ai_stt_api_key: SecretStr | None = None
+    ai_stt_model: str | None = None
+    ai_stt_external: bool = True
+    ai_tts_kind: Literal["espeak", "openai"] | None = None
+    ai_tts_command: str = "espeak-ng"
+    ai_tts_base_url: str | None = Field(default=None, pattern=r"^https?://")
+    ai_tts_api_key: SecretStr | None = None
+    ai_tts_model: str | None = None
+    ai_tts_voice: str = Field(default="fa", min_length=1, max_length=64)
+    ai_tts_external: bool = True
+    ai_media_max_mb: int = Field(default=10, ge=1, le=100)
+    ai_tts_max_chars: int = Field(default=1500, ge=100, le=10_000)
 
     # --- SaaS and billing (phase 12, ADR-0024) ----------------------------------------------
     # off: one school runs the platform for itself; no plan limits apply.
@@ -322,6 +341,12 @@ class Settings(BaseSettings):
                 raise ValueError(f"SCHOOL_AI_{slot.upper()}_BASE_URL is required for openai")
             if kind == "anthropic" and getattr(self, f"ai_{slot}_api_key") is None:
                 raise ValueError(f"SCHOOL_AI_{slot.upper()}_API_KEY is required for anthropic")
+        for slot in ("stt", "tts"):
+            if getattr(self, f"ai_{slot}_kind") == "openai":
+                if not getattr(self, f"ai_{slot}_base_url"):
+                    raise ValueError(f"SCHOOL_AI_{slot.upper()}_BASE_URL is required for openai")
+                if not getattr(self, f"ai_{slot}_model"):
+                    raise ValueError(f"SCHOOL_AI_{slot.upper()}_MODEL is required for openai")
         if (self.fcm_project_id is None) != (self.fcm_service_account_json is None):
             raise ValueError("Set both SCHOOL_FCM_PROJECT_ID and SCHOOL_FCM_SERVICE_ACCOUNT_JSON")
         if (self.livekit_api_key is None) != (self.livekit_api_secret is None):

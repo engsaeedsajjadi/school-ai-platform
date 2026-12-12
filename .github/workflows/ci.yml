@@ -87,6 +87,14 @@ jobs:
       - name: Start a local model server (two small open models, for the live AI test)
         working-directory: .
         run: sh scripts/ci-start-ollama.sh
+      - name: Install the OCR and speech engines (Tesseract with Persian, eSpeak NG; REM-007)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            tesseract-ocr tesseract-ocr-fas tesseract-ocr-eng espeak-ng fonts-noto-core fonts-dejavu-core
+      - name: Start a speech-to-text server (whisper.cpp, OpenAI-compatible; REM-007)
+        working-directory: .
+        run: sh scripts/ci-start-whisper.sh
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -102,6 +110,9 @@ jobs:
           SCHOOL_TEST_OLLAMA_URL: http://127.0.0.1:11434/v1
           SCHOOL_TEST_OLLAMA_CHAT_MODEL: qwen2.5:0.5b
           SCHOOL_TEST_OLLAMA_EMBED_MODEL: nomic-embed-text
+          # OCR and speech tests fail instead of skipping when an engine is missing.
+          SCHOOL_TEST_REQUIRE_MEDIA: "1"
+          SCHOOL_TEST_STT_URL: http://127.0.0.1:8090/v1
 
   web:
     name: Web (lint, types, unit tests, build)
@@ -173,6 +184,10 @@ jobs:
       SCHOOL_AI_EMBEDDING_KIND: openai
       SCHOOL_AI_EMBEDDING_BASE_URL: http://127.0.0.1:11434/v1
       SCHOOL_AI_EMBEDDING_MODEL: nomic-embed-text
+      # Reading photos and reading answers aloud run on this machine (REM-007).
+      E2E_MEDIA: "1"
+      SCHOOL_AI_OCR_KIND: tesseract
+      SCHOOL_AI_TTS_KIND: espeak
       SCHOOL_AI_EMBEDDING_EXTERNAL: "false"
     steps:
       - uses: actions/checkout@v7
@@ -194,6 +209,10 @@ jobs:
             sh scripts/ci-start-livekit.sh
       - name: Start a local model server (two small open models)
         run: sh scripts/ci-start-ollama.sh
+      - name: Install the OCR and speech engines (Tesseract with Persian, eSpeak NG)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-fas tesseract-ocr-eng espeak-ng
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}

@@ -27,7 +27,7 @@
 |---|---|---|---|---|---|
 | REM-005 | Medium | محافظت شاخه `main` و بازبینی انسانی | SEC-04 | تنظیمات GitHub: الزام PR، CI سبز و یک بازبین. عامل خودکار نمی‌تواند و نباید این را تغییر دهد. | مالک مخزن |
 | REM-006 | Medium | CSP بدون `unsafe-inline` | SEC-05 | nonce برای اسکریپت‌های Next.js (middleware). ریسک پذیرفته‌شده است، چون ورودی کاربر هرگز HTML نمی‌شود. | توسعه |
-| REM-007 | Medium | OCR، STT و TTS | RTM-084 تا RTM-086 | adapter قابل تعویض با PaddleOCR و Whisper به‌عنوان سرویس جدا. انتخاب مدل و سخت‌افزار GPU تصمیم مالک است (D-75). | مالک + توسعه |
+| REM-007 | Medium | OCR، STT و TTS | RTM-084 تا RTM-086 | **پیاده‌سازی شد** در شاخه `feat/ai-ocr-stt-tts` (migration 0023، D-104): Tesseract، eSpeak NG و adapter سازگار با OpenAI برای Whisper و Piper. PaddleOCR و صدای طبیعی پیش‌فرض باز ماندند. | توسعه |
 | REM-008 | Medium | چت خصوصی، فایل در کلاس، ورود مهمان | RTM-035، RTM-036، RTM-042 | **پیاده‌سازی شد** در شاخه `feat/live-private-chat-files-guests` (migration 0022، D-101، D-102). اسکن ویروس فایل‌ها همچنان باز است (REM-020). | توسعه |
 | REM-009 | Medium | آزمون ظرفیت کلاس آنلاین (۲۰ تا ۲۰۰۰ جلسه) | RTM-124 | خوشه LiveKit واقعی و ابزار بار WebRTC (مثل `lk load-test`). | مالک (زیرساخت) |
 | REM-010 | Low | لوگو و برندینگ سازمان | RTM-018، RTM-076 | فیلد لوگو (فایل در ذخیره‌ساز) و رنگ اصلی، و نمایش در وب و ایمیل. | توسعه |

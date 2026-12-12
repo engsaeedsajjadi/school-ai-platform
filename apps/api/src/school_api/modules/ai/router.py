@@ -7,15 +7,16 @@ school, where the assessment permissions are scoped. The policy and the usage re
 """
 
 import uuid
+from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from school_api.core.authz import Permission
 from school_api.core.config import Settings, get_settings
 from school_api.core.errors import error_responses
 from school_api.db.session import get_db
-from school_api.modules.ai import gateway, service
+from school_api.modules.ai import gateway, media_service, service
 from school_api.modules.ai.schemas import (
     AcceptedOut,
     AcceptQuestionsIn,
@@ -26,9 +27,12 @@ from school_api.modules.ai.schemas import (
     EssayFeedbackIn,
     FeedbackIn,
     KnowledgeOut,
+    MediaStatus,
+    MediaText,
     MessageOut,
     PolicyOut,
     PolicyUpdate,
+    SpeechIn,
     StatusOut,
     TutorAsk,
     TutorReply,
@@ -214,3 +218,49 @@ def reindex(
 ) -> Response:
     service.reindex(db, access, school_id, content_id)
     return Response(status_code=202)
+
+
+# --- Images and speech (REM-007) ---------------------------------------------------------------
+
+
+@router.get("/ai/media", response_model=MediaStatus)
+def media_status(
+    access: TenantAccess = Depends(TENANT_READ), db: Session = DB, settings: Settings = SETTINGS
+) -> MediaStatus:
+    return media_service.status(db, settings, access)
+
+
+@router.post("/ai/ocr", response_model=MediaText, responses=error_responses(413, 415))
+def read_image(
+    file: UploadFile = File(),
+    access: TenantAccess = Depends(TENANT_READ),
+    db: Session = DB,
+    settings: Settings = SETTINGS,
+) -> MediaText:
+    return media_service.ocr(db, settings, access, file.file)
+
+
+@router.post("/ai/transcribe", response_model=MediaText, responses=error_responses(413, 415))
+def transcribe(
+    file: UploadFile = File(),
+    language: Literal["fa", "en"] = Form("fa"),
+    access: TenantAccess = Depends(TENANT_READ),
+    db: Session = DB,
+    settings: Settings = SETTINGS,
+) -> MediaText:
+    return media_service.transcribe(db, settings, access, file.file, language)
+
+
+@router.post(
+    "/ai/speech",
+    response_class=Response,
+    responses={200: {"content": {"audio/wav": {}, "audio/mpeg": {}}}},
+)
+def speech(
+    body: SpeechIn,
+    access: TenantAccess = Depends(TENANT_READ),
+    db: Session = DB,
+    settings: Settings = SETTINGS,
+) -> Response:
+    audio, ctype = media_service.speak(db, settings, access, body.text, body.language)
+    return Response(audio, media_type=ctype, headers={"Cache-Control": "no-store"})

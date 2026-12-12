@@ -58,7 +58,7 @@
 - وابستگی runtime تازه: `anthropic` 2.20.0 (MIT) و `pypdf` 7.3.1 (BSD-3) برای استخراج متن PDF، و افزونه PostgreSQL `pgvector` (PostgreSQL License) با image `pgvector/pgvector:1.0.0-pg18`. نوع `vector` در SQLAlchemy با یک `UserDefinedType` کوچک تعریف شد، بدون بسته پایتون اضافه. سرور مدل محلی (Ollama و مشابه) جزو سامانه نیست و جداگانه اجرا می‌شود.
 - بدون هیچ provider پیکربندی‌شده، همه قابلیت‌ها 503 `ai_unavailable` می‌دهند و UI پیام روشن نشان می‌دهد؛ بقیه سامانه بی‌تغییر کار می‌کند.
 - کیفیت پاسخ به مدل بستگی دارد. CI با دو مدل باز کوچک (qwen2.5 0.5B و nomic-embed-text) روی Ollama کل مسیر را واقعاً اجرا می‌کند؛ مدل تولیدی تصمیم مالک است.
-- OCR، STT و TTS که در نقشه راه نسخه ۲ آمده‌اند در دستور فاز 9 نیستند و ساخته نشدند (D-75).
+- OCR، STT و TTS که در نقشه راه نسخه ۲ آمده‌اند در دستور فاز 9 نیستند و ساخته نشدند (D-75). در REM-007 اضافه شدند؛ بخش پایانی این سند را ببینید.
 
 ## Security impact
 - هیچ کلید API در کد، لاگ یا پاسخ API نیست؛ کلیدها `SecretStr` از environment یا secret manager. وضعیت providerها به کاربر فقط «قابل استفاده/نه» و نام مدل را نشان می‌دهد.
@@ -68,3 +68,10 @@
 
 ## Migration plan
 - `0014_phase_9_ai_engine`: افزونه `vector` و ۸ جدول با RLS اجباری (`ai_policies`، `ai_requests`، `ai_cache`، `ai_conversations`، `ai_messages`، `ai_drafts`، `knowledge_sources`، `knowledge_chunks`). اسکریپت init پایگاه داده (`deploy/postgres/init/05-extensions.sh`) افزونه را با نقش مالک می‌سازد. downgrade فقط در توسعه.
+
+## OCR، گفتار به متن و متن به گفتار (REM-007، D-104، migration 0023)
+- `modules/ai/media.py`: سه protocol کوچک (`OcrProvider`، `SttProvider`، `TtsProvider`) و adapterها: `TesseractOcr` و `EspeakTts` (فرمان روی همین سرور، ورودی از stdin، بدون shell)، `OpenAISpeechToText` (`/audio/transcriptions`، multipart) و `OpenAITextToSpeech` (`/audio/speech`). موتور تازه یعنی adapter تازه؛ API و UI تغییر نمی‌کنند.
+- `modules/ai/media_service.py`: همان دروازه tutor (سوئیچ AI، برای دانش‌آموز رضایت ولی و نبود آزمون)، سقف دقیقه‌ای و طرح تجاری gateway، و یک ردیف ledger بدون محتوا برای هر فراخوانی. موتور بیرونی برای دانش‌آموز هرگز؛ برای کادر فقط با `allow_external`، و متن TTS پیش از ارسال redact می‌شود.
+- API: `GET /tenants/{t}/ai/media`، `POST .../ai/ocr` (PNG، JPEG، WebP، TIFF با sniff محتوا)، `POST .../ai/transcribe` (WAV، MP3، OGG، WebM، M4A)، `POST .../ai/speech` (پاسخ `audio/wav` یا `audio/mpeg`، `Cache-Control: no-store`). سقف `SCHOOL_AI_MEDIA_MAX_MB` و `SCHOOL_AI_TTS_MAX_CHARS`.
+- وب: در معلم هوشمند دکمه‌های «متن از تصویر» (با دوربین گوشی)، «پرسش با صدا» (MediaRecorder، حداکثر ۶۰ ثانیه) و «شنیدن» روی هر پاسخ؛ صفحه workspace در Permissions-Policy فقط میکروفون را باز می‌کند.
+- محدودیت‌ها: کیفیت Tesseract برای عکس کج یا دست‌خط پایین است (PaddleOCR بهتر است و adapter آن ساخته نشده)؛ eSpeak صدای رباتیک دارد (برای صدای طبیعی Piper پشت سرور `/audio/speech`)؛ whisper.cpp بدون `--convert` (ffmpeg) فقط WAV می‌پذیرد، در حالی که مرورگر WebM ضبط می‌کند، پس برای ورودی صوتی مرورگر Speaches یا whisper.cpp با `--convert` لازم است.

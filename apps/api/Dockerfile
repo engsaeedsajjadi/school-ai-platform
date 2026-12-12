@@ -11,9 +11,16 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.13-slim-trixie AS runtime
+# Optional engines for reading photos and reading text aloud on this server (REM-007):
+# `docker compose build --build-arg MEDIA_ENGINES=1 api`. Off by default, so the standard image
+# and its scan do not change.
+ARG MEDIA_ENGINES=""
 # Security fixes released after the base image was built, and no package manager left in the
 # image: the app never runs pip, and pip's own vendored libraries carried known CVEs (Trivy).
-RUN apt-get update --error-on=any && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update --error-on=any && apt-get -y upgrade \
+ && if [ "$MEDIA_ENGINES" = "1" ]; then apt-get install -y --no-install-recommends \
+      tesseract-ocr tesseract-ocr-fas tesseract-ocr-eng espeak-ng; fi \
+ && rm -rf /var/lib/apt/lists/* \
  && rm -rf /usr/local/lib/python3.13/site-packages/pip* /usr/local/lib/python3.13/ensurepip \
     /usr/local/bin/pip* \
  && useradd --system --uid 10001 --home /app school

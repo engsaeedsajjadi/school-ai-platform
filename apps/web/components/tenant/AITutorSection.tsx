@@ -7,6 +7,7 @@ import { formatJalaliDateTime } from "@/lib/date";
 import { tr } from "@/lib/i18n";
 
 import { Alert, Badge, Button, Card, Select } from "../ui";
+import { ImageToText, ListenButton, useMediaStatus, VoiceInput } from "./AIMediaTools";
 import { errorText, Loading, useLoad, type Notice } from "./shared";
 
 const area = "min-h-24 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-base text-text";
@@ -132,6 +133,9 @@ function Thread({
   const [mode, setMode] = useState<TutorMode>("explain");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const media = useMediaStatus(tenantId);
+  const addText = (t: string) => setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n${t}` : t).slice(0, 2000));
+  const mediaError = (msg: string) => setNotice({ tone: "danger", text: msg });
 
   useLoad<ConversationDetail | null>(
     useCallback(async () => {
@@ -225,6 +229,7 @@ function Thread({
                     <span className="text-text-muted">{tr("این پاسخ از محتوای کلاس شما نیامده است.", "This answer isn't based on your class material.")}</span>
                   )}
                   <span className="ms-auto flex gap-1">
+                    {media?.tts ? <ListenButton tenantId={tenantId} text={m.content.slice(0, media.tts_max_chars)} onError={mediaError} /> : null}
                     <Button variant="ghost" aria-pressed={m.helpful === true} onClick={() => void rate(m, true)}>
                       {tr("مفید بود", "Helpful")}
                     </Button>
@@ -254,6 +259,12 @@ function Thread({
           </label>
           <textarea id="tutor-text" className={area} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} />
         </div>
+        {media && (media.ocr || media.stt) ? (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={tr("پرسش با تصویر یا صدا", "Ask with a photo or your voice")}>
+            {media.ocr ? <ImageToText tenantId={tenantId} onText={addText} onError={mediaError} /> : null}
+            {media.stt ? <VoiceInput tenantId={tenantId} onText={addText} onError={mediaError} /> : null}
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" busy={busy}>
             {tr("بپرس", "Ask")}
