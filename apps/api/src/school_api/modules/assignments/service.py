@@ -17,7 +17,7 @@ after the teacher returns the work for correction. Graded work is final until re
 import contextlib
 import hashlib
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -503,7 +503,10 @@ def _store_file(
     file_name: str | None,
     kind: str,
     key_prefix: str,
+    quota: Callable[[int], None] | None = None,
 ) -> StoredUpload:
+    """Check and store one file. `quota`, when given, is called with the size before anything
+    is written, so a plan's storage limit refuses the file without leaving it behind."""
     store = get_store(settings)
     limit = settings.assignment_max_upload_mb * 2**20
     f.seek(0)
@@ -527,9 +530,17 @@ def _store_file(
             {"file": lms._safe_name(file_name), "allowed": sorted(filetypes.KIND_TYPES[kind])},
         )
     assert mime is not None  # noqa: S101 - accepted() is False for None
+    if quota is not None:
+        quota(size)
     key = f"{key_prefix}/{uuid.uuid4()}"
     store.put(key, f, mime)
     return StoredUpload(key, lms._safe_name(file_name), mime, size, digest.hexdigest())
+
+
+def _quota(db: Session, tenant_id: uuid.UUID, settings: Settings) -> Callable[[int], None]:
+    from school_api.modules.billing import entitlements
+
+    return lambda size: entitlements.check_storage(db, tenant_id, size, settings)
 
 
 def _drop(settings: Settings, keys: list[str]) -> None:
@@ -557,6 +568,7 @@ def add_attachment(
         file_name,
         "assignment",
         f"{row.tenant_id}/{row.school_id}/assignments/{row.id}",
+        _quota(db, row.tenant_id, settings),
     )
     att = AssignmentAttachment(
         tenant_id=row.tenant_id,
@@ -1127,6 +1139,7 @@ def submit(
                 name,
                 "submission",
                 f"{a.tenant_id}/{a.school_id}/submissions/{s.id}/{version.id}",
+                _quota(db, a.tenant_id, settings),
             )
             stored.append(up.key)
             db.add(

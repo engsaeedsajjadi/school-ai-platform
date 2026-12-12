@@ -21,6 +21,7 @@ from school_api.modules.assignments.schemas import MyAssignmentRow
 from school_api.modules.assignments.service import my_assignments
 from school_api.modules.attendance.schemas import RecordOut
 from school_api.modules.attendance.service import student_records
+from school_api.modules.billing.deps import require_tenant_feature
 from school_api.modules.exams.schemas import MyExamRow
 from school_api.modules.exams.service import my_exams
 from school_api.modules.planning.schemas import MyTimetableEntry
@@ -55,7 +56,8 @@ router = APIRouter(
 )
 
 TENANT_READ = require_tenant_permission(Permission.TENANT_READ)
-CHILDREN_READ = require_tenant_permission(Permission.GUARDIAN_CHILDREN_READ)
+# The guardian's own views need the plan's guardian portal (ADR-0024).
+CHILDREN_READ = require_tenant_feature(Permission.GUARDIAN_CHILDREN_READ, "parent_portal")
 DB = Depends(get_db, scope="function")
 C = "/my-children/{student_user_id}"
 

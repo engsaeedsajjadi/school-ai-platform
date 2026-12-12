@@ -209,6 +209,9 @@ def _touch(e: Exam) -> None:
 
 
 def create_exam(db: Session, act: Actor, body: ExamCreate) -> Exam:
+    from school_api.modules.billing import entitlements
+
+    entitlements.check(db, act.tenant_id, "exams")
     ta = db.scalar(
         select(TeacherAssignment).where(
             TeacherAssignment.tenant_id == act.tenant_id,

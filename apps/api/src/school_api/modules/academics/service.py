@@ -305,6 +305,9 @@ def list_classrooms(
 
 
 def create_classroom(db: Session, school: School, body: ClassroomCreate) -> ClassroomOut:
+    from school_api.modules.billing import entitlements
+
+    entitlements.check(db, school.tenant_id, "classrooms")
     year = _get(db, AcademicYear, school, body.academic_year_id, "academic_year")
     if year.status == "archived":
         raise _invalid("Classes cannot be added to an archived academic year")

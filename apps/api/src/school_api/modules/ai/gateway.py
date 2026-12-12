@@ -302,7 +302,23 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _check_plan(db: Session, settings: Settings, caller: Caller, feature: Feature) -> None:
+    """The commercial plan (ADR-0024): the assistant must be in it, and this month's tokens
+    under its allowance. Indexing content for search (embeddings) is not the assistant and
+    still counts toward the tokens."""
+    from school_api.modules.billing import entitlements
+
+    try:
+        if feature != "embedding":
+            entitlements.require_feature(db, caller.tenant_id, "ai_assistant", settings)
+        entitlements.check(db, caller.tenant_id, "ai_tokens_monthly", 1, settings)
+    except AppError as e:
+        _ledger(caller, feature, feature, "limited", error_code=e.code)
+        raise
+
+
 def _check_limits(db: Session, settings: Settings, caller: Caller, feature: Feature) -> None:
+    _check_plan(db, settings, caller, feature)
     rule = policy(db, caller.tenant_id)
     now = _now()
     if caller.user_id is not None and feature != "embedding":
@@ -559,6 +575,10 @@ def embed(
     provider = embedding_provider(db, settings, caller.tenant_id)
     if provider is None or not texts:
         return None
+    try:
+        _check_plan(db, settings, caller, "embedding")
+    except AppError:
+        return None  # over the plan's tokens: search falls back to full text
     key = f"embedding:{provider.name}:{provider.model}"
     if breaker.is_open(key):
         return None
