@@ -552,7 +552,9 @@ def test_files_are_checked_and_reach_only_who_may_see_them(
     assert link(att["id"], "attachment", hw.outsider).status_code == 404
     url = link(photo["id"], "submission", hw.teacher).json()["url"]
     assert client.get(url).content == PNG
-    assert client.get(url).headers["content-security-policy"].startswith("sandbox")
+    csp = client.get(url).headers["content-security-policy"]
+    # Sandboxed with no script source: an uploaded file can never run script on this origin.
+    assert csp.startswith("sandbox;") and "default-src 'none'" in csp and "script-src" not in csp
     # A classmate, the other teacher and another tenant cannot get a link to the answer.
     assert link(photo["id"], "submission", hw.student2).status_code == 404
     assert link(photo["id"], "submission", hw.other_teacher).status_code == 404
