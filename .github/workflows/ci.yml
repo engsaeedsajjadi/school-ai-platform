@@ -84,6 +84,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
+      - name: Start a local model server (two small open models, for the live AI test)
+        run: sh scripts/ci-start-ollama.sh
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -96,6 +98,9 @@ jobs:
           SCHOOL_TEST_REQUIRE_STORAGE: "1"
           SCHOOL_TEST_REQUIRE_LIVEKIT: "1"
           SCHOOL_TEST_REQUIRE_EGRESS: "1"
+          SCHOOL_TEST_OLLAMA_URL: http://127.0.0.1:11434/v1
+          SCHOOL_TEST_OLLAMA_CHAT_MODEL: qwen2.5:0.5b
+          SCHOOL_TEST_OLLAMA_EMBED_MODEL: nomic-embed-text
 
   web:
     name: Web (lint, types, unit tests, build)
@@ -153,6 +158,17 @@ jobs:
       E2E_MAILPIT_URL: http://localhost:8025
       E2E_ADMIN_EMAIL: e2e-admin@example.com
       E2E_ADMIN_PASSWORD: e2e-admin-password-ci-only
+      # The AI engine talks to a local open model; no external AI service or key is used.
+      E2E_AI: "1"
+      SCHOOL_AI_TIMEOUT_SECONDS: "120"
+      SCHOOL_AI_PRIMARY_KIND: openai
+      SCHOOL_AI_PRIMARY_BASE_URL: http://127.0.0.1:11434/v1
+      SCHOOL_AI_PRIMARY_MODEL: qwen2.5:0.5b
+      SCHOOL_AI_PRIMARY_EXTERNAL: "false"
+      SCHOOL_AI_EMBEDDING_KIND: openai
+      SCHOOL_AI_EMBEDDING_BASE_URL: http://127.0.0.1:11434/v1
+      SCHOOL_AI_EMBEDDING_MODEL: nomic-embed-text
+      SCHOOL_AI_EMBEDDING_EXTERNAL: "false"
     steps:
       - uses: actions/checkout@v7
       - name: Start object storage (SeaweedFS S3 API)
@@ -171,6 +187,8 @@ jobs:
           LIVEKIT_API_KEY="$key" LIVEKIT_API_SECRET="$secret" \
             LIVEKIT_WEBHOOK_URL=http://127.0.0.1:8000/api/v1/live/webhooks/livekit \
             sh scripts/ci-start-livekit.sh
+      - name: Start a local model server (two small open models)
+        run: sh scripts/ci-start-ollama.sh
       - uses: astral-sh/setup-uv@v7
         with:
           version: ${{ env.UV_VERSION }}
@@ -225,6 +243,15 @@ jobs:
         run: |
           tail -n 200 /tmp/api.log /tmp/worker.log /tmp/web.log
           docker logs --tail 200 livekit || true
+          docker logs --tail 100 ollama || true
+      - name: Keep the Playwright traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: apps/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
   supply-chain:
     name: Supply chain (licenses, vulnerabilities, secrets)
