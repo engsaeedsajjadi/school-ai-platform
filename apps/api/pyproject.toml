@@ -23,6 +23,7 @@ dependencies = [
   "livekit-api==2.0.1",
   "anthropic==2.20.0",
   "pypdf==7.3.1",
+  "prometheus-client>=0.21",
 ]
 
 [project.scripts]

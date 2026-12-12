@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # A single SQL statement running longer than this is cancelled (0 turns the limit off). It
     # counts only the time a statement runs, not a request waiting on an AI model.
     db_statement_timeout_ms: int = Field(default=60_000, ge=0)
+    # Bearer token Prometheus sends to GET /metrics. Unset, /metrics answers outside production
+    # only. At least 32 characters when set.
+    metrics_token: SecretStr | None = Field(default=None, min_length=32)
 
     jwt_secret: SecretStr = Field(min_length=32)
     jwt_issuer: str = "school-ai-platform"
