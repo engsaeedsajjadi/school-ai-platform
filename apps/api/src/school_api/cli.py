@@ -21,6 +21,7 @@ from school_api.modules.identity.service import normalize_email
 
 _EMAIL: TypeAdapter[EmailStr] = TypeAdapter(EmailStr)
 PASSWORD_ENV = "SCHOOL_BOOTSTRAP_ADMIN_PASSWORD"  # noqa: S105  # env var name, not a value
+RESET_PASSWORD_ENV = "SCHOOL_RESET_PASSWORD"  # noqa: S105  # env var name, not a value
 
 
 def _read_password(env: str = PASSWORD_ENV) -> str:
@@ -73,6 +74,58 @@ def bootstrap_admin(email: str, display_name: str) -> int:
         )
         db.commit()
         print(f"Created platform super admin {user.id}")
+        return 0
+
+
+def reset_credentials(email: str, clear_mfa: bool) -> int:
+    """Operator recovery for a user who forgot the password or lost the authenticator.
+
+    The app has no self-service reset (no reset e-mail yet), and admins must use MFA in
+    production, so without this a locked-out admin could only be fixed by editing the
+    database. Sets a one-time password the user must change at the next sign-in, optionally
+    turns MFA off (the user enrols again), signs out every session and records an audit event.
+    Verify the person's identity out of band before running it.
+    """
+    from school_api.modules.identity.models import AuthSession
+    from school_api.modules.identity.service import revoke_session
+
+    try:
+        email = str(_EMAIL.validate_python(email))
+    except ValidationError:
+        print("Invalid email address.")
+        return 1
+    new_hash = hash_password(_read_password(RESET_PASSWORD_ENV))
+    with get_sessionmaker()() as db:
+        user = db.scalar(select(User).where(User.email == normalize_email(email)).with_for_update())
+        if user is None:
+            print("No user with this email.")
+            return 1
+        user.password_hash = new_hash
+        user.must_change_password = True
+        if clear_mfa:
+            user.mfa_totp_secret_enc = None
+            user.mfa_enabled_at = None
+            user.mfa_last_timestep = None
+        sessions = db.scalars(
+            select(AuthSession).where(
+                AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None)
+            )
+        ).all()
+        for session in sessions:
+            revoke_session(session, "credentials_reset")
+        audit.record(
+            db,
+            "platform.credentials_reset",
+            "success",
+            target_type="user",
+            target_id=user.id,
+            details={"mfa_cleared": clear_mfa, "sessions_revoked": len(sessions)},
+        )
+        db.commit()
+        print(
+            f"Reset credentials of user {user.id}: new one-time password set, "
+            f"{len(sessions)} session(s) signed out" + (", MFA turned off." if clear_mfa else ".")
+        )
         return 0
 
 
@@ -448,6 +501,12 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("bootstrap-admin", help="Create the first platform super admin")
     b.add_argument("--email", required=True)
     b.add_argument("--display-name", required=True)
+    rc = sub.add_parser(
+        "reset-credentials",
+        help="Set a one-time password for a locked-out user (from SCHOOL_RESET_PASSWORD)",
+    )
+    rc.add_argument("--email", required=True)
+    rc.add_argument("--clear-mfa", action="store_true", help="Also turn the user's MFA off")
     sub.add_parser("openapi", help="Print the OpenAPI document")
     g = sub.add_parser("grant-app-role", help="Grant the runtime DB role access (run as owner)")
     g.add_argument("--role", required=True)
@@ -490,6 +549,8 @@ def main(argv: list[str] | None = None) -> int:
         return worker_health(args.max_age)
     if args.command == "bootstrap-admin":
         return bootstrap_admin(args.email, args.display_name)
+    if args.command == "reset-credentials":
+        return reset_credentials(args.email, args.clear_mfa)
     if args.command == "grant-app-role":
         return grant_app_role(args.role)
     if args.command == "storage-init":

@@ -99,6 +99,7 @@ E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD='<رمز>' pnpm --filter @s
 | `uv run alembic upgrade head` | اجرای migrationها (در Compose: سرویس `migrate`) |
 | `uv run alembic downgrade -1` | برگشت یک migration (فقط پس از backup) |
 | `uv run school-api bootstrap-admin` | ساخت اولین مدیر پلتفرم؛ رمز از `SCHOOL_BOOTSTRAP_ADMIN_PASSWORD` یا prompt |
+| `uv run school-api reset-credentials --email <e> [--clear-mfa]` | رمز یک‌بار مصرف برای کاربر قفل‌شده (از `SCHOOL_RESET_PASSWORD` یا prompt)، بستن همه نشست‌ها، و در صورت نیاز خاموش کردن MFA |
 | `uv run school-api grant-app-role --role school_app` | دادن دسترسی جدول‌ها به نقش runtime (با آدرس مالک schema اجرا شود؛ superuser/BYPASSRLS را رد می‌کند) |
 | `uv run school-api storage-init` | ساخت bucket خصوصی فایل‌ها (در Compose: سرویس `migrate`) |
 | `uv run school-api seed-dev` | داده نمونه ساختگی؛ فقط development/test؛ رمز از `SCHOOL_SEED_PASSWORD` |

@@ -2,9 +2,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from school_api import cli
-from tests.conftest import login
+from tests.conftest import World, login
 
 
 def test_bootstrap_admin_creates_once(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -244,3 +245,54 @@ def test_worker_heartbeat_and_health_check(
         assert "last heartbeat" in capsys.readouterr().err
     finally:
         get_settings.cache_clear()
+
+
+def test_reset_credentials_recovers_a_locked_out_user(
+    client: TestClient, world: World, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from school_api.modules.audit.models import AuditEvent
+    from school_api.modules.identity.models import User
+    from tests.conftest import PASSWORD, auth
+
+    email = world.owner_a.email
+    old_token = login(client, email)
+    # The user has MFA on and has lost the authenticator: sign-in stops at the second step.
+    user = db.get(User, world.owner_a.id)
+    assert user is not None
+    user.mfa_totp_secret_enc = "lost-device-secret"
+    user.mfa_enabled_at = datetime.now(UTC)
+    db.commit()
+    r = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert r.status_code == 200 and r.json().get("access_token") is None
+
+    monkeypatch.setenv(cli.RESET_PASSWORD_ENV, "one-time-password-long")
+    assert cli.main(["reset-credentials", "--email", email.upper(), "--clear-mfa"]) == 0
+
+    # Every earlier session is signed out.
+    assert client.get("/api/v1/auth/me", headers=auth(old_token)).status_code == 401
+    # The one-time password works without MFA, and must be changed before anything else.
+    r = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "one-time-password-long"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["must_change_password"] is True
+    assert r.json()["user"]["mfa_enabled"] is False
+    db.expire_all()
+    event = db.scalar(select(AuditEvent).where(AuditEvent.action == "platform.credentials_reset"))
+    assert event is not None and event.target_id == str(world.owner_a.id)
+    assert "one-time-password-long" not in str(event.details)
+
+
+def test_reset_credentials_refuses_unknown_users_and_short_passwords(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(cli.RESET_PASSWORD_ENV, "one-time-password-long")
+    assert cli.main(["reset-credentials", "--email", "nobody@ops.example.com"]) == 1
+    assert cli.main(["reset-credentials", "--email", "not-an-email"]) == 1
+    monkeypatch.setenv(cli.RESET_PASSWORD_ENV, "short")
+    with pytest.raises(SystemExit):
+        cli.main(["reset-credentials", "--email", "root@ops.example.com"])
