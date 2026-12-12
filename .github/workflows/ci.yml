@@ -284,8 +284,9 @@ jobs:
           uv venv /tmp/prodenv
           uv pip install --python /tmp/prodenv/bin/python -r /tmp/req-prod.txt pip-licenses==6.0.1
           /tmp/prodenv/bin/pip-licenses --from=mixed --format=json > /tmp/py-licenses.json
-          cd ../web && pnpm licenses list --prod --json > /tmp/node-licenses.json
-          cd ../.. && python3 scripts/check_licenses.py --python /tmp/py-licenses.json --node /tmp/node-licenses.json
+          # The whole pnpm workspace: web, mobile, desktop and the shared packages.
+          cd ../.. && pnpm licenses list --prod --json > /tmp/node-licenses.json
+          python3 scripts/check_licenses.py --python /tmp/py-licenses.json --node /tmp/node-licenses.json
       - name: Python vulnerability audit
         working-directory: apps/api
         run: |

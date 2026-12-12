@@ -3,7 +3,7 @@
 
 Usage:
   pip-licenses --from=mixed --format=json > py.json
-  pnpm --dir apps/web licenses list --prod --json > node.json
+  pnpm licenses list --prod --json > node.json   # whole workspace: web, mobile, desktop, packages
   python3 scripts/check_licenses.py --python py.json --node node.json
 Exits non-zero if any production dependency has a license that is neither allowed nor an
 explicitly reviewed exception.
@@ -31,6 +31,12 @@ REVIEWED = {
     "@img/sharp-libvips-darwin-arm64": "LGPL-3.0-or-later",
     # Not copyleft: dual Apache-2.0 / BSD-3-Clause, but its classifiers add "Dual License".
     "python-dateutil": "Apache Software License",
+}
+# Reviewed copyleft exceptions by package-name prefix (platform-specific binaries of one tool).
+REVIEWED_PREFIX = {
+    # MPL-2.0 (file-level copyleft): the CSS compiler inside Expo's bundler (@expo/metro-config).
+    # It runs on the build machine only; nothing of it is in the Android or iOS app (D-89).
+    "lightningcss": "MPL-2.0",
 }
 IGNORED_PACKAGES = {"school-api", "pip-licenses", "prettytable", "wcwidth"}
 ALIASES = {
@@ -61,6 +67,9 @@ def _id(term: str) -> str:
 def ok(name: str, expr: str) -> bool:
     if name in REVIEWED:
         return REVIEWED[name] in expr
+    for prefix, lic in REVIEWED_PREFIX.items():
+        if (name == prefix or name.startswith(prefix + "-")) and expr == lic:
+            return True
     return any(all(i in ALLOWED for i in alt) for alt in _ids(expr))
 
 
