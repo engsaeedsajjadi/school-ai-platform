@@ -162,7 +162,11 @@ class NotificationPreference(Base):
 class PushSubscription(TenantOwned, Base):
     __tablename__ = "push_subscriptions"
     __table_args__ = (
-        CheckConstraint("endpoint ~ '^https://'", name="endpoint_https"),
+        # Plain HTTP only to the loopback address, for a local receiver in tests; the app refuses
+        # it unless SCHOOL_WEBPUSH_ALLOW_INSECURE_ENDPOINTS, which production settings reject.
+        CheckConstraint(
+            "endpoint ~ '^https://' OR endpoint ~ '^http://127\\.0\\.0\\.1:'", name="endpoint_https"
+        ),
         Index(
             "uq_push_subscriptions_endpoint",
             "tenant_id",

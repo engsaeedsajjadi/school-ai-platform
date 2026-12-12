@@ -197,7 +197,8 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint(
-            "endpoint ~ '^https://'", name=op.f("ck_push_subscriptions_endpoint_https")
+            "endpoint ~ '^https://' OR endpoint ~ '^http://127\\.0\\.0\\.1:'",
+            name=op.f("ck_push_subscriptions_endpoint_https"),
         ),
         sa.ForeignKeyConstraint(
             ["tenant_id"],
