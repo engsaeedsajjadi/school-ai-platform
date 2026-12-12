@@ -59,6 +59,10 @@ class Permission(StrEnum):
     # The organization's AI policy (on/off, external providers, limits, budget) and its usage
     # report, which never shows what anyone asked (phase 9).
     AI_MANAGE = "ai.manage"
+    # Every learner's mastery, recommendations and need for support in a school, and the
+    # quality report of the adaptive engine (phase 10). Teachers see their own classes by
+    # relationship instead.
+    LEARNING_INSIGHTS_READ = "learning.insights.read"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -106,6 +110,7 @@ _ACADEMIC_ADMIN = frozenset(
         Permission.LIVE_MANAGE,
         Permission.ATTENDANCE_MANAGE,
         Permission.NOTIFICATIONS_MANAGE,
+        Permission.LEARNING_INSIGHTS_READ,
     }
 )
 _ORG_ADMIN = (
@@ -188,7 +193,12 @@ TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     "student": _READ,
     "parent_guardian": frozenset({Permission.TENANT_READ, Permission.GUARDIAN_CHILDREN_READ}),
     "counselor": frozenset(
-        {Permission.TENANT_READ, Permission.ACADEMICS_READ, Permission.ROSTER_READ}
+        {
+            Permission.TENANT_READ,
+            Permission.ACADEMICS_READ,
+            Permission.ROSTER_READ,
+            Permission.LEARNING_INSIGHTS_READ,
+        }
     ),
     # Manages the learning content of the school(s) in scope; no people or structure writes.
     "content_manager": frozenset(

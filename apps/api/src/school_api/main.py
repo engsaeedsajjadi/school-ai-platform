@@ -5,6 +5,7 @@ from school_api.core.errors import error_responses, install_error_handlers
 from school_api.core.logging import configure_logging
 from school_api.core.middleware import RequestContextMiddleware
 from school_api.modules.academics.router import router as academics_router
+from school_api.modules.adaptive.router import router as adaptive_router
 from school_api.modules.ai.router import router as ai_router
 from school_api.modules.assignments.router import router as assignments_router
 from school_api.modules.attendance.router import router as attendance_router
@@ -63,6 +64,7 @@ def create_app() -> FastAPI:
         profiles_router,
         reports_router,
         ai_router,
+        adaptive_router,
     )
     for r in routers:
         api.include_router(r)

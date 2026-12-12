@@ -152,9 +152,10 @@ def assignment_published(db: Session, a: Any) -> None:
 
 def grades_recorded(db: Session, assignment: Any, grades: Iterable[Any]) -> None:
     ctx = context(db, assignment.teacher_assignment_id)
+    changed: list[Any] = []
     for g in grades:
         score, top = g.score, g.max_score
-        notify(
+        made = notify(
             db,
             tenant_id=g.tenant_id,
             school_id=g.school_id,
@@ -170,6 +171,21 @@ def grades_recorded(db: Session, assignment: Any, grades: Iterable[Any]) -> None
             # A changed grade is news again; the same grade written twice is not.
             dedup_key=f"grade:{g.id}:{_plain(score)}",
         )
+        if made:
+            changed.append(g)
+    if changed and getattr(assignment, "unit_id", None) is not None:
+        _relearn(
+            db, assignment.tenant_id, assignment.school_id, [g.student_user_id for g in changed]
+        )
+
+
+def _relearn(
+    db: Session, tenant_id: uuid.UUID, school_id: uuid.UUID, students: Iterable[uuid.UUID]
+) -> None:
+    """New graded evidence: ask the worker to rebuild these learners' adaptive picture."""
+    from school_api.modules.adaptive.service import queue
+
+    queue(db, tenant_id, school_id, students)
 
 
 def _plain(value: Decimal) -> str:
@@ -207,8 +223,9 @@ def exam_results_visible(db: Session, e: Any, attempts: Iterable[Any]) -> None:
     if not students:
         return
     ctx = context(db, e.teacher_assignment_id)
+    newly: list[uuid.UUID] = []
     for student in dict.fromkeys(students):
-        notify(
+        made = notify(
             db,
             tenant_id=e.tenant_id,
             school_id=e.school_id,
@@ -218,6 +235,23 @@ def exam_results_visible(db: Session, e: Any, attempts: Iterable[Any]) -> None:
             link=_link(e.tenant_id, "my-exams"),
             dedup_key=f"exam_results:{e.id}:{student}",
         )
+        if made:
+            newly.append(student)
+    if newly and _has_units(db, e.id):
+        _relearn(db, e.tenant_id, e.school_id, newly)
+
+
+def _has_units(db: Session, exam_id: uuid.UUID) -> bool:
+    from school_api.modules.exams.models import ExamQuestion
+
+    return (
+        db.scalar(
+            select(ExamQuestion.id)
+            .where(ExamQuestion.exam_id == exam_id, ExamQuestion.unit_id.is_not(None))
+            .limit(1)
+        )
+        is not None
+    )
 
 
 def _live_students(db: Session, s: Any) -> set[uuid.UUID]:
@@ -522,7 +556,15 @@ def sweep_tenant(db: Session, tenant_id: uuid.UUID, settings: Settings | None = 
         select(School).where(School.tenant_id == tenant_id, School.status == "active")
     ):
         sent += _alerts(db, settings, school) + _weekly(db, settings, school)
+        sent += _learning(db, school)
     return sent
+
+
+def _learning(db: Session, school: School) -> int:
+    """Adaptive learning: stale learners go to the worker; review reminders go out."""
+    from school_api.modules.adaptive.service import sweep_school
+
+    return sweep_school(db, school)
 
 
 def sweep(make_session: sessionmaker[Session], settings: Settings | None = None) -> int | None:

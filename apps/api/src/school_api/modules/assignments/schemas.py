@@ -53,6 +53,8 @@ class AssignmentCreate(BaseModel):
     # With a rubric the maximum is the rubric's total.
     max_score: Decimal | None = Field(default=None, gt=0, le=1000, max_digits=7, decimal_places=2)
     rubric_id: uuid.UUID | None = None
+    # The curriculum unit (سرفصل) the work practises; feeds adaptive learning (phase 10).
+    unit_id: uuid.UUID | None = None
     students: list[StudentIn] = Field(default_factory=list, max_length=MAX_STUDENTS)
     groups: list[GroupIn] = Field(default_factory=list, max_length=MAX_GROUPS)
 
@@ -77,6 +79,7 @@ class AssignmentUpdate(BaseModel):
     late_until: datetime | None = None
     max_score: Decimal | None = Field(default=None, gt=0, le=1000, max_digits=7, decimal_places=2)
     rubric_id: uuid.UUID | None = None
+    unit_id: uuid.UUID | None = None
     students: list[StudentIn] | None = Field(default=None, max_length=MAX_STUDENTS)
     groups: list[GroupIn] | None = Field(default=None, max_length=MAX_GROUPS)
     row_version: int | None = None
@@ -136,6 +139,7 @@ class AssignmentOut(BaseModel):
     late_until: datetime | None
     max_score: ScoreOut
     rubric_id: uuid.UUID | None
+    unit_id: uuid.UUID | None
     published_at: datetime | None
     created_by_user_id: uuid.UUID | None
     attachments: list[FileOut]

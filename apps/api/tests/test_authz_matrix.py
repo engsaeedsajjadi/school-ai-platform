@@ -32,6 +32,9 @@ CONTENT_ACCESS = CONTENT_MANAGE | {"teacher"}
 ASSESSMENT_ACCESS = ACADEMICS_MANAGE | {"teacher"}
 # Phase 9: the AI policy and its usage report belong to the organization's admins only.
 AI_MANAGE = {"organization_owner", "organization_admin"}
+# Phase 10: the school's learning picture and the engine's quality report; teachers see
+# their own classes by relationship instead (tested in test_adaptive.py).
+LEARNING_INSIGHTS = ACADEMICS_MANAGE | {"counselor"}
 
 
 @pytest.mark.parametrize("role", TENANT_ROLES)
@@ -115,6 +118,12 @@ def test_tenant_endpoints_by_role(role: str, client: TestClient, db: Session) ->
     ), role
     assert client.get(f"{sbase}/ai/knowledge", headers=h).status_code == (
         200 if role in CONTENT_MANAGE else 403
+    ), role
+    # Phase 10: everyone may read their own learning path; the quality report needs the
+    # learning-insights permission and hides the school otherwise (404, like other reads).
+    assert client.get(f"{base}/my-learning", headers=h).status_code == 200
+    assert client.get(f"{sbase}/learning/quality", headers=h).status_code == (
+        200 if role in LEARNING_INSIGHTS else 404
     ), role
     for path in ("/api/v1/platform/tenants",):
         assert client.get(path, headers=h).status_code == 403

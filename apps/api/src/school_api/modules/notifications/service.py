@@ -65,6 +65,7 @@ DEFAULTS: dict[str, frozenset[str]] = {
     "academic_alert": frozenset({"push", "email"}),
     "weekly_report": frozenset({"email"}),
     "guardian_link": frozenset({"push", "email"}),
+    "review_due": frozenset({"push"}),
 }
 if set(DEFAULTS) != set(CATEGORIES):  # pragma: no cover - a category added without a default
     raise RuntimeError("every notification category needs default channels")

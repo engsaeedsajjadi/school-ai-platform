@@ -144,6 +144,7 @@ def run_worker(once: bool = False) -> int:
     import threading
 
     from school_api.core.config import get_settings
+    from school_api.modules.adaptive import service as _adaptive  # noqa: F401  # registers handlers
     from school_api.modules.ai import rag as _rag  # noqa: F401  # registers handlers
     from school_api.modules.ai import service as _ai  # noqa: F401  # registers handlers
     from school_api.modules.imports import service as _imports  # noqa: F401  # registers handlers
