@@ -79,3 +79,43 @@ def test_production_serves_metrics_only_with_the_token(
     assert client.get("/metrics").status_code == 404
     assert client.get("/metrics", headers={"Authorization": "Bearer wrong"}).status_code == 404
     assert "school_http_requests_total" in _scrape(client, {"Authorization": f"Bearer {token}"})
+
+
+def test_a_real_uvicorn_server_never_logs_the_raw_path() -> None:
+    """uvicorn's own access line carries the path (and with it a signed file token)."""
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+    import urllib.error
+    import urllib.request
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    secret = "tok-" + "x7" * 20
+    # Started without --no-access-log on purpose: the app must keep uvicorn's log off itself.
+    proc = subprocess.Popen(  # noqa: S603 - fixed argv, our own interpreter
+        [sys.executable, "-m", "uvicorn", "school_api.asgi:app", "--port", str(port)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env={**os.environ, "SCHOOL_LOG_LEVEL": "INFO"},
+    )
+    try:
+        base = f"http://127.0.0.1:{port}"
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(f"{base}/api/v1/platform/health/live", timeout=1)  # noqa: S310
+                break
+            except (urllib.error.URLError, ConnectionError):
+                time.sleep(0.1)
+        with pytest.raises(urllib.error.HTTPError):
+            urllib.request.urlopen(f"{base}/api/v1/files/{secret}?sig={secret}", timeout=5)  # noqa: S310
+    finally:
+        proc.terminate()
+        out, _ = proc.communicate(timeout=20)
+    text = out.decode()
+    assert '"route": "/api/v1/files/{token}"' in text
+    assert secret not in text
+    assert "uvicorn.access" not in text

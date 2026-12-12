@@ -146,6 +146,7 @@ def run_worker(once: bool = False) -> int:
     import threading
 
     from school_api.core.config import get_settings
+    from school_api.core.logging import configure_logging
     from school_api.modules.adaptive import service as _adaptive  # noqa: F401  # registers handlers
     from school_api.modules.ai import rag as _rag  # noqa: F401  # registers handlers
     from school_api.modules.ai import service as _ai  # noqa: F401  # registers handlers
@@ -155,6 +156,8 @@ def run_worker(once: bool = False) -> int:
     from school_api.modules.notifications import broadcasts as _broadcasts  # noqa: F401
     from school_api.modules.notifications import events
 
+    # The worker logs the same JSON lines as the API, so one log pipeline reads both.
+    configure_logging(get_settings().log_level)
     make_session = get_sessionmaker()
     if once:
         print(f"Ran {jobs.run_pending(make_session)} job(s).")
