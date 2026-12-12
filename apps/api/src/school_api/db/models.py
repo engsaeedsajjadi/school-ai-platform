@@ -21,6 +21,7 @@ from school_api.modules.assignments.models import (
     SubmissionFile,
     SubmissionVersion,
 )
+from school_api.modules.attendance.models import AttendanceRecord
 from school_api.modules.audit.models import AuditEvent
 from school_api.modules.exams.models import (
     Exam,
@@ -68,6 +69,14 @@ from school_api.modules.lms.models import (
     LearningPathItem,
     SyncOperation,
 )
+from school_api.modules.notifications.models import (
+    Notification,
+    NotificationBroadcast,
+    NotificationDelivery,
+    NotificationPreference,
+    NotificationTemplate,
+    PushSubscription,
+)
 from school_api.modules.planning.models import (
     Course,
     CurriculumUnit,
@@ -75,6 +84,7 @@ from school_api.modules.planning.models import (
     Schedule,
     ScheduleEntry,
 )
+from school_api.modules.portal.models import Conversation, ConversationMessage, GuardianLinkRequest
 from school_api.modules.profiles.models import StudentProfile, TeacherProfile
 from school_api.modules.tenancy.models import (
     ConsentRecord,
@@ -94,6 +104,7 @@ __all__ = [
     "AssignmentGroup",
     "AssignmentGroupMember",
     "AssignmentStudent",
+    "AttendanceRecord",
     "AuditEvent",
     "AuthSession",
     "BackgroundJob",
@@ -106,6 +117,8 @@ __all__ = [
     "ContentNote",
     "ContentProgress",
     "ContentVersion",
+    "Conversation",
+    "ConversationMessage",
     "Course",
     "CurriculumUnit",
     "Enrollment",
@@ -119,6 +132,7 @@ __all__ = [
     "GradeCriterionScore",
     "GradeEvent",
     "GradeLevel",
+    "GuardianLinkRequest",
     "GuardianStudentRelation",
     "Holiday",
     "ImportBatch",
@@ -138,7 +152,13 @@ __all__ = [
     "LiveSessionEvent",
     "LiveWhiteboardOp",
     "Membership",
+    "Notification",
+    "NotificationBroadcast",
+    "NotificationDelivery",
+    "NotificationPreference",
+    "NotificationTemplate",
     "Organization",
+    "PushSubscription",
     "Question",
     "QuestionBank",
     "QuestionCategory",
