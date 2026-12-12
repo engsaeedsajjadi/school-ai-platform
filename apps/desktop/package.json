@@ -1,0 +1,19 @@
+{
+  "name": "@school/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "School AI Platform for Windows, macOS and Linux: a Tauri 2 shell around the school's web app (ADR-0023).",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../mobile/assets/icon.png -o src-tauri/icons",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "lint": "cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+    "test:ui": "node --test ui/messages.test.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  },
+  "type": "module"
+}
