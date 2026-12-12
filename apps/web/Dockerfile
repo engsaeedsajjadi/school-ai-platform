@@ -22,7 +22,12 @@ RUN pnpm --filter @school/web build
 FROM node:22-trixie-slim AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
-RUN useradd --system --uid 10001 web
+# Security fixes released after the base image was built, and no npm, corepack or yarn: the
+# server needs only node, and the bundled package managers carried known CVEs (Trivy).
+RUN apt-get update --error-on=any && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+    /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+ && useradd --system --uid 10001 web
 COPY --from=build --chown=web:web /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=web:web /repo/apps/web/.next/static ./apps/web/.next/static
 # The standalone output leaves public/ out: the service worker and the icon live there.

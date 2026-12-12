@@ -11,7 +11,12 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.13-slim-trixie AS runtime
-RUN useradd --system --uid 10001 --home /app school
+# Security fixes released after the base image was built, and no package manager left in the
+# image: the app never runs pip, and pip's own vendored libraries carried known CVEs (Trivy).
+RUN apt-get update --error-on=any && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/python3.13/site-packages/pip* /usr/local/lib/python3.13/ensurepip \
+    /usr/local/bin/pip* \
+ && useradd --system --uid 10001 --home /app school
 WORKDIR /app
 COPY --from=build --chown=school:school /app/.venv ./.venv
 COPY --chown=school:school alembic.ini ./

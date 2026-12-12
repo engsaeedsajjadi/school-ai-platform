@@ -306,3 +306,30 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tgz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
           /tmp/gitleaks git --no-banner --redact -v .
+
+  production:
+    name: Production images and stack (build, scan, smoke, backup and restore)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the API and web images
+        run: |
+          docker build -t school-api:local apps/api
+          # The LiveKit origin CI's live-class E2E uses; production passes its own.
+          docker build -t school-web:local -f apps/web/Dockerfile \
+            --build-arg CSP_MEDIA_ORIGINS=ws://127.0.0.1:7880 .
+      - name: Scan the images (fixed HIGH and CRITICAL vulnerabilities fail the job)
+        run: |
+          for image in school-api:local school-web:local; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.77.0 image --quiet --skip-version-check --scanners vuln \
+              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done
+      - name: Alert rules (promtool)
+        run: |
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
+            prom/prometheus:v3.8.0 check rules /m/alerts.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
+            prom/prometheus:v3.8.0 test rules /m/alerts.test.yml
+      - name: Production stack, then backup, wipe and restore
+        run: scripts/prod-smoke.sh
