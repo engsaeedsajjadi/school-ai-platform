@@ -56,6 +56,9 @@ const byCode = localized({
   credentials_gone: "رمزهای موقت قبلاً دریافت شده یا مهلت ۲۴ ساعته آن گذشته است.",
   policy_outdated: "متن رضایت‌نامه به‌روز شده است. صفحه را دوباره بارگذاری کنید و متن جدید را بخوانید.",
   network_error: "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.",
+  too_many_requests: "تعداد درخواست‌ها از سقف مجاز گذشته است. کمی بعد دوباره امتحان کنید.",
+  no_match: "دانش‌آموزی با این شماره و تاریخ تولد در این مدرسه پیدا نشد.",
+  invalid_token: "این پیوند معتبر نیست یا منقضی شده است.",
   internal_error: "خطای غیرمنتظره‌ای رخ داد. کد پیگیری را به پشتیبانی بدهید.",
 }, {
   unauthorized: "The email or password is not correct.",
@@ -112,6 +115,9 @@ const byCode = localized({
   credentials_gone: "The temporary passwords were already downloaded or their 24-hour window has passed.",
   policy_outdated: "The consent text has been updated. Reload the page and read the new text.",
   network_error: "Could not reach the server. Check your internet connection.",
+  too_many_requests: "Too many requests. Try again a little later.",
+  no_match: "No student of this school has that number and date of birth.",
+  invalid_token: "This link is not valid or has expired.",
   internal_error: "An unexpected error occurred. Give the reference code to support.",
 });
 
@@ -508,4 +514,71 @@ export const recordingReasonLabels = localized(
     host_consent: "The teacher has not agreed to recording yet.",
     student_consent: "Consent to recording is missing for some students.",
   },
+);
+
+// --- Phase 8: notifications, attendance and the guardian portal ----------------------------
+
+export const categoryLabels = localized(
+  {
+    assignment_new: "تکلیف جدید",
+    assignment_due_soon: "نزدیک‌شدن مهلت تکلیف",
+    grade_recorded: "ثبت نمره",
+    attendance_absent: "غیبت",
+    attendance_late: "تأخیر",
+    exam_new: "آزمون جدید",
+    exam_results: "نتیجه آزمون",
+    live_new: "کلاس زنده جدید",
+    live_changed: "تغییر کلاس زنده",
+    message: "پیام مدرسه و معلم",
+    conversation: "پاسخ در گفتگو با مدرسه",
+    academic_alert: "هشدار آموزشی",
+    weekly_report: "گزارش هفتگی",
+    guardian_link: "درخواست اتصال به فرزند",
+  },
+  {
+    assignment_new: "New assignment",
+    assignment_due_soon: "Assignment due soon",
+    grade_recorded: "Grade recorded",
+    attendance_absent: "Absence",
+    attendance_late: "Late arrival",
+    exam_new: "New exam",
+    exam_results: "Exam results",
+    live_new: "New live class",
+    live_changed: "Live class changed",
+    message: "Messages from school and teachers",
+    conversation: "Replies in school conversations",
+    academic_alert: "Academic alert",
+    weekly_report: "Weekly report",
+    guardian_link: "Child link request",
+  },
+);
+
+export const channelLabels = localized(
+  { in_app: "داخل برنامه", push: "اعلان مرورگر", email: "ایمیل", sms: "پیامک" },
+  { in_app: "In the app", push: "Browser push", email: "Email", sms: "SMS" },
+);
+
+export const deliveryStatusLabels = localized(
+  { queued: "در صف", sending: "در حال ارسال", sent: "ارسال‌شده", failed: "ناموفق", skipped: "ارسال نشد" },
+  { queued: "Queued", sending: "Sending", sent: "Sent", failed: "Failed", skipped: "Not sent" },
+);
+
+export const markStatusLabels = localized(
+  { present: "حاضر", absent: "غایب", late: "تأخیر", excused: "غیبت موجه" },
+  { present: "Present", absent: "Absent", late: "Late", excused: "Excused" },
+);
+
+export const audienceLabels = localized(
+  { school: "کل مدرسه", grade_level: "یک پایه", classroom: "یک کلاس", teacher_assignment: "یک کلاس و درس من" },
+  { school: "Whole school", grade_level: "A grade level", classroom: "A class", teacher_assignment: "One of my classes" },
+);
+
+export const broadcastStatusLabels = localized(
+  { scheduled: "زمان‌بندی‌شده", sent: "ارسال‌شده", cancelled: "لغوشده" },
+  { scheduled: "Scheduled", sent: "Sent", cancelled: "Cancelled" },
+);
+
+export const linkStatusLabels = localized(
+  { pending: "در انتظار بررسی", approved: "تأییدشده", rejected: "ردشده", withdrawn: "پس‌گرفته‌شده" },
+  { pending: "Awaiting review", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" },
 );
