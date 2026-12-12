@@ -36,6 +36,7 @@ dev = [
   "types-openpyxl==3.1.5.20261204",
   "types-boto3[s3]==1.44.22",
   "livekit==1.3.0",
+  "http-ece==1.2.2",
 ]
 
 [build-system]
@@ -71,6 +72,11 @@ packages = ["school_api"]
 [[tool.mypy.overrides]]
 module = ["argon2.*"]
 ignore_missing_imports = false
+
+[[tool.mypy.overrides]]
+# Test-only: decrypts Web Push bodies to prove the encryption; ships no type hints.
+module = ["http_ece"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

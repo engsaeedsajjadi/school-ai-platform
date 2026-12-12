@@ -1,8 +1,74 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
-Branch فاز جاری: `feat/phase-7-live-classroom` (روی `feat/phase-6b-exams`، PR #8 هنوز باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز 7 (کلاس زنده) VERIFIED در PR #9؛ فاز جاری: **8 — اعلان‌ها و پنل والدین**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-8-notifications-parent-portal` (روی `feat/phase-7-live-classroom`، PR #9، که روی `feat/phase-6b-exams`، PR #8 است؛ هر دو باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
+فاز 7 (کلاس زنده) VERIFIED در PR #9؛ فاز 8 (اعلان‌ها و پنل والدین) VERIFIED در PR فاز 8؛ فاز جاری: **9 — موتور هوش مصنوعی**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 8 — اعلان‌ها و پنل والدین (Notifications & Parent Portal)
+
+**وضعیت: VERIFIED** (محیط توسعه Claude، 2026-12-12، روی PostgreSQL 18، SMTP واقعی Mailpit، گیرنده Web Push محلی که پیام را واقعاً رمزگشایی می‌کند و سرور قراردادی SMS). CI روی PR فاز 8. موارد Blocked در پایین. تصمیم‌ها: ADR-0020 و D-61 تا D-67.
+
+### آنچه ساخته شد
+| بخش (دستور فاز 8) | محتوا |
+|---|---|
+| Notification Engine | یک نقطه ورود `notify()` برای همه رویدادها؛ اعلان درون‌برنامه‌ای همیشه؛ ایمیل (SMTP با starttls یا ssl)، SMS (adapter، اکنون Kavenegar) و Web Push استاندارد (VAPID، RFC 8291، بدون Firebase)؛ صف روی `background_jobs` موجود؛ retry با backoff نمایی برای خطای گذرا و شکست فوری برای خطای دائمی؛ فهرست ارسال‌های ناموفق و «ارسال دوباره» برای کادر؛ dedup برای هر گیرنده؛ سقف نرخ SMS، ایمیل و پیام گروهی؛ اعلان فوری و زمان‌بندی‌شده؛ گروهی (مدرسه، پایه، کلاس، درس) و اختصاصی؛ تاریخچه و وضعیت هر ارسال (`queued`، `sent`، `failed`، `skipped`)؛ «خوانده شد» برای صندوق؛ ترجیحات هر دسته × کانال؛ لغو اشتراک با پیوند امضاشده؛ قالب پیام فارسی و انگلیسی قابل بازنویسی برای هر tenant. |
+| رویدادها | تکلیف جدید، مهلت نزدیک (sweep)، نمره ثبت‌شده (وقتی دانش‌آموز می‌بیند)، غیبت، تأخیر، آزمون جدید، انتشار نتیجه آزمون، کلاس زنده جدید، تغییر یا لغو کلاس زنده، پیام معلم و مدرسه، گفتگو، هشدار آموزشی (D-64)، گزارش هفتگی اولیا، نتیجه درخواست اتصال. hook هر رویداد داخل transaction همان تغییر. |
+| دفتر حضور و غیاب کلاس | پیش‌تر نبود (D-65): حاضر، غایب، تأخیر با دقیقه، موجه؛ معلم درس خودش (امروز و ۷ روز گذشته)، کادر هر روز گذشته؛ audit هر تغییر؛ خلاصه کلاس؛ «حضور و غیاب من» برای دانش‌آموز. |
+| Parent Portal | درخواست اتصال ولی (شماره دانش‌آموزی + تاریخ تولد شمسی) و صف بررسی کادر با تأیید (روش) یا رد (دلیل)؛ چند فرزند در یک حساب؛ برای هر فرزند: خلاصه هفته، نمره‌ها و جمع‌بندی نمره (کارنامه غیررسمی)، تکالیف و وضعیت تحویل، آزمون‌ها، غیبت و تأخیر ۶۰ روز، برنامه هفتگی، کلاس‌های زنده، پیشرفت، هشدارها، معلمان؛ گفتگو با دفتر مدرسه یا معلم همان فرزند؛ همه فقط خواندنی و audit‌شده. |
+| رابط کاربری | زنگ اعلان با تعداد خوانده‌نشده، صندوق اعلان (خواندن یکی و همه، پیوند به بخش مربوط)، تنظیمات اعلان با روشن کردن push در مرورگر، دفتر حضور و غیاب، پیام مدرسه (ارسال، زمان‌بندی، لغو)، مدیریت اعلان (قالب‌ها، ارسال‌های ناموفق)، درخواست‌های اتصال اولیا، پرونده تحصیلی فرزند، گفتگو با مدرسه، درخواست اتصال به فرزند؛ service worker برای نمایش push و باز کردن فقط مسیر همان origin؛ فارسی و انگلیسی، RTL، روشن و تیره، موبایل، axe. |
+| داده | migration `0013_phase_8_notifications_parent_portal`: ۱۰ جدول با RLS اجباری و FK ترکیبی tenant/school. |
+| مجوز | `attendance.manage`، `notifications.manage` (کادر آموزشی)، `attendance.record`، `notifications.send` (معلم، فقط درس خودش) ← [AUTHORIZATION_MATRIX](security/AUTHORIZATION_MATRIX.md). |
+| عملیات | [operations/NOTIFICATIONS.md](operations/NOTIFICATIONS.md): متغیرها، SMTP، Kavenegar، VAPID با `school-api vapid-keygen`، worker و sweep، کدهای خطا، عیب‌یابی. Mailpit در `docker-compose.yml` و CI. |
+
+### Endpointهای جدید (زیر `/api/v1/tenants/{t}`)
+- همه اعضا: `notifications` (GET)، `notifications/unread-count`، `notifications/read` (POST)، `notification-preferences` (GET، PUT)، `push/config`، `push/subscriptions` (GET، POST)، `push/subscriptions/{id}` (DELETE)، `conversations` (GET)، `conversations/{id}/messages` (GET، POST)، `conversations/{id}/close`.
+- کادر و معلم: `schools/{s}/attendance` (GET، PUT)، `schools/{s}/attendance/summary`، `schools/{s}/broadcasts` (GET، POST)، `schools/{s}/broadcasts/{b}/cancel`.
+- کادر سازمان و مدرسه: `notification-templates` (GET)، `notification-templates/{category}/{locale}` (PUT، DELETE)، `notification-deliveries/failed`، `notification-deliveries/{d}/retry`، `schools/{s}/link-requests` (GET)، `…/{r}/approve|reject`.
+- دانش‌آموز: `my-attendance`.
+- ولی: `my-link-requests` (GET، POST)، `my-link-requests/{r}/withdraw`، `my-children/{student}/overview|week|grades|report-card|assignments|exams|attendance|timetable|live-sessions|progress|alerts|teachers`، `my-children/{student}/conversations` (POST).
+- عمومی (بدون ورود، با توکن امضاشده): `GET|POST /notifications/unsubscribe` (خارج از OpenAPI).
+- CLI: `school-api notifications-sweep`، `school-api vapid-keygen`؛ worker خودش sweep را اجرا می‌کند.
+
+### فایل‌ها
+- جدید (API): `modules/notifications/` (`broadcasts.py`، `channels.py`، `events.py`، `models.py`، `router.py`، `schemas.py`، `service.py`، `texts.py`)، `modules/attendance/` (`models.py`، `router.py`، `schemas.py`، `service.py`)، `modules/portal/` (`models.py`، `router.py`، `schemas.py`، `service.py`)، `migrations/versions/0013_phase_8_notifications_parent_portal.py`، `tests/channels.py` (گیرنده push و سرور SMS تست)، `tests/test_notifications.py`، `tests/test_attendance.py`، `tests/test_parent_portal.py`.
+- جدید (وب): `components/tenant/NotificationsSection.tsx`، `NotificationAdminSection.tsx`، `BroadcastsSection.tsx`، `AttendanceSection.tsx`، `ParentPortal.tsx`، `lib/notify.ts`، `lib/date.ts`، `tests/phase-8.test.tsx`، `e2e/parent-portal.spec.ts`.
+- جدید (سند): ADR-0020، `docs/operations/NOTIFICATIONS.md`.
+- تغییر: `core/config.py`، `core/authz.py`، `db/models.py`، `main.py`، `cli.py`، `modules/assignments/service.py`، `modules/exams/service.py`، `modules/live/service.py`، `modules/planning/service.py` (hook رویدادها)، `tests/conftest.py`، `test_cli.py`، `test_migrations_and_audit.py`، `test_phase_c.py`، `GuardiansSection.tsx`، `TenantWorkspace.tsx`، `ui.tsx`، `lib/messages.ts`، `public/sw.js`، `docker-compose.yml`، `.env.example`، `.github/workflows/ci.yml`، `docs/api/openapi.json`، DATABASE، AUTHORIZATION_MATRIX، DECISION_LOG.
+- وابستگی: runtime تازه ندارد (رمزنگاری push با `cryptography` و `PyJWT` موجود)؛ فقط تست: `http-ece` 1.2.2 (MIT) برای رمزگشایی مستقل در گیرنده push.
+
+### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
+| بررسی | نتیجه |
+|---|---|
+| pytest روی PostgreSQL 18 واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit (SMTP واقعی)، LiveKit و Egress واقعی | **۳۳۱ از ۳۳۱ پاس** (۲۷ تست جدید)، ۰ ناموفق، ۰ skip. (اجرای کامل اول ۳۲۸ پاس و ۳ خطا داد چون محیط توسعه ری‌استارت شده بود و سرور LiveKit بالا نیامده بود؛ پس از راه‌اندازی دوباره، همان ۳ تست LiveKit پاس شدند.) |
+| کانال‌ها | ایمیل واقعاً از SMTP به Mailpit می‌رسد (موضوع، متن، پیوند لغو اشتراک و سرتیتر `List-Unsubscribe`)؛ push با VAPID امضا و با RFC 8291 رمز می‌شود و گیرنده محلی آن را با `http-ece` رمزگشایی می‌کند؛ SMS با قرارداد HTTP پنل Kavenegar به سرور تست فرستاده می‌شود. retry، شکست دائمی، حذف اشتراک `410`، سقف نرخ، ترجیحات، لغو اشتراک (فقط POST و امضای معتبر)، محدود بودن endpoint push به سرویس‌های push، dedup و جداسازی tenant تست شدند. |
+| ruff، ruff format، mypy (۱۱۹ فایل) | تمیز |
+| alembic upgrade، check، downgrade 0012، upgrade | موفق؛ بدون تفاوت |
+| OpenAPI | `docs/api/openapi.json` با خروجی `school-api openapi` یکی است |
+| Vitest | **۱۰۵ از ۱۰۵ پاس** در ۱۸ فایل (۸ جدید، با axe) |
+| ESLint، tsc، `next build` | تمیز |
+| Playwright روی stack واقعی (API با نقش `school_app`، worker، `next start`، Mailpit، LiveKit واقعی) | **۲۶ از ۲۶ پاس** (۱۳ دسکتاپ و ۱۳ موبایل، شامل ۲ تست جدید): مدیر مدرسه و دانش‌آموز می‌سازد؛ ولی درخواست اتصال می‌دهد؛ کادر تأیید می‌کند و پیام مدرسه می‌فرستد؛ پیام در صندوق ولی و ایمیل او در Mailpit می‌رسد؛ ولی پرونده فرزند را باز می‌کند و به مدرسه پیام می‌دهد؛ کادر پاسخ می‌دهد و پیوند اعلان ولی را به همان گفتگو می‌برد؛ ولی دوم هیچ‌چیز نمی‌بیند و ایمیلی نمی‌گیرد. |
+
+### اشکال‌های واقعی که E2E پیدا کرد
+1. **درخواست اتصال ولی با 422 رد می‌شد**: فرم مدرسه را هنگام نخستین رندر انتخاب می‌کرد، پیش از بارگذاری فهرست مدارس، و `school_id` خالی می‌فرستاد. اکنون مدرسه انتخاب‌شده از فهرست جاری محاسبه می‌شود (تست وب که روی کد قبلی شکست می‌خورد).
+2. **پیام «کل مدرسه» به دانش‌آموزی که هنوز کلاس ندارد نمی‌رسید**: گیرندگان فقط از ثبت‌نام کلاس ساخته می‌شدند. اکنون همه اعضای فعال مدرسه با آن نقش (و اولیای تأییدشده‌شان) هم گیرنده‌اند (D-66، تست API که روی کد قبلی شکست می‌خورد).
+
+### معیارهای پذیرش
+| معیار | نتیجه |
+|---|---|
+| اتصال چند فرزند به یک والد | PASS |
+| جلوگیری از مشاهده اطلاعات فرزند غیرمرتبط (فرزند دیگر، tenant دیگر، شناسه ساختگی، پیش از تأیید، پس از لغو) | PASS |
+| ارسال اعلان در کانال‌های مختلف (درون‌برنامه، ایمیل واقعی، push رمزشده، SMS قراردادی) | PASS (SMS و push به سرویس واقعی: BLOCKED، پایین) |
+| Retry و Deduplication | PASS |
+| تنظیمات اعلان و لغو اشتراک | PASS |
+| E2E پنل والدین | PASS |
+| معلم فقط کلاس خودش، مدیر فقط مدرسه خودش، audit دسترسی‌های حساس | PASS |
+
+### Blocked و محدودیت‌ها
+- **BLOCKED (نیاز به مالک)**: ارسال واقعی SMS: حساب Kavenegar، کلید API و خط ارسال تأییدشده (هزینه پیامک). کد و راهنما آماده‌اند؛ کلید فقط در secret manager.
+- **BLOCKED (نیاز به استقرار)**: push واقعی به سرویس‌های مرورگر (Google، Mozilla، Apple) فقط از دامنه HTTPS واقعی و با کلید VAPID تولیدی قابل آزمون است؛ از این محیط به آن سرویس‌ها راه نیست. رمزنگاری و امضا با گیرنده مستقل تست شده.
+- **نیاز به مالک**: SMTP تولیدی (relay و دامنه با SPF و DKIM).
+- سند مرجع «گزارش ماهانه» را خواسته بود؛ گزارش **هفتگی** ساخته شد (دستور فاز 8 «گزارش هفتگی» می‌خواهد). گزارش دوره‌ای بلندتر با تحلیل در فاز 10.
+- push بومی موبایل (FCM، APNs) در فاز 11؛ ساعت سکوت شبانه، تأیید «تحویل شد» از provider، پیوست در گفتگو و کارنامه رسمی چاپی ساخته نشد (D-67).
 
 ## فاز 7 — کلاس زنده (Live Classroom)
 
@@ -468,7 +534,7 @@ Not Done (صریح):
 | 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، object storage + لینک امضاشده، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | DONE (ادغام در main) | `feat/phase-5-lms-offline` / PR #6 | تمرین تعاملی و آزمون (فاز 6)، نمای ولی (فاز 8)، transcode/HLS و اسکن ویروس (فاز 13) |
 | 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | VERIFIED (6a ادغام شد؛ 6b در PR #8، منتظر ادغام) | `feat/phase-6a-assignments` / PR #7، `feat/phase-6b-exams` / PR #8 | D-41 تا D-52، ADR-0017 و ADR-0018 |
 | 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | VERIFIED (منتظر ادغام) | `feat/phase-7-live-classroom` / PR #9 | اتصال LiveKit تولیدی (مالک)، آزمون بار (فاز 13)، انتخاب دستگاه در UI |
-| 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | NOT STARTED | | |
+| 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | VERIFIED (منتظر ادغام) | `feat/phase-8-notifications-parent-portal` | ارسال واقعی SMS و push (مالک و استقرار)؛ گزارش هفتگی به‌جای ماهانه؛ push بومی (فاز 11)؛ D-67 |
 | 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | NOT STARTED | | |
 | 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | NOT STARTED | | |
 | 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | NOT STARTED | | build iOS نیاز به macOS/Apple account (D-18) |

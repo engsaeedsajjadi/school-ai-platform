@@ -8,7 +8,7 @@
 - **تاریخچه حذف نمی‌شود**: ثبت‌نام با `status` و `ended_at` بسته می‌شود؛ `audit_events` فقط قابل افزودن است (trigger).
 - زمان‌ها `timestamptz` در UTC؛ تاریخ‌های تقویمی (شروع/پایان سال و نیمسال) نوع `date` میلادی‌اند و فقط در UI شمسی نمایش داده می‌شوند.
 
-## ERD (فاز 3a، 4، 5، 6a، 6b و 7)
+## ERD (فاز 3a، 4، 5، 6a، 6b، 7 و 8)
 
 ```mermaid
 erDiagram
@@ -97,6 +97,17 @@ erDiagram
     live_poll_options ||--o{ live_poll_votes : ""
     live_sessions ||--o{ live_hand_raises : ""
     live_sessions ||--o{ live_whiteboard_ops : "versioned"
+    users ||--o{ notifications : "inbox"
+    notifications ||--o{ notification_deliveries : "one per outside channel"
+    users ||--o{ notification_preferences : "category x channel"
+    users ||--o{ push_subscriptions : "browser endpoints"
+    schools ||--o{ notification_broadcasts : "school messages"
+    tenants ||--o{ notification_templates : "custom texts"
+    teacher_assignments ||--o{ attendance_records : "lesson x day x student"
+    users ||--o{ guardian_link_requests : "guardian asks"
+    guardian_link_requests |o--o| guardian_student_relations : "approval creates"
+    schools ||--o{ conversations : "guardian <-> staff"
+    conversations ||--o{ conversation_messages : ""
 ```
 
 ## قیدهای مهم
@@ -147,9 +158,18 @@ erDiagram
 | `live_poll_options`، `live_poll_votes` | یکتا `(poll_id, position)`؛ یکتا `(poll_id, participant_id, option_id)` | |
 | `live_hand_raises` | index یکتای جزئی «یک دست بالای باز برای هر شرکت‌کننده» | |
 | `live_whiteboard_ops` | یکتا `(session_id, seq)` | ترتیب و نسخه تخته |
+| `notifications` | index یکتای جزئی `(tenant_id, user_id, dedup_key)` وقتی کلید هست؛ `link` فقط مسیر نسبی (`^/[^/]`)؛ دسته در فهرست مجاز؛ index جزئی خوانده‌نشده‌ها | dedup رویداد، ADR-0020 |
+| `notification_deliveries` | یکتا `(notification_id, channel)`؛ `status` و `channel` در فهرست مجاز؛ `attempts >= 0`؛ `error_code` کوتاه و بدون PII | هر کانال یک بار |
+| `notification_preferences` | کلید `(tenant, user, category, channel)`؛ کانال شامل `in_app` | ترجیح کاربر |
+| `push_subscriptions` | index یکتای جزئی روی hash endpoint (اشتراک فعال)؛ endpoint فقط HTTPS (یا loopback برای گیرنده تست، که production رد می‌کند)؛ کلیدها با کلید رمزنگاری داده و وابسته به id ردیف رمز می‌شوند | Web Push |
+| `notification_broadcasts` | `audience IN (school, grade_level, classroom, teacher_assignment)`؛ مخاطب غیرمدرسه بدون `target_id` رد می‌شود | پیام مدرسه |
+| `notification_templates` | کلید `(tenant, category, locale)` | قالب سفارشی |
+| `attendance_records` | یکتا `(teacher_assignment_id, on_date, student_user_id)`؛ `status IN (present, absent, late, excused)`؛ دقیقه تأخیر فقط برای `late`؛ `row_version` | D-65 |
+| `guardian_link_requests` | index یکتای جزئی «یک درخواست باز برای هر ولی و شماره دانش‌آموزی»؛ `(status = 'pending') = (decided_at IS NULL)` | D-63 |
+| `conversations`، `conversation_messages` | موضوع ۱ تا ۲۰۰ و پیام ۱ تا ۴۰۰۰ نویسه؛ FK ترکیبی tenant/school | گفتگوی ولی و مدرسه |
 
 ## RLS
-جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`. فاز 7 (migration 0012): `live_sessions`، `live_rooms`، `live_participants`، `live_session_events`، `live_session_consents`، `live_recordings`، `live_messages`، `live_polls`، `live_poll_options`، `live_poll_votes`، `live_hand_raises`، `live_whiteboard_ops`.
+جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`. فاز 7 (migration 0012): `live_sessions`، `live_rooms`، `live_participants`، `live_session_events`، `live_session_consents`، `live_recordings`، `live_messages`، `live_polls`، `live_poll_options`، `live_poll_votes`، `live_hand_raises`، `live_whiteboard_ops`. فاز 8 (migration 0013): `notifications`، `notification_deliveries`، `notification_preferences`، `push_subscriptions`، `notification_broadcasts`، `notification_templates`، `attendance_records`، `guardian_link_requests`، `conversations`، `conversation_messages`.
 
 ## Migration
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).

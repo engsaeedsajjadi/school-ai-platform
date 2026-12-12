@@ -68,6 +68,7 @@ from school_api.modules.exams.schemas import (
 from school_api.modules.grading import service as grading
 from school_api.modules.identity.models import User
 from school_api.modules.lms import service as lms
+from school_api.modules.notifications import events
 from school_api.modules.tenancy.deps import TenantAccess
 
 Actor = grading.Actor
@@ -270,6 +271,16 @@ def update_exam(db: Session, act: Actor, exam_id: uuid.UUID, body: ExamUpdate) -
         raise invalid("The exam must close after it opens", "closes_at")
     _touch(e)
     db.flush()
+    if fields.get("results_released") and e.status != "draft":
+        events.exam_results_visible(
+            db,
+            e,
+            db.scalars(
+                select(ExamAttempt).where(
+                    ExamAttempt.exam_id == e.id, ExamAttempt.status == "graded"
+                )
+            ).all(),
+        )
     return e
 
 
@@ -286,6 +297,7 @@ def publish(db: Session, act: Actor, exam_id: uuid.UUID) -> Exam:
     _touch(e)
     act.audit(db, "exam.published", "exam", e.id)
     db.flush()
+    events.exam_published(db, e)
     return e
 
 
@@ -824,8 +836,8 @@ def analytics(db: Session, act: Actor, exam_id: uuid.UUID) -> ExamAnalytics:
 # --- Learner --------------------------------------------------------------------------------
 
 
-def _my_exams_stmt(access: TenantAccess) -> Select[Exam]:
-    me = access.principal.user.id
+def _my_exams_stmt(access: TenantAccess, student_user_id: uuid.UUID | None = None) -> Select[Exam]:
+    me = student_user_id or access.principal.user.id
     return select(Exam).where(
         Exam.tenant_id == access.tenant.id,
         Exam.status.in_(("published", "closed")),
@@ -909,14 +921,20 @@ def _my_row(db: Session, e: Exam, me: uuid.UUID, at: datetime, labels: Any) -> M
     )
 
 
-def my_exams(db: Session, access: TenantAccess) -> list[MyExamRow]:
-    exams = list(db.scalars(_my_exams_stmt(access).order_by(Exam.opens_at.desc())).all())
+def my_exams(
+    db: Session, access: TenantAccess, student_user_id: uuid.UUID | None = None
+) -> list[MyExamRow]:
+    """The caller's exams, or a guardian's checked child's (read-only: no start)."""
+    me = student_user_id or access.principal.user.id
+    exams = list(db.scalars(_my_exams_stmt(access, me).order_by(Exam.opens_at.desc())).all())
     if not exams:
         return []
     labels = _labels(db, exams)
     at = now()
-    me = access.principal.user.id
-    return [_my_row(db, e, me, at, labels) for e in exams]
+    rows = [_my_row(db, e, me, at, labels) for e in exams]
+    if student_user_id is not None:
+        rows = [r.model_copy(update={"can_start": False, "open_attempt_id": None}) for r in rows]
+    return rows
 
 
 def my_exam(db: Session, access: TenantAccess, exam_id: uuid.UUID) -> MyExamOut:

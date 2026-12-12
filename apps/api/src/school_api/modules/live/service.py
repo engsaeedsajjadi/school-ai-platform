@@ -93,6 +93,7 @@ from school_api.modules.live.schemas import (
     WhiteboardOpIn,
     WhiteboardOut,
 )
+from school_api.modules.notifications import events
 from school_api.modules.tenancy.deps import TenantAccess
 from school_api.modules.tenancy.models import School
 from school_api.modules.tenancy.service import CONSENT_POLICY_VERSION, has_consent
@@ -375,6 +376,7 @@ def create_session(db: Session, st: Staff, body: LiveSessionCreate) -> LiveSessi
     if body.student_user_ids is not None:
         add_students(db, st, s, body.student_user_ids, audit_it=False)
     st.audit(db, "live.session_created", "live_session", s.id, classroom_id=s.classroom_id)
+    events.live_created(db, s)
     return s
 
 
@@ -404,6 +406,9 @@ def add_students(
             added += 1
     if audit_it and added:
         st.audit(db, "live.roster_added", "live_session", s.id, count=added)
+        if s.status == "scheduled":
+            # Deduplicated per person: only the students just added hear of it.
+            events.live_created(db, s)
     return added
 
 
@@ -420,6 +425,7 @@ def update_session(
     if s.status in ("ended", "cancelled"):
         raise conflict("live_session_closed", "This live class is over")
     data = body.model_dump(exclude_unset=True, exclude={"row_version"})
+    old_start = s.scheduled_start_at
     if s.status == "live" and ("scheduled_start_at" in data):
         raise invalid("The class has started", "scheduled_start_at")
     for k, v in data.items():
@@ -433,6 +439,8 @@ def update_session(
     if s.status == "live" and {"students_can_unmute", "students_can_video"} & set(data):
         _resync_sources(db, provider, s)
     signal(db, provider, s, "session")
+    if s.status == "scheduled" and s.scheduled_start_at != old_start:
+        events.live_rescheduled(db, s)
     return s
 
 
@@ -577,6 +585,7 @@ def cancel_session(
         .values(status="closed", closed_at=s.cancelled_at)
     )
     st.audit(db, "live.session_cancelled", "live_session", s.id)
+    events.live_cancelled(db, s)
     return s
 
 

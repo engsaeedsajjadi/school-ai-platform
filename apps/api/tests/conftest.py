@@ -58,6 +58,9 @@ from school_api.modules.tenancy.models import (
 API_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-battery-staple"
 TABLES = (
+    "conversation_messages, conversations, guardian_link_requests, attendance_records, "
+    "notification_deliveries, notifications, notification_preferences, push_subscriptions, "
+    "notification_broadcasts, notification_templates, "
     "live_whiteboard_ops, live_hand_raises, live_poll_votes, live_poll_options, live_polls, "
     "live_messages, live_recordings, live_session_consents, live_session_events, "
     "live_participants, live_rooms, live_sessions, "

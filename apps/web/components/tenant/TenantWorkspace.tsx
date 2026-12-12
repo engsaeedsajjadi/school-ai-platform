@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 
 import {
   academics,
@@ -37,6 +37,11 @@ import { MyAssignmentsSection } from "./MyAssignmentsSection";
 import { MyExamsSection } from "./MyExamsSection";
 import { ChildrenSection, ConsentHistorySection, GuardiansSection } from "./GuardiansSection";
 import { ImportsSection } from "./ImportsSection";
+import { AttendanceSection, MyAttendanceSection } from "./AttendanceSection";
+import { BroadcastsSection } from "./BroadcastsSection";
+import { NotificationAdminSection } from "./NotificationAdminSection";
+import { InboxSection, NotificationBell, NotificationSettingsSection } from "./NotificationsSection";
+import { ConversationsSection, LinkReviewSection, MyLinkRequestsSection } from "./ParentPortal";
 import { MyTimetableSection, PlanningSection } from "./PlanningSection";
 import { ProfilePanel } from "./ProfilePanel";
 import { ReportsSection } from "./ReportsSection";
@@ -44,6 +49,38 @@ import { MyClassesSection, RegionsSection } from "./RegionsSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
 const PAGE_SIZE = 50;
+
+/** Anchors a notification may link to that a role does not have, and where to go instead. */
+const HASH_FALLBACK: Record<string, string> = { children: "my-attendance" };
+
+/**
+ * Notification links point at `/t/{tenant}#section`. Sections render only after the access
+ * check loads, so the browser's own jump finds nothing; scroll once the section exists.
+ */
+function useHashScroll(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const go = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id) return;
+      let tries = 0;
+      const tick = () => {
+        const el = document.getElementById(id) ?? (HASH_FALLBACK[id] ? document.getElementById(HASH_FALLBACK[id]) : null);
+        if (el) {
+          el.scrollIntoView({ block: "start" });
+          if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+          el.focus({ preventScroll: true });
+        } else if (tries++ < 20) {
+          window.setTimeout(tick, 150);
+        }
+      };
+      tick();
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, [ready]);
+}
 
 export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   const fetchAccess = useCallback(() => api.tenantAccess(tenantId), [tenantId]);
@@ -57,6 +94,9 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   // refetches and offers a person added in another section at once.
   const [membersVersion, setMembersVersion] = useState(0);
   const [importsVersion, setImportsVersion] = useState(0);
+  // Bumped when the inbox changes, so the bell's unread count follows at once.
+  const [inboxVersion, setInboxVersion] = useState(0);
+  useHashScroll(access.kind === "ok");
 
   if (access.kind !== "ok") {
     return (
@@ -71,11 +111,14 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6">
-      <div>
-        <h1 className="text-xl font-extrabold">{a.tenant.name}</h1>
-        <p className="mt-1 text-sm text-text-muted">
-          {tr("نقش شما:", "Your role:")} {a.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", ")) || "—"}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-extrabold">{a.tenant.name}</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            {tr("نقش شما:", "Your role:")} {a.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", ")) || "—"}
+          </p>
+        </div>
+        {a.via_support_grant ? null : <NotificationBell tenantId={tenantId} version={inboxVersion} />}
       </div>
       {a.via_support_grant ? (
         <Alert>
@@ -85,7 +128,13 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
           )}
         </Alert>
       ) : null}
+      {a.via_support_grant ? null : <InboxSection tenantId={tenantId} onChanged={() => setInboxVersion((v) => v + 1)} />}
       {can("guardian.children.read") ? <ChildrenSection tenantId={tenantId} /> : null}
+      {a.roles.includes("parent_guardian") ? <MyLinkRequestsSection tenantId={tenantId} schools={schoolList} /> : null}
+      {!a.via_support_grant && (can("guardian.children.read") || a.roles.includes("teacher") || can("notifications.manage")) ? (
+        <ConversationsSection tenantId={tenantId} />
+      ) : null}
+      {a.roles.includes("student") ? <MyAttendanceSection tenantId={tenantId} /> : null}
       {can("reports.read") ? <ReportsSection tenantId={tenantId} /> : null}
       <SchoolsSection
         tenantId={tenantId}
@@ -173,9 +222,18 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
           }}
         />
       ) : null}
+      {can("attendance.record") || can("attendance.manage") ? (
+        <AttendanceSection tenantId={tenantId} schools={schoolList} canManage={can("attendance.manage")} />
+      ) : null}
+      {can("notifications.send") || can("notifications.manage") ? (
+        <BroadcastsSection tenantId={tenantId} schools={schoolList} canManage={can("notifications.manage")} />
+      ) : null}
+      {can("notifications.manage") ? <NotificationAdminSection tenantId={tenantId} /> : null}
       {can("tenant.guardians.manage") ? <GuardiansSection tenantId={tenantId} membersVersion={membersVersion} /> : null}
+      {can("tenant.guardians.manage") && schoolList.length > 0 ? <LinkReviewSection tenantId={tenantId} schools={schoolList} /> : null}
       {can("tenant.consents.read") ? <ConsentHistorySection tenantId={tenantId} /> : null}
       {can("tenant.support.grant") ? <SupportSection tenantId={tenantId} /> : null}
+      {a.via_support_grant ? null : <NotificationSettingsSection tenantId={tenantId} />}
     </main>
   );
 }
