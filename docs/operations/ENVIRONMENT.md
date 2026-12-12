@@ -154,6 +154,7 @@
 | `SCHOOL_AI_ANTHROPIC_EFFORT`، `SCHOOL_AI_ANTHROPIC_SERVER_FALLBACK` | `medium`، `true` | فقط برای `anthropic`. |
 | `SCHOOL_AI_REQUESTS_PER_MINUTE_PER_USER` | `10` | |
 | `SCHOOL_AI_CACHE_TTL_SECONDS` | `604800` | |
+| `SCHOOL_AI_STREAM_ENABLED` | `true` | پاسخ جریانی دستیار (`POST /ai/tutor/stream`، REM-012)؛ با `false` آن مسیر ۴۰۴ می‌دهد و وب از `POST /ai/tutor` استفاده می‌کند |
 | `SCHOOL_AI_BREAKER_FAILURES`، `SCHOOL_AI_BREAKER_COOLDOWN_SECONDS` | `3`، `60` | قطع موقت provider ناسالم و رفتن به fallback. |
 | `SCHOOL_AI_CHUNK_CHARS`، `SCHOOL_AI_RETRIEVAL_TOP_K`، `SCHOOL_AI_INDEX_MAX_FILE_MB` | `1200`، `4`، `20` | RAG. |
 | `SCHOOL_AI_OCR_KIND` | — | `tesseract` برای خواندن متن تصویر روی همین سرور (REM-007). خالی یعنی خاموش. |

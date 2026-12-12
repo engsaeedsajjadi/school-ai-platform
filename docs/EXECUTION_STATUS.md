@@ -309,7 +309,7 @@ Branch فعلی ممیزی تکمیلی: `integration/release-audit-v2` (PR #17 
 ### Endpointهای جدید (زیر `/api/v1/tenants/{t}`)
 - همه اعضا: `ai/status`.
 - مدیر سازمان: `ai/policy` (GET، PATCH)، `ai/usage`.
-- دانش‌آموز و معلم: `ai/tutor` (POST)، `ai/conversations` (GET)، `ai/conversations/{c}` (GET، DELETE)، `ai/messages/{m}/feedback` (PUT).
+- دانش‌آموز و معلم: `ai/tutor` (POST)، `ai/tutor/stream` (POST، SSE، REM-012)، `ai/conversations` (GET)، `ai/conversations/{c}` (GET، DELETE)، `ai/messages/{m}/feedback` (PUT).
 - معلم و کادر: `schools/{s}/ai/drafts` (GET، POST)، `…/{d}` (GET)، `…/{d}/retry`، `…/{d}/discard`، `…/{d}/accept-questions`، `schools/{s}/exams/{e}/ai/essay-feedback`، `schools/{s}/ai/knowledge` (GET)، `schools/{s}/ai/knowledge/{content}/reindex`.
 
 ### فایل‌ها

@@ -137,7 +137,12 @@ test("owner sets the AI policy and gets a draft, a student asks the tutor, usage
   const tutor = page.getByRole("region", { name: "معلم هوشمند" });
   await tutor.getByLabel("چه کمکی می‌خواهید؟").selectOption("explain");
   await tutor.getByLabel("پرسش شما").fill("باران چگونه درست می‌شود؟");
+  // REM-012: the server streams the answer (server-sent events) through the web tier.
+  const streamed = page.waitForResponse((r) => r.url().endsWith("/ai/tutor/stream"), { timeout: 180_000 });
   await tutor.getByRole("button", { name: "بپرس" }).click();
+  const stream = await streamed;
+  expect(stream.status()).toBe(200);
+  expect(stream.headers()["content-type"]).toContain("text/event-stream");
   const answer = tutor.getByRole("listitem").filter({ hasText: "معلم هوشمند" }).last();
   await expect(answer.getByRole("button", { name: "مفید بود" })).toBeVisible({ timeout: 180_000 });
   await answer.getByRole("button", { name: "مفید بود" }).click();

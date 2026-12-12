@@ -14,6 +14,7 @@ import json
 import logging
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Literal, Protocol
@@ -76,6 +77,12 @@ class ChatProvider(Protocol):
     ) -> Completion:
         """`json_output` asks for one JSON object where the provider can enforce it."""
         ...
+
+
+# A provider may also offer `stream(system, messages, max_tokens) -> Iterator[str | Completion]`:
+# text pieces as the model writes them, then one Completion with the whole text and usage. The
+# gateway uses it when present and falls back to `complete` (one piece) otherwise (REM-012).
+StreamItem = str | Completion
 
 
 class EmbeddingProvider(Protocol):
@@ -185,6 +192,97 @@ class OpenAICompatible:
             str(text), finish, tokens_in, tokens_out, str(data.get("model") or self.model)
         )
 
+    def stream(
+        self, system: str, messages: list[ChatMessage], max_tokens: int
+    ) -> Iterator[StreamItem]:
+        """`/chat/completions` with `stream: true` (server-sent events)."""
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}]
+            + [{"role": m.role, "content": m.content} for m in messages],
+            "max_tokens": max_tokens,
+            "temperature": 0.3,
+            "stream": True,
+            # Token counts in the last chunk; a server that does not know the field answers
+            # 400 and the request is sent once more without it.
+            "stream_options": {"include_usage": True},
+        }
+        url = self.base_url.rstrip("/") + "/chat/completions"
+        try:
+            resp = _open_stream(url, body, self.api_key, self.timeout)
+        except ProviderError as e:
+            if e.code != "http_400":
+                raise
+            body.pop("stream_options")
+            resp = _open_stream(url, body, self.api_key, self.timeout)
+        parts: list[str] = []
+        reason: str | None = None
+        tokens_in = tokens_out = 0
+        model = self.model
+        try:
+            with resp:
+                for data in _sse_data(resp):
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except ValueError:
+                        raise ProviderError("bad_response", transient=True) from None
+                    if not isinstance(chunk, dict):
+                        continue
+                    model = str(chunk.get("model") or model)
+                    usage = chunk.get("usage") or {}
+                    if usage:
+                        tokens_in = int(usage.get("prompt_tokens") or 0)
+                        tokens_out = int(usage.get("completion_tokens") or 0)
+                    for choice in chunk.get("choices") or []:
+                        piece = (choice.get("delta") or {}).get("content")
+                        if piece:
+                            parts.append(str(piece))
+                            yield str(piece)
+                        reason = choice.get("finish_reason") or reason
+        except TimeoutError:
+            raise ProviderError("timeout", transient=True) from None
+        except (ConnectionError, OSError):
+            raise ProviderError("unreachable", transient=True) from None
+        finish: Finish = (
+            "length" if reason == "length" else "refusal" if reason == "content_filter" else "stop"
+        )
+        yield Completion("".join(parts), finish, tokens_in, tokens_out, model)
+
+
+def _open_stream(url: str, body: dict[str, Any], api_key: str | None, timeout: float) -> Any:
+    headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    req = urllib.request.Request(  # noqa: S310 - operator-configured http(s) URL
+        url, data=json.dumps(body).encode(), headers=headers, method="POST"
+    )
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)  # noqa: S310
+    except urllib.error.HTTPError as e:
+        raise _http_error(e.code) from None
+    except TimeoutError:
+        raise ProviderError("timeout", transient=True) from None
+    except (urllib.error.URLError, ConnectionError, OSError):
+        raise ProviderError("unreachable", transient=True) from None
+
+
+def _sse_data(resp: Any) -> Iterator[str]:
+    """The `data:` payloads of a server-sent event stream, one event at a time."""
+    lines: list[str] = []
+    for raw in resp:
+        line = raw.decode("utf-8", "replace").rstrip("\r\n")
+        if not line:
+            if lines:
+                yield "\n".join(lines)
+                lines = []
+            continue
+        if line.startswith("data:"):
+            lines.append(line[5:].lstrip(" "))
+    if lines:
+        yield "\n".join(lines)
+
 
 @dataclass
 class OpenAIEmbeddings:
@@ -287,6 +385,10 @@ class AnthropicClaude:
             raise _http_error(e.status_code) from None
         except anthropic.APIError:
             raise ProviderError("bad_response", transient=True) from None
+        return self._completion(msg)
+
+    @staticmethod
+    def _completion(msg: Any) -> Completion:
         text = "".join(b.text for b in msg.content if getattr(b, "type", None) == "text")
         reason = msg.stop_reason
         finish: Finish = (
@@ -299,3 +401,42 @@ class AnthropicClaude:
             + int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
         )
         return Completion(text, finish, tokens_in, int(usage.output_tokens or 0), msg.model)
+
+    def stream(
+        self, system: str, messages: list[ChatMessage], max_tokens: int
+    ) -> Iterator[StreamItem]:
+        """The Messages API stream: text deltas, then the final message for usage."""
+        params: dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "output_config": {"effort": self.effort},
+        }
+        try:
+            if self.server_fallback and self.model in _SERVER_FALLBACK_MODELS:
+                manager: Any = self._api().beta.messages.stream(
+                    **params, betas=[_SERVER_FALLBACK_BETA], fallbacks="default"
+                )
+            else:
+                manager = self._api().messages.stream(**params)
+            with manager as stream:
+                yield from stream.text_stream
+                msg = stream.get_final_message()
+        except anthropic.RateLimitError:
+            raise ProviderError("rate_limited", transient=True) from None
+        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+            raise ProviderError("auth_failed", transient=False) from None
+        except anthropic.NotFoundError:
+            raise ProviderError("model_not_found", transient=False) from None
+        except anthropic.BadRequestError:
+            raise ProviderError("bad_request", transient=False) from None
+        except anthropic.APITimeoutError:
+            raise ProviderError("timeout", transient=True) from None
+        except anthropic.APIConnectionError:
+            raise ProviderError("unreachable", transient=True) from None
+        except anthropic.APIStatusError as e:
+            raise _http_error(e.status_code) from None
+        except anthropic.APIError:
+            raise ProviderError("bad_response", transient=True) from None
+        yield self._completion(msg)

@@ -22,7 +22,7 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -546,6 +546,202 @@ def complete(
     raise AppError(
         503, "ai_unavailable", "The AI assistant is not reachable right now; try again shortly"
     )
+
+
+@dataclass(frozen=True)
+class Piece:
+    """A part of an answer while it streams (REM-012)."""
+
+    text: str
+
+
+def _store_cache(settings: Settings, tenant_id: uuid.UUID, key: str, model: str, text: str) -> None:
+    from school_api.db.session import get_sessionmaker
+
+    with get_sessionmaker()() as db:
+        set_tenant(db, tenant_id)
+        exists = db.scalar(
+            select(AICache.id).where(AICache.tenant_id == tenant_id, AICache.key == key)
+        )
+        if exists is None:
+            db.add(
+                AICache(
+                    tenant_id=tenant_id,
+                    key=key,
+                    model=model,
+                    response=text,
+                    expires_at=_now() + timedelta(seconds=settings.ai_cache_ttl_seconds),
+                )
+            )
+            db.commit()
+
+
+def stream(
+    db: Session,
+    settings: Settings,
+    caller: Caller,
+    feature: Feature,
+    purpose: str,
+    prompt_version: str,
+    system: str,
+    messages: list[ChatMessage],
+    *,
+    max_tokens: int | None = None,
+    cache: bool = True,
+    flags: list[str] | None = None,
+    keep: Callable[[str], bool] | None = None,
+) -> Iterator[Piece | Answer]:
+    """Like `complete`, but the answer arrives in pieces, then one `Answer`.
+
+    Policy, limits and the cache are checked here, before the first piece, so a refusal is a
+    normal HTTP error. The returned iterator uses no request session: it may run after the
+    request's transaction has been committed. A provider that fails before its first piece
+    hands over to the next slot, as in `complete`; one that fails after it ends the stream
+    with a `ProviderError` (the learner has already seen part of the answer).
+    """
+    rule = policy(db, caller.tenant_id)
+    if not rule.enabled:
+        record_blocked(caller, feature, purpose, "ai_disabled")
+        raise AppError(403, "ai_disabled", "The organization has turned the AI features off")
+    candidates = _usable(db, caller, settings)
+    _check_limits(db, settings, caller, feature)
+    limit = min(max_tokens or settings.ai_max_output_tokens, settings.ai_max_output_tokens)
+    prepared = []
+    for index, (slot_name, provider) in enumerate(candidates):
+        sys_text, msgs, redacted = system, messages, False
+        if provider.external:
+            sys_text, r1 = redact(system, caller.private_names)
+            msgs = []
+            r2 = False
+            for m in messages:
+                content, changed = redact(m.content, caller.private_names)
+                r2 = r2 or changed
+                msgs.append(ChatMessage(m.role, content))
+            redacted = r1 or r2
+        key = _cache_key(provider.model, sys_text, msgs, limit)
+        if index == 0 and cache and settings.ai_cache_ttl_seconds > 0:
+            hit = db.scalar(
+                select(AICache).where(
+                    AICache.tenant_id == caller.tenant_id,
+                    AICache.key == key,
+                    AICache.expires_at > _now(),
+                )
+            )
+            if hit is not None:
+                rid = _ledger(
+                    caller,
+                    feature,
+                    purpose,
+                    "cached",
+                    prompt_version=prompt_version,
+                    provider=provider.name,
+                    model=hit.model,
+                    flags=flags,
+                )
+                cached = Answer(
+                    hit.response, "stop", rid, provider.name, hit.model, True, False, redacted
+                )
+                return iter([Piece(hit.response), cached])
+        prepared.append((index, slot_name, provider, sys_text, msgs, redacted, key))
+
+    def run() -> Iterator[Piece | Answer]:
+        failures: list[str] = []
+        for index, slot_name, provider, sys_text, msgs, redacted, key in prepared:
+            breaker_key = f"{slot_name}:{provider.name}:{provider.model}"
+            if breaker.is_open(breaker_key):
+                failures.append("circuit_open")
+                continue
+            started = time.monotonic()
+            sent_any = False
+            out: Completion | None = None
+            try:
+                streamer = getattr(provider, "stream", None)
+                items: Iterator[str | Completion] = (
+                    streamer(sys_text, msgs, limit)
+                    if streamer is not None
+                    else iter([provider.complete(sys_text, msgs, limit)])
+                )
+                for item in items:
+                    if isinstance(item, Completion):
+                        out = item
+                        if streamer is None and item.text:
+                            sent_any = True
+                            yield Piece(item.text)
+                    elif item:
+                        sent_any = True
+                        yield Piece(item)
+                if out is None:
+                    raise ProviderError("bad_response", transient=True)
+            except ProviderError as e:
+                if e.transient:
+                    breaker.failure(
+                        breaker_key,
+                        settings.ai_breaker_failures,
+                        settings.ai_breaker_cooldown_seconds,
+                    )
+                logger.warning(
+                    "ai_provider_failed",
+                    extra={"slot": slot_name, "provider": provider.name, "code": e.code},
+                )
+                if sent_any:
+                    _ledger(
+                        caller,
+                        feature,
+                        purpose,
+                        "error",
+                        prompt_version=prompt_version,
+                        provider=provider.name,
+                        model=provider.model,
+                        error_code=f"stream_{e.code}"[:48],
+                        fallback_used=index > 0,
+                        flags=flags,
+                    )
+                    raise
+                failures.append(e.code)
+                continue
+            breaker.success(breaker_key)
+            latency = int((time.monotonic() - started) * 1000)
+            rid = _ledger(
+                caller,
+                feature,
+                purpose,
+                "ok" if out.finish != "refusal" else "blocked",
+                prompt_version=prompt_version,
+                provider=provider.name,
+                model=out.model,
+                error_code="provider_refusal" if out.finish == "refusal" else None,
+                fallback_used=index > 0,
+                input_tokens=out.input_tokens,
+                output_tokens=out.output_tokens,
+                cost=provider.pricing.cost(out.input_tokens, out.output_tokens),
+                latency_ms=latency,
+                flags=(flags or []) + ["streamed"] + (["redacted"] if redacted else []),
+            )
+            if (
+                cache
+                and settings.ai_cache_ttl_seconds > 0
+                and out.finish == "stop"
+                and out.text.strip()
+                and (keep is None or keep(out.text))
+            ):
+                _store_cache(settings, caller.tenant_id, key, out.model, out.text)
+            yield Answer(
+                out.text, out.finish, rid, provider.name, out.model, False, index > 0, redacted
+            )
+            return
+        _ledger(
+            caller,
+            feature,
+            purpose,
+            "error",
+            prompt_version=prompt_version,
+            error_code=(failures[-1] if failures else "unavailable")[:48],
+            fallback_used=len(prepared) > 1,
+            flags=flags,
+        )
+        raise ProviderError("unavailable", transient=True)
+
+    return run()
 
 
 # --- Embeddings -------------------------------------------------------------------------------

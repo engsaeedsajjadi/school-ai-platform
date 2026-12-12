@@ -308,7 +308,7 @@ async function toApiError(res: Response): Promise<ApiError> {
 
 async function send(path: string, init: RequestInit, withAuth: boolean): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set("Accept", "application/json");
+  if (!headers.has("Accept")) headers.set("Accept", "application/json");
   // FormData (file upload) sets its own multipart Content-Type with the boundary.
   if (init.body !== undefined && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (withAuth && accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
@@ -394,6 +394,13 @@ export async function publicRequest<T>(path: string, init: RequestInit = {}): Pr
   if (!res.ok) throw await toApiError(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** A streamed answer (server-sent events): the open response, after the same auth handling. */
+export async function requestStream(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "text/event-stream");
+  return authorised(path, { ...init, headers });
 }
 
 /** A file answer (spreadsheet template, CSV) with the same auth and refresh handling. */

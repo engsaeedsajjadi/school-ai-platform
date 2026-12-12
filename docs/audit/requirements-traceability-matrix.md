@@ -17,10 +17,11 @@
 
 | وضعیت | تعداد |
 |---|---:|
-| VERIFIED | 96 |
+| VERIFIED | 105 |
+| IMPLEMENTED (فقط در CI تأیید می‌شود) | 1 |
 | IMPLEMENTED_UNTESTED | 2 |
-| PARTIAL | 13 |
-| MISSING | 8 |
+| PARTIAL | 11 |
+| MISSING | 0 |
 | BROKEN | 0 |
 | BLOCKED | 6 |
 | **جمع** | **125** |
@@ -140,7 +141,7 @@
 | RTM-077 | AI Orchestrator: مجوز، سن، Policy، مصرف، خطا (۱۲.۱) | 9 | `ai/service.py`، `ai/safety.py` | `ai_requests`، `ai_policies` | AIAdminSection | `tutor_needs_a_guardians_consent_for_a_child`، `rate_daily_and_budget_limits`، `fallback_breaker_and_error_ledger` | L | VERIFIED | — |
 | RTM-078 | Model Gateway مستقل از Provider: ابری، محلی، self-hosted (۱۲.۲) | 9 | `ai/gateway.py`، `ai/providers.py` | — | — | `openai_compatible_adapter_speaks_the_wire_format`، `anthropic_adapter_uses_the_server_side_fallback`، `live_local_model_answers` | L، CI (Ollama) | VERIFIED | — |
 | RTM-079 | Structured Output، Embedding، Token Usage، Timeout، Retry (۱۲.۲) | 9 | `ai/gateway.py` | — | — | `a_bad_answer_fails_the_draft_and_retry_runs_it_again` | L | VERIFIED | — |
-| RTM-080 | Streaming (۱۲.۲) | — | — | — | — | — | — | PARTIAL | پاسخ کامل برمی‌گردد (D-75). |
+| RTM-080 | Streaming (۱۲.۲) | REM-012 | `ai/providers.py` (`stream`)، `ai/gateway.py` (`stream`)، `ai/service.py` (`ask_stream`) | `POST /ai/tutor/stream` (text/event-stream) | AITutorSection: نمایش تدریجی پاسخ، بازگشت به `POST /ai/tutor` | `test_ai_stream.py` (۶)، `ai-stream.test.tsx` (۵)، `e2e/ai.spec.ts` (پاسخ stream با status 200) | L، E2E | VERIFIED | D-107. خاموش‌شدنی با `SCHOOL_AI_STREAM_ENABLED`. |
 | RTM-081 | دستیار معلم: طرح درس، سؤال، آزمون، تمرین تکمیلی، ساختاریافته، تأیید پیش از انتشار (۱۲.۳) | 9 | `ai/service.py` | `ai_drafts` | AIAssistantSection | `question_draft_runs_in_the_background_and_goes_into_a_bank`، `drafts_are_for_staff…`، E2E ai | L، E2E | VERIFIED | پیش‌نویس برای ۳ نوع سؤال ساخته نمی‌شود (D-75). |
 | RTM-082 | Tutor: پایه، درس، کتاب درسی، گام‌به‌گام، اول آموزش، سیاست سنی (۱۲.۴) | 9 | `ai/service.py`، `ai/prompts.py` | `ai_conversations` | AITutorSection، موبایل tutor | `tutor_answers_from_visible_school_material_with_citations`، `tutor_is_closed_during_an_exam`، `wellbeing_messages_reach_no_model_and_are_not_kept` | L | VERIFIED | — |
 | RTM-083 | تولید محتوا: خلاصه، فلش‌کارت، جزوه، آزمون از محتوا (۱۲.۵) | 9 | `ai/service.py` | `ai_drafts` | AIAssistantSection | `test_ai.py` (پیش‌نویس‌ها) | L | PARTIAL | تبدیل PDF و متن ساخته شده؛ تبدیل به صوت و محتوای چندرسانه‌ای نیست (وابسته به TTS). |
@@ -219,7 +220,6 @@
   - چت خصوصی، ارسال فایل و ورود مهمان در کلاس زنده.
   - برندینگ سازمان.
   - انتقال دانش‌آموز بین مدارس.
-  - streaming پاسخ AI.
   - ابزار حذف داده به درخواست.
   - **ارزیابی:** هیچ‌کدام کار امن یا جداسازی داده را نمی‌شکنند. همه در [remediation-plan.md](remediation-plan.md) اولویت گرفته‌اند.
 - **BROKEN:** هیچ ردیفی BROKEN نیست. هیچ قابلیتی پیدا نشد که در کد باشد و کار نکند.
