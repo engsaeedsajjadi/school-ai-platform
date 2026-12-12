@@ -22,6 +22,15 @@ export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml 
 
 فقط `edge` پورتی روی شبکه باز می‌کند. کانتینرها read-only، بدون capability اضافه و با `no-new-privileges` اجرا می‌شوند و لاگ هر کدام به ۵ فایل ۲۰ مگابایتی محدود است.
 
+هر سرویس سقف حافظه (`mem_limit`) و سقف تعداد پردازه (`pids_limit`، پیش‌فرض ۱۰۲۴ با `PIDS_LIMIT`) دارد تا یک پردازه کنترل‌نشده کل میزبان را از کار نیندازد. سرویسی که از سقف بگذرد، Docker آن را می‌بندد و `restart: unless-stopped` آن را دوباره بالا می‌آورد. پیش‌فرض‌ها برای میزبان ۸ گیگابایتی‌اند و با متغیرهای `.env.production` عوض می‌شوند:
+
+| متغیر | پیش‌فرض | متغیر | پیش‌فرض |
+|---|---|---|---|
+| `API_MEM_LIMIT` | `3g` (با `SCHOOL_API_WORKERS=2`؛ با پردازه بیشتر بالا ببرید) | `POSTGRES_MEM_LIMIT` | `4g` |
+| `WORKER_MEM_LIMIT` | `1g` | `OBJECTSTORE_MEM_LIMIT` | `2g` |
+| `WEB_MEM_LIMIT` | `1g` | `VALKEY_MEM_LIMIT` | `1g` |
+| `MIGRATE_MEM_LIMIT` | `1g` | `EDGE_MEM_LIMIT` | `512m` |
+
 ## ۲. انتشار نسخه جدید
 
 ```bash
