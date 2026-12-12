@@ -19,7 +19,7 @@
 |---|---|---|---:|---:|---:|---|
 | Backend unit و integration (کل) | `uv run pytest -q` | L | 482 | 1* | 5 | PASS با یک استثنای محیطی |
 | همان، تست ناموفق با رفع مسیر venv | `PYTHONPATH=src:.venv/…/site-packages pytest tests/test_observability.py::test_serve_with_several_processes_adds_up_their_metrics` | L | 1 | 0 | 0 | PASS |
-| Backend (کل، با LiveKit و Ollama) | job `API` | CI | ← جدول CI | | | |
+| Backend (کل، با LiveKit و Ollama) | job `API` | CI | ← جدول CI (همه سبز) | | | |
 | Lint و format API | `ruff check src tests` و `ruff format --check` | L | — | 0 | — | PASS (۲۰۴ فایل) |
 | Type check API | `mypy src tests` | L | — | 0 | — | PASS (۲۰۴ فایل) |
 | Migration | `alembic upgrade head`، `alembic check`، `downgrade 0020`، `upgrade head`، و `test_downgrade_and_upgrade_roundtrip` (base تا head) | L | همه | 0 | — | PASS |
@@ -35,9 +35,9 @@
 | Backup و Restore (منطق ذخیره‌ساز) | `test_storage_backup.py` (۱۰) | L | 10 | 0 | 0 | PASS |
 | Backup و Restore رمزشده (اسکریپت‌ها، داده واقعی) | `scripts/backup.sh` و `scripts/restore.sh` با shim به‌جای compose | L | ۷ گام | 0 | — | PASS ([deployment-readiness.md](deployment-readiness.md)) |
 | نصب تمیز (لایه برنامه) | migration، grant، storage-init، bootstrap-admin، serve | L | ۸ گام | 0 | — | PASS |
-| Docker Compose startup، Backup و Restore روی stack کامل | `scripts/prod-smoke.sh` | CI | ← جدول CI | | | |
-| E2E | Playwright (`apps/web/e2e`، ۱۶ فایل) | CI | ← جدول CI | | | |
-| Mobile | jest، typecheck، lint، bundle | CI | ← جدول CI | | | |
+| Docker Compose startup، Backup و Restore روی stack کامل | `scripts/prod-smoke.sh` | CI | ← جدول CI (همه سبز) | | | |
+| E2E | Playwright (`apps/web/e2e`، ۱۶ فایل) | CI | ← جدول CI (همه سبز) | | | |
+| Mobile | jest، typecheck، lint، bundle | CI | ← جدول CI (همه سبز) | | | |
 | Shell scripts | `shellcheck -S warning scripts/*.sh` | L | — | 0 | — | PASS |
 | ظرفیت کلاس آنلاین (بند ۲۳.۱) | — | — | — | — | — | NOT_RUN، BLOCKED (REM-009) |
 | Load test API | k6 (دور اول ممیزی) | L | — | — | — | PASS: p95 = ۱۱۲٫۶ms، خطای ۰٪ ([PERFORMANCE_RELIABILITY_AUDIT.md](PERFORMANCE_RELIABILITY_AUDIT.md)) |
@@ -71,19 +71,21 @@
 
 ۱۱ از ۱۱ job سبز. API ۴۸۰ پاس و ۰ رد (LiveKit، Egress و Ollama واقعی)، E2E ۳۴ پاس، API-client contract ۴ پاس، Production: Trivy ۰ و prod-smoke PASS.
 
-### PR #17 (همین شاخه)
+### PR #17 (همین شاخه)، commit `9825e74`
+
+۱۱ از ۱۱ job سبز (run های 48983979655 و 48983979658). commit بعدی فقط همین جدول را پر می‌کند و کدی را تغییر نمی‌دهد.
 
 | job | نتیجه | توضیح |
 |---|---|---|
-| API | ← پس از اجرا | |
-| Web | success | |
-| E2E | ← پس از اجرا | |
-| Supply chain | success | |
-| Production | success روی `3dfb884` | لاگ CI: `backup: encrypting`، `restore: decrypting`، `restore: done … (schema at backup time 0021)`، `prod-smoke: PASS` |
+| API | success | pytest: ۴۸۸ پاس، ۰ رد، ۰ skip (با LiveKit، Egress و Ollama واقعی)؛ ۱۳ دقیقه و ۵۳ ثانیه |
+| Web | success | vitest: ۱۳۹ پاس در ۲۲ فایل؛ lint، tsc و build |
+| E2E | success | Playwright: ۳۴ پاس؛ API-client contract: ۴ پاس |
+| Supply chain | success | مجوزها، آسیب‌پذیری‌ها، gitleaks |
+| Production | success | لاگ CI: `backup: encrypting`، `restore: decrypting`، `restore: done … (schema at backup time 0021)`، بررسی سقف منابع، `prod-smoke: PASS` |
 | Mobile | success | |
-| Android | failure، سپس اجرای دوباره | `could not resolve plugin artifact 'org.gradle.toolchains.foojay-resolver-convention…'` (دانلود Gradle، همان خطای گذرای PR #16) |
+| Android | success | روی `3dfb884` با خطای گذرای دانلود Gradle (`foojay-resolver-convention`) رد شده بود؛ روی `9825e74` بدون تغییر در کد Android سبز شد |
 | iOS | success | |
-| Desktop × 3 | ← پس از اجرا | |
+| Desktop × 3 | success | macOS، Windows، Ubuntu |
 
 ## مسیر لاگ‌ها
 
