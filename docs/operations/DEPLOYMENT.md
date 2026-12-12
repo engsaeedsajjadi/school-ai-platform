@@ -48,6 +48,16 @@ scripts/deploy.sh registry.example/school-api:1.4.0 registry.example/school-web:
 
 اگر مرحله‌ای شکست بخورد، اسکریپت با خطا تمام می‌شود، وضعیت سرویس‌ها را چاپ می‌کند و فرمان بازگشت را نشان می‌دهد. پوشه `.deploy` و `backups` در Git نادیده گرفته می‌شوند؛ `backups` اطلاعات شخصی دارد و باید به جای امن منتقل شود ([BACKUP_RESTORE.md](BACKUP_RESTORE.md)).
 
+### ارتقای سروری که پیش از رمز Valkey نصب شده است
+
+از این نسخه compose بدون `VALKEY_PASSWORD` بالا نمی‌آید (SEC-14). پیش از اجرای `scripts/deploy.sh` یک بار:
+
+```bash
+printf 'VALKEY_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env.production
+```
+
+Valkey فقط محدودیت نرخ، cache و قفل‌ها را نگه می‌دارد، پس راه‌اندازی دوباره با رمز داده‌ای از دست نمی‌دهد. اگر `SCHOOL_REDIS_URL` را خودتان در `SCHOOL_APP_ENV_FILE` گذاشته‌اید، رمز را در آن هم بگذارید؛ API در production بدون رمز اجرا نمی‌شود.
+
 ## ۳. بازگشت به نسخه قبل (rollback)
 
 ```bash

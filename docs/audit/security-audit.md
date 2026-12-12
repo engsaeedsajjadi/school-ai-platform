@@ -48,16 +48,17 @@
 | SEC-11 | Info | `prometheus-client` تنها وابستگی بازه‌دار است (lock دقیق است) | `pyproject.toml` | OPEN |
 | SEC-12 | Info | بازیابی رمز با ایمیل و حذف خودکار داده (حق حذف) نیست | — | OPEN (قابلیت، REM-014) |
 | SEC-13 | Info | آزمون نفوذ انسانی، WAF و محافظت DDoS بیرون از مخزن است | — | OPEN |
-| SEC-14 | Low | **جدید:** Valkey در production رمز ندارد | `docker-compose.yml` | OPEN |
+| SEC-14 | Low | **جدید:** Valkey در production رمز ندارد | `docker-compose.yml` | **FIXED** (شاخه `feat/sec-valkey-auth`) |
 | SEC-15 | Info | **جدید:** ترافیک داخلی کانتینرها (PostgreSQL، Valkey، S3) روی شبکه bridge خصوصی رمز نمی‌شود | compose | OPEN، پذیرفته برای میزبان واحد |
 | SEC-16 | Low | **جدید:** پیش از این PR راهی برای گزارش رفتار نامناسب نبود (بند ۲۱.۴) | `modules/safeguarding` | **FIXED در این PR** (`bd8f0ed`) |
 
-### SEC-14 — Valkey بدون رمز (Low، OPEN)
+### SEC-14 — Valkey بدون رمز (Low، FIXED)
 
 - **شواهد:** در `docker-compose.yml` فرمان `valkey-server --save 60 1 --appendonly yes` است و `--requirepass` ندارد. در `docker-compose.prod.yml` هم `ports: !reset []` آمده، یعنی پورتی منتشر نمی‌شود.
 - **سناریوی سوءاستفاده:** مهاجم باید اول در یکی از کانتینرهای همان شبکه Docker اجرای کد بگیرد. بعد می‌تواند کلیدهای محدودیت نرخ را پاک کند، یعنی محدودیت ورود را دور بزند، یا cache پاسخ tutor را بخواند.
 - **اثر:** کم. Valkey نشست یا رمز نگه نمی‌دارد و توکن خام هرگز به آن نمی‌رسد (تست `the_token_itself_never_reaches_valkey`).
 - **راهکار:** `--requirepass` از secret و `SCHOOL_REDIS_URL` با رمز. چون ارتقای سرورهای موجود نیاز به تغییر env دارد، برای نسخه بعد برنامه‌ریزی شد (REM-016).
+- **اصلاح:** Valkey با `requirepass` از `VALKEY_PASSWORD` اجرا می‌شود. رمز از ورودی استاندارد به Valkey می‌رسد و روی خط فرمان نیست. healthcheck با رمز است. `SCHOOL_REDIS_URL` همه سرویس‌ها رمز دارد. تنظیمات production بدون رمز اجرا نمی‌شود (`tests/test_valkey_auth.py`). `scripts/prod-smoke.sh` بررسی می‌کند که کلاینت بدون رمز `NOAUTH` بگیرد و رمز روی خط فرمان هیچ پردازه‌ای نباشد.
 
 ### SEC-15 — ترافیک داخلی بدون TLS (Info)
 

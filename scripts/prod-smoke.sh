@@ -18,6 +18,7 @@ POSTGRES_PASSWORD=$(rand)
 POSTGRES_DB=school
 SCHOOL_APP_DB_USER=school_app
 SCHOOL_APP_DB_PASSWORD=$(rand)
+VALKEY_PASSWORD=$(rand 40)
 SCHOOL_JWT_SECRET=$(rand 48)
 SCHOOL_DATA_ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64)
 SCHOOL_STORAGE_ACCESS_KEY=$(rand 20)
@@ -82,6 +83,13 @@ for svc in api worker web postgres valkey objectstore edge; do
   limits="$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.PidsLimit}}' "$("${dc[@]}" ps -q "$svc")")"
   case "$limits" in "0 "* | *" 0" | *"<nil>"*) fail "$svc runs without a memory or process limit ($limits)" ;; esac
 done
+echo "prod-smoke: valkey asks for a password"
+# Inside the compose network, a client without the password must be refused (SEC-14).
+grep -q NOAUTH <<<"$("${dc[@]}" exec -T valkey valkey-cli ping 2>&1)" ||
+  fail "valkey answers without a password"
+cmdlines="$("${dc[@]}" exec -T valkey sh -c 'cat /proc/[0-9]*/cmdline 2>/dev/null' | tr '\0' ' ')"
+! grep -qF "$(grep '^VALKEY_PASSWORD=' "$work/prod.env" | cut -d= -f2)" <<<"$cmdlines" ||
+  fail "the valkey password is on a command line"
 echo "prod-smoke: health and edge"
 [ "$(code https://localhost:9443/api/v1/platform/health/live)" = 200 ] || fail "live"
 grep -q '"database":"ok","redis":"ok"' <<<"$(edge https://localhost:9443/api/v1/platform/health/ready)" ||
