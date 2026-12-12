@@ -93,6 +93,7 @@ from school_api.modules.notifications.models import (
     NotificationDelivery,
     NotificationPreference,
     NotificationTemplate,
+    PushDevice,
     PushSubscription,
 )
 from school_api.modules.planning.models import (
@@ -187,6 +188,7 @@ __all__ = [
     "NotificationPreference",
     "NotificationTemplate",
     "Organization",
+    "PushDevice",
     "PushSubscription",
     "Question",
     "QuestionBank",

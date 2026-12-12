@@ -51,7 +51,12 @@ def _token(session_id: uuid.UUID, secret: str) -> str:
 
 
 def create_session(
-    db: Session, settings: Settings, user: User, user_agent: str | None, amr: str = "pwd"
+    db: Session,
+    settings: Settings,
+    user: User,
+    user_agent: str | None,
+    amr: str = "pwd",
+    client: str = "web",
 ) -> IssuedSession:
     secret = new_refresh_secret()
     now = datetime.now(UTC)
@@ -63,6 +68,7 @@ def create_session(
         last_used_at=now,
         user_agent=(user_agent or "")[:256] or None,
         amr=amr,
+        client=client,
     )
     db.add(session)
     db.flush()
@@ -76,7 +82,9 @@ class RefreshError(Exception):
         self.session = session
 
 
-def rotate_session(db: Session, refresh_token: str, race_grace_seconds: int = 0) -> IssuedSession:
+def rotate_session(
+    db: Session, refresh_token: str, race_grace_seconds: int = 0, client: str = "web"
+) -> IssuedSession:
     """Rotate a refresh token. Presenting a superseded token revokes the whole session,
     except the token superseded by the latest rotation within `race_grace_seconds`: that is
     a concurrent refresh from another tab, answered with "superseded" (retry, nothing issued)."""
@@ -93,6 +101,9 @@ def rotate_session(db: Session, refresh_token: str, race_grace_seconds: int = 0)
         raise RefreshError("unknown_session")
     if session.revoked_at is not None:
         raise RefreshError("revoked", session)
+    if session.client != client:
+        # A web cookie presented to the native path or the other way round: never valid.
+        raise RefreshError("wrong_client", session)
     if session.expires_at <= now:
         raise RefreshError("expired", session)
     if not refresh_secret_matches(secret, session.refresh_token_hash):

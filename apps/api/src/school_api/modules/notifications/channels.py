@@ -1,8 +1,8 @@
 """Outside channels behind one small interface (ADR-0020): email over SMTP, SMS through a
-provider adapter, and Web Push (RFC 8030 delivery, RFC 8291 message encryption, RFC 8292
-VAPID). Every sender raises `TransientSendError` (try again later) or `PermanentSendError`
-(give up) with a short code; nothing a sender raises or logs carries a recipient address,
-a key or a body.
+provider adapter, Web Push (RFC 8030 delivery, RFC 8291 message encryption, RFC 8292 VAPID),
+and native push for the mobile app through FCM HTTP v1 (ADR-0023). Every sender raises
+`TransientSendError` (try again later) or `PermanentSendError` (give up) with a short code;
+nothing a sender raises or logs carries a recipient address, a key or a body.
 """
 
 import base64
@@ -322,3 +322,151 @@ class WebPushSender:
 
 def endpoint_hash(endpoint: str) -> str:
     return hashlib.sha256(endpoint.encode()).hexdigest()
+
+
+# --- Native push: Firebase Cloud Messaging HTTP v1 (ADR-0023) ------------------------------
+
+FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
+FCM_HOST = "fcm.googleapis.com"
+GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"  # noqa: S105 - a URL, not a secret
+
+
+def _fcm_url_allowed(settings: Settings, url: str, https_url: str) -> bool:
+    """Only Google's own endpoints, or a loopback receiver when tests allow it."""
+    parts = urllib.parse.urlsplit(url)
+    if url.rstrip("/") == https_url.rstrip("/") or url.startswith(https_url.rstrip("/") + "/"):
+        return parts.scheme == "https"
+    return (
+        settings.fcm_allow_insecure_endpoints
+        and parts.scheme == "http"
+        and parts.hostname == "127.0.0.1"
+    )
+
+
+@dataclass(frozen=True)
+class ServiceAccount:
+    client_email: str
+    private_key: Any
+    token_uri: str
+
+
+def fcm_service_account(settings: Settings) -> ServiceAccount:
+    if settings.fcm_service_account_json is None:
+        raise PermanentSendError("channel_off")
+    try:
+        info = json.loads(settings.fcm_service_account_json.get_secret_value())
+        key = serialization.load_pem_private_key(info["private_key"].encode(), password=None)
+        account = ServiceAccount(
+            str(info["client_email"]), key, str(info.get("token_uri") or GOOGLE_TOKEN_URI)
+        )
+    except (ValueError, KeyError, TypeError):
+        raise PermanentSendError("fcm_bad_credentials") from None
+    if not _fcm_url_allowed(settings, account.token_uri, GOOGLE_TOKEN_URI):
+        raise PermanentSendError("fcm_bad_credentials")
+    return account
+
+
+@dataclass
+class _CachedToken:
+    value: str
+    expires_at: float
+
+
+_fcm_tokens: dict[str, _CachedToken] = {}
+
+
+def fcm_access_token(settings: Settings, now: float | None = None) -> str:
+    """An OAuth access token for FCM from a signed service-account assertion (RFC 7523),
+    cached until a minute before it expires."""
+    account = fcm_service_account(settings)
+    at = time.time() if now is None else now
+    cached = _fcm_tokens.get(account.client_email)
+    if cached is not None and cached.expires_at - 60 > at:
+        return cached.value
+    assertion = jwt.encode(
+        {
+            "iss": account.client_email,
+            "scope": FCM_SCOPE,
+            "aud": account.token_uri,
+            "iat": int(at),
+            "exp": int(at) + 3600,
+        },
+        account.private_key,
+        algorithm="RS256",
+    )
+    try:
+        status, body = _post_form(
+            account.token_uri,
+            {"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": assertion},
+            settings.fcm_timeout_seconds,
+        )
+    except (urllib.error.URLError, OSError, TimeoutError):
+        raise TransientSendError("fcm_unavailable") from None
+    if status != 200:
+        if status == 429 or status >= 500:
+            raise TransientSendError(f"fcm_token_{status}")
+        raise PermanentSendError("fcm_bad_credentials")
+    try:
+        data = json.loads(body)
+        token = str(data["access_token"])
+        ttl = int(data.get("expires_in", 3600))
+    except (ValueError, KeyError, TypeError):
+        raise TransientSendError("fcm_token_bad_response") from None
+    _fcm_tokens[account.client_email] = _CachedToken(token, at + ttl)
+    return token
+
+
+class FcmSender:
+    """Sends one message to one device registration token."""
+
+    name = "fcm"
+
+    def __init__(self, settings: Settings) -> None:
+        if not settings.fcm_configured:
+            raise ValueError("FCM is not configured")
+        if not _fcm_url_allowed(settings, settings.fcm_endpoint, f"https://{FCM_HOST}"):
+            raise ValueError("SCHOOL_FCM_ENDPOINT must be Google's FCM endpoint")
+        self.s = settings
+
+    def send(self, token: str, payload: dict[str, Any], urgent: bool = False) -> Sent:
+        access = fcm_access_token(self.s)
+        message = {
+            "message": {
+                "token": token,
+                "notification": {"title": payload["title"], "body": payload["body"]},
+                # Data values must be strings; the app opens `link` when the user taps.
+                "data": {"id": str(payload["id"]), "link": str(payload.get("link") or "/")},
+                "android": {"priority": "HIGH" if urgent else "NORMAL"},
+                "apns": {"headers": {"apns-priority": "10" if urgent else "5"}},
+            }
+        }
+        url = f"{self.s.fcm_endpoint.rstrip('/')}/v1/projects/{self.s.fcm_project_id}/messages:send"
+        req = urllib.request.Request(  # noqa: S310 - endpoint checked in __init__
+            url,
+            data=json.dumps(message, ensure_ascii=False).encode(),
+            method="POST",
+            headers={"Authorization": f"Bearer {access}", "Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.s.fcm_timeout_seconds) as r:  # noqa: S310
+                name = json.loads(r.read() or b"{}").get("name")
+                return Sent(self.name, name if isinstance(name, str) else None)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read()[:2000].decode(errors="replace")
+            if exc.code == 404 or (exc.code == 400 and "UNREGISTERED" in detail):
+                raise PermanentSendError("push_gone") from None
+            if exc.code == 400:
+                raise PermanentSendError("push_bad_token") from None
+            if exc.code in (401, 403):
+                # A stale or revoked access token: forget it so the retry signs a new one.
+                _fcm_tokens.clear()
+                raise TransientSendError(f"fcm_{exc.code}") from None
+            if exc.code == 429 or exc.code >= 500:
+                raise TransientSendError(f"fcm_{exc.code}") from None
+            raise PermanentSendError(f"fcm_{exc.code}") from None
+        except (urllib.error.URLError, OSError, TimeoutError):
+            raise TransientSendError("fcm_unavailable") from None
+
+
+def device_token_hash(token: str) -> str:
+    return hashlib.sha256(b"fcm:" + token.encode()).hexdigest()

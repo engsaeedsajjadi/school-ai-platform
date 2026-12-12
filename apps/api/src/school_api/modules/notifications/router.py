@@ -45,6 +45,8 @@ from school_api.modules.notifications.schemas import (
     PreferenceRow,
     PreferencesIn,
     PushConfig,
+    PushDeviceIn,
+    PushDeviceOut,
     PushSubscribeIn,
     PushSubscriptionOut,
     TemplateIn,
@@ -163,9 +165,12 @@ def put_preferences(
 def push_config(
     access: TenantAccess = Depends(TENANT_READ), settings: Settings = Depends(get_settings)
 ) -> PushConfig:
+    native = settings.fcm_configured
     if not settings.push_configured:
-        return PushConfig(enabled=False, vapid_public_key=None)
-    return PushConfig(enabled=True, vapid_public_key=ch.vapid_public_key(settings))
+        return PushConfig(enabled=False, vapid_public_key=None, native_enabled=native)
+    return PushConfig(
+        enabled=True, vapid_public_key=ch.vapid_public_key(settings), native_enabled=native
+    )
 
 
 def _sub_out(s: object) -> PushSubscriptionOut:
@@ -198,6 +203,37 @@ def unsubscribe(
     subscription_id: uuid.UUID, access: TenantAccess = Depends(TENANT_READ), db: Session = DB
 ) -> None:
     service.unsubscribe_push(db, *_me(access), subscription_id)
+
+
+@router.get("/push/devices", response_model=list[PushDeviceOut])
+def push_devices(
+    access: TenantAccess = Depends(TENANT_READ), db: Session = DB
+) -> list[PushDeviceOut]:
+    return [
+        PushDeviceOut.model_validate(d, from_attributes=True)
+        for d in service.my_devices(db, *_me(access))
+    ]
+
+
+@router.post("/push/devices", response_model=PushDeviceOut, status_code=201)
+def register_device(
+    body: PushDeviceIn,
+    access: TenantAccess = Depends(TENANT_READ),
+    settings: Settings = Depends(get_settings),
+    db: Session = DB,
+) -> PushDeviceOut:
+    tid, me = _me(access)
+    device = service.register_device(
+        db, settings, tid, me, body.platform, body.token, body.label, body.app_version
+    )
+    return PushDeviceOut.model_validate(device, from_attributes=True)
+
+
+@router.delete("/push/devices/{device_id}", status_code=204)
+def remove_device(
+    device_id: uuid.UUID, access: TenantAccess = Depends(TENANT_READ), db: Session = DB
+) -> None:
+    service.remove_device(db, *_me(access), device_id)
 
 
 # --- Broadcasts -----------------------------------------------------------------------------

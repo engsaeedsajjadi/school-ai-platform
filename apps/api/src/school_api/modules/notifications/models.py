@@ -190,6 +190,38 @@ class PushSubscription(TenantOwned, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+PUSH_PLATFORMS = ("android", "ios")
+
+
+class PushDevice(TenantOwned, Base):
+    """A phone that installed the mobile app (ADR-0023). The FCM registration token is a
+    capability: it is stored encrypted and bound to the row, and only its hash is indexed."""
+
+    __tablename__ = "push_devices"
+    __table_args__ = (
+        CheckConstraint(_in("platform", PUSH_PLATFORMS), name="platform_valid"),
+        Index(
+            "uq_push_devices_token",
+            "tenant_id",
+            "token_hash",
+            unique=True,
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
+        Index("ix_push_devices_user", "user_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    platform: Mapped[str] = mapped_column(String(8), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    token_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    app_version: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class NotificationBroadcast(SchoolOwned, Base):
     __tablename__ = "notification_broadcasts"
     __table_args__ = (
