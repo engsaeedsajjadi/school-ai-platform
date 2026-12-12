@@ -18,6 +18,15 @@ class Settings(BaseSettings):
 
     database_url: str = Field(description="SQLAlchemy URL, e.g. postgresql+psycopg://...")
     redis_url: str = Field(description="redis://host:port/db")
+    # Connections each API or worker process keeps open, and how many more it may open under load.
+    # Size them so (processes x (pool + overflow)) stays under PostgreSQL's max_connections.
+    db_pool_size: int = Field(default=10, ge=1, le=100)
+    db_max_overflow: int = Field(default=10, ge=0, le=100)
+    # Connections older than this are replaced, so a proxy or firewall never cuts one mid-use.
+    db_pool_recycle_seconds: int = Field(default=1800, ge=60)
+    # A single SQL statement running longer than this is cancelled (0 turns the limit off). It
+    # counts only the time a statement runs, not a request waiting on an AI model.
+    db_statement_timeout_ms: int = Field(default=60_000, ge=0)
 
     jwt_secret: SecretStr = Field(min_length=32)
     jwt_issuer: str = "school-ai-platform"
