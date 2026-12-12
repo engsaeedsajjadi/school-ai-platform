@@ -1,0 +1,33 @@
+# Alertmanager for the production stack (docker-compose.prod.yml, profile "monitoring").
+#
+# Out of the box alerts are grouped and shown on the Alertmanager page (127.0.0.1:9093, for an
+# SSH tunnel) but sent nowhere, because where to send them is the operator's choice. To be
+# told, copy this file, add a receiver below, and point ALERTMANAGER_CONFIG at the copy
+# (docs/operations/MONITORING.md). Keep passwords and webhook URLs out of Git: use the *_file
+# options with a file mounted next to the config.
+route:
+  receiver: operators
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: operators
+    # Email through your relay, for example:
+    # email_configs:
+    #   - to: ops@school.example
+    #     from: alerts@school.example
+    #     smarthost: smtp.school.example:587
+    #     auth_username: alerts@school.example
+    #     auth_password_file: /etc/alertmanager/smtp_password
+    #     require_tls: true
+    #
+    # Or a chat or paging service that takes webhooks:
+    # webhook_configs:
+    #   - url_file: /etc/alertmanager/webhook_url
+
+inhibit_rules:
+  # While the API is down, its error-rate and latency alerts add nothing.
+  - source_matchers: [alertname="SchoolApiDown"]
+    target_matchers: [alertname=~"SchoolApiHighErrorRate|SchoolApiSlow"]

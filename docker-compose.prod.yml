@@ -11,7 +11,7 @@
 #   their logs to a bounded size.
 # - Images come from SCHOOL_API_IMAGE / SCHOOL_WEB_IMAGE (built and pushed by CI, or by
 #   `docker compose ... build`), so a rollback is a change of tag.
-# - Mailpit runs only with the "devmail" profile; Prometheus with the "monitoring" profile.
+# - Mailpit runs only with the "devmail" profile; Prometheus and Alertmanager with "monitoring".
 # - Optional integrations (LiveKit, AI, SMS, push, payment gateways) are read from the file
 #   SCHOOL_APP_ENV_FILE names. It must hold only SCHOOL_*/LIVEKIT_* application settings, never
 #   the database owner's password.
@@ -185,6 +185,27 @@ services:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     depends_on:
       - api
+      - alertmanager
+
+  alertmanager:
+    profiles: ["monitoring"]
+    image: prom/alertmanager:v0.35.1
+    <<: *hardening
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+    volumes:
+      # Replace with your own file to send alerts somewhere (docs/operations/MONITORING.md).
+      - ${ALERTMANAGER_CONFIG:-./deploy/monitoring/alertmanager.yml}:/etc/alertmanager/alertmanager.yml:ro
+      - alertdata:/alertmanager
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
 secrets:
   metrics_token:
@@ -193,3 +214,4 @@ secrets:
 volumes:
   caddyconfig:
   promdata:
+  alertdata:

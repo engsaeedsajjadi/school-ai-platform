@@ -325,11 +325,13 @@ jobs:
               aquasec/trivy:0.77.0 image --quiet --skip-version-check --scanners vuln \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
           done
-      - name: Alert rules (promtool)
+      - name: Alert rules and routing (promtool, amtool)
         run: |
           docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
             prom/prometheus:v3.8.0 check rules /m/alerts.yml
           docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
             prom/prometheus:v3.8.0 test rules /m/alerts.test.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint amtool \
+            prom/alertmanager:v0.35.1 check-config /m/alertmanager.yml
       - name: Production stack, then backup, wipe and restore
         run: scripts/prod-smoke.sh

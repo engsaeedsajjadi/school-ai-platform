@@ -23,6 +23,7 @@
 | `SCHOOL_API_IMAGE`، `SCHOOL_WEB_IMAGE` | `school-api:local`، `school-web:local` | imageها؛ rollback یعنی تغییر tag (DEPLOYMENT.md). |
 | `SCHOOL_APP_ENV_FILE` | `./deploy/env/app.env` | فایل تنظیمات اختیاری برنامه (LiveKit، AI، SMS، push، درگاه پرداخت). فقط `SCHOOL_*`/`LIVEKIT_*`. |
 | `PROMETHEUS_PORT`، `PROMETHEUS_RETENTION` | `9090` روی 127.0.0.1، `30d` | profile `monitoring`. |
+| `ALERTMANAGER_PORT`، `ALERTMANAGER_CONFIG` | `9093` روی 127.0.0.1، `./deploy/monitoring/alertmanager.yml` | profile `monitoring`. فایل پیش‌فرض هشدارها را فقط نشان می‌دهد و جایی نمی‌فرستد؛ برای ارسال، یک کپی با گیرنده خودتان بسازید و مسیرش را اینجا بدهید (MONITORING.md). |
 | `COMPOSE` | `docker compose -f docker-compose.yml -f docker-compose.prod.yml` | فرمان compose که `scripts/backup.sh` و `restore.sh` به کار می‌برند. |
 
 ## ۲. وب (Next.js)

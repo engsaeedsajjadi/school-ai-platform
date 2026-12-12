@@ -31,6 +31,7 @@ EDGE_BIND=127.0.0.1
 EDGE_HTTP_PORT=9080
 EDGE_HTTPS_PORT=9443
 PROMETHEUS_PORT=9099
+ALERTMANAGER_PORT=9098
 SCHOOL_API_IMAGE=${SCHOOL_API_IMAGE:-school-api:local}
 SCHOOL_WEB_IMAGE=${SCHOOL_WEB_IMAGE:-school-web:local}
 EOF
@@ -119,6 +120,9 @@ done
 rules="$(curl -s http://127.0.0.1:9099/api/v1/rules |
   python3 -c 'import json,sys; print(sum(len(g["rules"]) for g in json.load(sys.stdin)["data"]["groups"]))')"
 [ "$rules" -ge 7 ] || fail "alert rules not loaded"
+am="$(curl -s http://127.0.0.1:9099/api/v1/alertmanagers |
+  python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["activeAlertmanagers"]))')"
+[ "$am" -ge 1 ] || fail "Prometheus has no Alertmanager to send alerts to"
 
 echo "prod-smoke: backup, wipe, restore"
 scripts/backup.sh "$work/backup"
