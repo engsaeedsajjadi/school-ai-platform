@@ -38,7 +38,7 @@
 | SEC-01 | Medium | سقف حجم بدنه درخواست نبود | `core/body_limit.py` | FIXED (`2ccffc1`) |
 | SEC-02 | Medium | راه بازیابی رمز یا TOTP گم‌شده نبود | `cli.py reset-credentials` | FIXED برای اپراتور (`3ff757c`) |
 | SEC-03 | Low | قطع پایگاه داده پاسخ 500 می‌داد | `core/errors.py` | FIXED (`1a01054`) |
-| SEC-04 | Medium | شاخه `main` محافظت نمی‌شود و مخزن عمومی است | تنظیمات GitHub | OPEN، اقدام مالک |
+| SEC-04 | Medium | شاخه `main` محافظت نمی‌شود و مخزن عمومی است | تنظیمات GitHub | OPEN، اقدام مالک؛ ruleset و اسکریپت آماده ([BRANCH_PROTECTION.md](../security/BRANCH_PROTECTION.md)) |
 | SEC-05 | Medium | CSP وب `'unsafe-inline'` برای script دارد | `apps/web/next.config.ts` | ACCEPTED، مستند |
 | SEC-06 | Medium | پشتیبان رمز نمی‌شد | `scripts/backup.sh` | **FIXED در این PR** (`514d8c5`) |
 | SEC-07 | Low | سقف حافظه و پردازه کانتینرها نبود | `docker-compose.prod.yml` | **FIXED در این PR** |
