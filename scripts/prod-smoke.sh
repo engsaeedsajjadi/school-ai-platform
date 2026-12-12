@@ -87,8 +87,8 @@ echo "prod-smoke: valkey asks for a password"
 # Inside the compose network, a client without the password must be refused (SEC-14).
 grep -q NOAUTH <<<"$("${dc[@]}" exec -T valkey valkey-cli ping 2>&1)" ||
   fail "valkey answers without a password"
-! "${dc[@]}" exec -T valkey sh -c 'cat /proc/[0-9]*/cmdline 2>/dev/null' | tr '\0' ' ' |
-  grep -qF "$(grep '^VALKEY_PASSWORD=' "$work/prod.env" | cut -d= -f2)" ||
+cmdlines="$("${dc[@]}" exec -T valkey sh -c 'cat /proc/[0-9]*/cmdline 2>/dev/null' | tr '\0' ' ')"
+! grep -qF "$(grep '^VALKEY_PASSWORD=' "$work/prod.env" | cut -d= -f2)" <<<"$cmdlines" ||
   fail "the valkey password is on a command line"
 echo "prod-smoke: health and edge"
 [ "$(code https://localhost:9443/api/v1/platform/health/live)" = 200 ] || fail "live"
