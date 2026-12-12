@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     # 0 turns a limit off. Health checks, /metrics and signed provider webhooks are exempt.
     api_rate_limit_per_minute: int = Field(default=1200, ge=0)
     api_rate_limit_anonymous_per_minute: int = Field(default=300, ge=0)
+    # Requests one API process works on at once (0: the DB pool size plus its overflow), and
+    # how long a request waits for a place before a 503 (core/admission.py).
+    api_max_in_flight: int = Field(default=0, ge=0, le=1000)
+    api_admission_wait_seconds: float = Field(default=3.0, gt=0, le=60)
 
     # base64 of 32 random bytes (openssl rand -base64 32). Encrypts MFA secrets at rest.
     data_encryption_key: SecretStr | None = None

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, FastAPI
 
 from school_api.core import metrics
+from school_api.core.admission import AdmissionMiddleware
 from school_api.core.api_rate_limit import ApiRateLimitMiddleware
 from school_api.core.config import get_settings
 from school_api.core.errors import error_responses, install_error_handlers
@@ -86,6 +87,8 @@ def create_app() -> FastAPI:
     metrics.install(app)
     # Added first, so it runs inside the context middleware: a 429 still gets a correlation
     # id, the security headers, a metric and an access-log line.
+    # Innermost: a request turned away by the rate limit never takes a place.
+    app.add_middleware(AdmissionMiddleware, settings=settings)
     app.add_middleware(ApiRateLimitMiddleware, settings=settings)
     app.add_middleware(RequestContextMiddleware)
     return app
