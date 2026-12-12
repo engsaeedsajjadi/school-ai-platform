@@ -325,6 +325,20 @@ jobs:
               aquasec/trivy:0.77.0 image --quiet --skip-version-check --scanners vuln \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
           done
+      - name: Software bill of materials (CycloneDX, every OS and language package in each image)
+        run: |
+          mkdir -p sbom
+          for image in school-api school-web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/sbom:/out" \
+              aquasec/trivy:0.77.0 image --quiet --skip-version-check --format cyclonedx \
+              --output "/out/$image.cdx.json" "$image:local"
+            test -s "sbom/$image.cdx.json"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: sbom/
+          retention-days: 90
       - name: Operations scripts (shellcheck)
         run: |
           docker run --rm -v "$PWD/scripts:/s:ro" koalaman/shellcheck:v0.12.0 \
