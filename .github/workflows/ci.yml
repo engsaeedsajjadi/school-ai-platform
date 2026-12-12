@@ -229,6 +229,11 @@ jobs:
           SCHOOL_DATABASE_URL: postgresql+psycopg://school_app:school_app_ci_only@localhost:5432/school_test
         run: nohup uv run --no-dev school-api worker > /tmp/worker.log 2>&1 &
       - run: pnpm install --frozen-lockfile
+      - name: Shared API client against the real API (the native apps' calls, ADR-0023)
+        run: pnpm --filter @school/api-client test
+        env:
+          SCHOOL_TEST_API_URL: http://localhost:8000
+          REQUIRE_LIVE: "1"
       - name: Build and start web
         run: |
           pnpm --filter @school/web build
