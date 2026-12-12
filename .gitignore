@@ -31,3 +31,7 @@ licenses-*.json
 # Local Redis/Valkey snapshots
 dump.rdb
 deploy/env/*.env
+
+# Production operations: backups hold personal data; .deploy holds the running release tags
+backups/
+.deploy/

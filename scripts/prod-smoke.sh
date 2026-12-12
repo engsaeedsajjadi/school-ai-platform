@@ -70,7 +70,7 @@ wait_healthy
 
 echo "prod-smoke: health and edge"
 [ "$(code https://localhost:9443/api/v1/platform/health/live)" = 200 ] || fail "live"
-edge https://localhost:9443/api/v1/platform/health/ready | grep -q '"database":"ok","redis":"ok"' ||
+grep -q '"database":"ok","redis":"ok"' <<<"$(edge https://localhost:9443/api/v1/platform/health/ready)" ||
   fail "ready"
 [ "$(code https://localhost:9443/login)" = 200 ] || fail "login page"
 [ "$(code https://localhost:9443/sw.js)" = 200 ] || fail "service worker (public/) missing"
@@ -82,11 +82,19 @@ for h in strict-transport-security content-security-policy x-content-type-option
   grep -qi "^$h:" <<<"$headers" || fail "header $h missing"
 done
 ! grep -qi '^x-powered-by:' <<<"$headers" || fail "X-Powered-By must be removed"
-# Only the edge (and Prometheus, on 127.0.0.1) may publish a port on the host.
+# Only the edge may publish a port to the network; Prometheus and Alertmanager only on 127.0.0.1.
 for id in $("${dc[@]}" ps -q); do
   name="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$id")"
   published="$(docker port "$id" || true)"
-  case "$name" in edge | prometheus) ;; *) [ -z "$published" ] || fail "$name publishes $published" ;; esac
+  case "$name" in
+    edge) ;;
+    prometheus | alertmanager)
+      if [ -n "$published" ] && grep -qv -- '-> 127\.0\.0\.1:' <<<"$published"; then
+        fail "$name publishes beyond 127.0.0.1: $published"
+      fi
+      ;;
+    *) [ -z "$published" ] || fail "$name publishes $published" ;;
+  esac
 done
 
 echo "prod-smoke: login"
@@ -141,4 +149,24 @@ store = get_store(get_settings())
 assert b"".join(store.open("smoke/one.txt").body).decode() == "فایل آزمون"
 assert b"".join(store.open("smoke/two.bin").body) == bytes(range(256)) * 1000
 PY
+echo "prod-smoke: deploy a new release, then roll it back"
+api_now="${SCHOOL_API_IMAGE:-school-api:local}"
+web_now="${SCHOOL_WEB_IMAGE:-school-web:local}"
+docker tag "$api_now" school-api:smoke-next
+docker tag "$web_now" school-web:smoke-next
+running() { docker inspect -f '{{.Config.Image}}' "$("${dc[@]}" ps -q "$1")"; }
+rm -rf .deploy.smoke && mkdir .deploy.smoke
+deploy_dir() { (export DEPLOY_STATE=.deploy.smoke && "$@"); }
+deploy_dir scripts/deploy.sh school-api:smoke-next school-web:smoke-next || fail "deploy"
+[ "$(running api)" = school-api:smoke-next ] && [ "$(running web)" = school-web:smoke-next ] ||
+  fail "deploy did not switch the release"
+ls -d backups/pre-deploy-* >/dev/null 2>&1 || fail "deploy took no backup"
+[ "$(login)" = 200 ] || fail "login after deploy"
+deploy_dir scripts/rollback.sh --yes || fail "rollback"
+[ "$(running api)" = "$api_now" ] && [ "$(running web)" = "$web_now" ] ||
+  fail "rollback did not restore the previous release"
+[ "$(login)" = 200 ] || fail "login after rollback"
+rm -rf .deploy.smoke backups/pre-deploy-*
+docker image rm school-api:smoke-next school-web:smoke-next >/dev/null
+
 echo "prod-smoke: PASS"

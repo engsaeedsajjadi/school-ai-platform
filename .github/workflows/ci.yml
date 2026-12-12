@@ -325,6 +325,10 @@ jobs:
               aquasec/trivy:0.77.0 image --quiet --skip-version-check --scanners vuln \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
           done
+      - name: Operations scripts (shellcheck)
+        run: |
+          docker run --rm -v "$PWD/scripts:/s:ro" koalaman/shellcheck:v0.12.0 \
+            /s/backup.sh /s/backup-cron.sh /s/restore.sh /s/deploy.sh /s/rollback.sh /s/verify-stack.sh /s/prod-smoke.sh
       - name: Alert rules and routing (promtool, amtool)
         run: |
           docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
