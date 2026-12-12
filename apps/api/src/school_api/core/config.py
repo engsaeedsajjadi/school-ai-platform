@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     # 0 turns a limit off. Health checks, /metrics and signed provider webhooks are exempt.
     api_rate_limit_per_minute: int = Field(default=1200, ge=0)
     api_rate_limit_anonymous_per_minute: int = Field(default=300, ge=0)
+    # Largest request body that is not a file upload (JSON, form posts), in KiB. Uploads are
+    # capped by the upload settings below instead (core/body_limit.py).
+    api_max_body_kb: int = Field(default=2048, ge=64, le=65536)
     # Requests one API process works on at once (0: the DB pool size plus its overflow), and
     # how long a request waits for a place before a 503 (core/admission.py).
     api_max_in_flight: int = Field(default=0, ge=0, le=1000)

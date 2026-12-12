@@ -68,6 +68,7 @@
 | `SCHOOL_LOGIN_MAX_FAILURES_PER_ACCOUNT`، `SCHOOL_LOGIN_MAX_FAILURES_PER_IP`، `SCHOOL_LOGIN_FAILURE_WINDOW_SECONDS` | `5`، `30`، `900` | | قفل ورود پس از تلاش ناموفق. |
 | `SCHOOL_API_RATE_LIMIT_PER_MINUTE` | `1200` | | سقف درخواست هر access token در دقیقه برای کل API؛ `0` خاموش. |
 | `SCHOOL_API_RATE_LIMIT_ANONYMOUS_PER_MINUTE` | `300` | | همان برای درخواست بدون token، به ازای هر آدرس. |
+| `SCHOOL_API_MAX_BODY_KB` | `2048` | | بیشترین حجم بدنه درخواستی که بارگذاری فایل نیست (JSON و فرم)، به KiB. بزرگ‌تر از آن 413 می‌گیرد. سقف بارگذاری فایل از تنظیم‌های بارگذاری می‌آید. |
 | `SCHOOL_API_MAX_IN_FLIGHT` | `0` | | درخواست هم‌زمان هر پردازه؛ `0` یعنی pool + overflow (PERFORMANCE.md). |
 | `SCHOOL_API_ADMISSION_WAIT_SECONDS` | `3` | | انتظار برای جا پیش از 503 `service_busy`. |
 | `SCHOOL_DATA_ENCRYPTION_KEY` | — | الزامی | کلید AES-256-GCM (۳۲ بایت به base64) برای اسرار ذخیره‌شده: کلید TOTP دومرحله‌ای، رمزهای موقت ورود گروهی، کلید اشتراک push و token دستگاه. secret؛ گم شدنش یعنی از دست رفتن این داده‌ها (BACKUP_RESTORE.md). |

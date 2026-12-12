@@ -3,6 +3,7 @@ from fastapi import APIRouter, FastAPI
 from school_api.core import metrics
 from school_api.core.admission import AdmissionMiddleware
 from school_api.core.api_rate_limit import ApiRateLimitMiddleware
+from school_api.core.body_limit import BodyLimitMiddleware
 from school_api.core.config import get_settings
 from school_api.core.errors import error_responses, install_error_handlers
 from school_api.core.logging import configure_logging
@@ -90,5 +91,7 @@ def create_app() -> FastAPI:
     # Innermost: a request turned away by the rate limit never takes a place.
     app.add_middleware(AdmissionMiddleware, settings=settings)
     app.add_middleware(ApiRateLimitMiddleware, settings=settings)
+    # Outside the limiter and admission: an oversized body is refused before it is read.
+    app.add_middleware(BodyLimitMiddleware, settings=settings)
     app.add_middleware(RequestContextMiddleware)
     return app
