@@ -218,6 +218,19 @@ def notifications_sweep() -> int:
     return 0
 
 
+def vapid_keygen() -> str:
+    """A fresh P-256 key for Web Push, in PEM. Printed once; store it in the secret manager."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    return key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="school-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -231,6 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("storage-init", help="Create the content bucket if it is missing")
     sub.add_parser("purge-recordings", help="Delete class recordings past their retention")
     sub.add_parser("notifications-sweep", help="Queue the timed notifications once")
+    sub.add_parser("vapid-keygen", help="Print a new Web Push (VAPID) private key in PEM")
     w = sub.add_parser("worker", help="Run background jobs and timed notifications until stopped")
     w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
     args = parser.parse_args(argv)
@@ -248,6 +262,9 @@ def main(argv: list[str] | None = None) -> int:
         return notifications_sweep()
     if args.command == "seed-dev":
         return seed_dev()
+    if args.command == "vapid-keygen":
+        sys.stdout.write(vapid_keygen())
+        return 0
     if args.command == "openapi":
         sys.stdout.write(openapi_document())
         return 0

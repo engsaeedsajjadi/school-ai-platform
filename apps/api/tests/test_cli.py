@@ -180,3 +180,28 @@ def test_concurrent_bootstraps_create_one_admin(monkeypatch: pytest.MonkeyPatch)
     with get_sessionmaker()() as db:
         count = db.scalar(select(func.count()).where(User.platform_role == "platform_super_admin"))
     assert count == 1
+
+
+def test_vapid_keygen_prints_a_fresh_p256_key_the_api_accepts(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from school_api.core.config import get_settings
+    from school_api.modules.notifications.channels import vapid_public_key
+
+    assert cli.main(["vapid-keygen"]) == 0
+    first = capsys.readouterr().out
+    assert cli.main(["vapid-keygen"]) == 0
+    assert capsys.readouterr().out != first
+    key = serialization.load_pem_private_key(first.encode(), password=None)
+    assert isinstance(key, ec.EllipticCurvePrivateKey)
+    assert isinstance(key.curve, ec.SECP256R1)
+    monkeypatch.setenv("SCHOOL_WEBPUSH_VAPID_PRIVATE_KEY", first)
+    get_settings.cache_clear()
+    try:
+        assert len(vapid_public_key(get_settings())) == 87  # 65 bytes, base64url, no padding
+    finally:
+        monkeypatch.delenv("SCHOOL_WEBPUSH_VAPID_PRIVATE_KEY")
+        get_settings.cache_clear()
