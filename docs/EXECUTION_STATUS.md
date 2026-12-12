@@ -27,13 +27,15 @@ Branch فاز جاری: `feat/phase-13-production-hardening` (روی `feat/phase
 ### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
 | بررسی | نتیجه |
 |---|---|
-| pytest کامل روی PostgreSQL 18 واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit | **۴۶۱ پاس، ۵ skip، ۰ شکست** روی `6dd65b0` (skipها تست‌های LiveKit واقعی که در CI اجرا می‌شوند)؛ پس از تغییر حذف ضبط، تست‌های live، cli و imports مرتبط: **۱۶ از ۱۶ پاس** |
+| pytest کامل روی PostgreSQL 18 واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit | **۴۶۲ پاس، ۵ skip، ۰ شکست** روی کد نهایی (۱۷ دقیقه؛ skipها تست‌های LiveKit واقعی که در CI اجرا می‌شوند) |
 | ruff، ruff format، mypy (۱۹۵ فایل) | تمیز |
 | `promtool test rules` روی هفت هشدار | پاس |
 | shellcheck روی همه اسکریپت‌ها | تمیز |
 | `scripts/prod-smoke.sh` روی stack کامل production (Caddy، وب، API چندپردازه، worker، PostgreSQL، Valkey، SeaweedFS، Prometheus، Alertmanager، Grafana) | **پاس** (دو بار، آخرین بار با image شامل حذف ضبط و Grafana): سلامت، پورت‌های باز، سرآیندها، ورود، metric و هشدار، Grafana، پشتیبان و بازگردانی، deploy و rollback |
 | آزمون بار `mix` با ۱۰۰ کاربر | ۱۸۶ درخواست در ثانیه، ۰٪ ناموفق، p95 برابر ۱۲۸ ms |
 | آزمون فشار بدون و با کنترل پذیرش | ۴٫۲۴٪ و ۰٫۲۵٪ ناموفق |
+| Web: tsc، ESLint، Vitest، `next build` | تمیز؛ **۱۳۵ از ۱۳۵ پاس** |
+| E2E کامل روی کد نهایی با `SCHOOL_BILLING_MODE=saas`، `E2E_LIVEKIT=1` و `E2E_BILLING=1` (Chromium دسکتاپ و موبایل، API و worker واقعی، LiveKit محلی)، با شکست روی هر نقض CSP | **۳۲ پاس، ۲ skip، ۰ شکست** (skipها spec هوش مصنوعی که مدل محلی می‌خواهد و در CI اجرا می‌شود). اجرای اول با build وب بدون `CSP_MEDIA_ORIGINS` دو شکست در کلاس زنده داد و نگهبان CSP درست همان را گرفت؛ با build مطابق CI پاس شد. |
 | Trivy روی image محلی (بدون `apt-get upgrade` به‌خاطر محیط) | فقط یافته‌های Debian که با به‌روزرسانی image در CI برطرف می‌شوند؛ نتیجه CI پس از push |
 
 ### معیارهای پذیرش
@@ -41,7 +43,7 @@ Branch فاز جاری: `feat/phase-13-production-hardening` (روی `feat/phase
 |---|---|
 | قابل استقرار روی Production | PASS در این محیط (`prod-smoke.sh`)؛ تا CI: TESTING |
 | Health Check معتبر برای سرویس‌های اصلی | PASS (edge، وب، API live و ready، worker heartbeat، PostgreSQL، Valkey، S3، Prometheus، Alertmanager، Grafana) |
-| تست‌های حیاتی موفق | PASS در این محیط (API، امنیت، migration)؛ بررسی نهایی وب و E2E روی کد نهایی پیش از push |
+| تست‌های حیاتی موفق | PASS در این محیط (API، امنیت، migration، وب، E2E کامل) |
 | Backup و Restore بررسی‌شده | PASS (بازگردانی واقعی در `prod-smoke.sh` و تست‌های `test_storage_backup`) |
 | مستندات عملیاتی کامل | PASS (فهرست 13.7 بالا) |
 
