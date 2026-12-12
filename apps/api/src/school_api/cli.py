@@ -100,6 +100,45 @@ def seed_dev() -> int:
         return 0
 
 
+def seed_load(args: argparse.Namespace) -> int:
+    """Create the bulk load-test tenant (development and test only)."""
+
+    from school_api.core.config import get_settings
+    from school_api.dev_seed import SEED_PASSWORD_ENV
+    from school_api.load_seed import LoadShape
+    from school_api.load_seed import seed_load as run
+
+    settings = get_settings()
+    if settings.environment not in ("development", "test"):
+        print("seed-load refuses to run outside development/test.")
+        return 1
+    password = _read_password(SEED_PASSWORD_ENV)
+    shape = LoadShape(
+        schools=args.schools,
+        classes_per_school=args.classes,
+        students_per_class=args.students,
+        attendance_days=args.days,
+        notifications_per_student=args.notifications,
+        assignments_per_teaching=args.assignments,
+    )
+    out = Path(args.fixture)
+    if out.exists():
+        print(f"{out} already exists; refusing to overwrite it.")
+        return 1
+    with get_sessionmaker()() as db:
+        try:
+            fixture = run(db, settings, password, shape)
+        except (RuntimeError, ValueError) as exc:
+            print(str(exc))
+            return 1
+        db.commit()
+    out.write_text(json.dumps(fixture.as_dict(), ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Seeded tenant load-test ({fixture.tenant_id}); fixture written to {out}.")
+    for name, n in fixture.counts.items():
+        print(f"  {name}: {n}")
+    return 0
+
+
 ROLE_NAME_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
@@ -335,6 +374,14 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("grant-app-role", help="Grant the runtime DB role access (run as owner)")
     g.add_argument("--role", required=True)
     sub.add_parser("seed-dev", help="Create fake demo data (development/test only)")
+    sl = sub.add_parser("seed-load", help="Create bulk fake data for load tests (dev/test only)")
+    sl.add_argument("--fixture", required=True, help="New JSON file for ids and emails")
+    sl.add_argument("--schools", type=int, default=2)
+    sl.add_argument("--classes", type=int, default=10, help="Classes per school")
+    sl.add_argument("--students", type=int, default=30, help="Students per class")
+    sl.add_argument("--days", type=int, default=40, help="School days of attendance")
+    sl.add_argument("--notifications", type=int, default=20, help="Per student")
+    sl.add_argument("--assignments", type=int, default=5, help="Per class and subject")
     sub.add_parser("storage-init", help="Create the content bucket if it is missing")
     sb = sub.add_parser("storage-backup", help="Copy the content bucket to a directory")
     sb.add_argument("--out", required=True, help="Empty directory to write the copy to")
@@ -372,6 +419,8 @@ def main(argv: list[str] | None = None) -> int:
         return billing_sweep()
     if args.command == "seed-dev":
         return seed_dev()
+    if args.command == "seed-load":
+        return seed_load(args)
     if args.command == "vapid-keygen":
         sys.stdout.write(vapid_keygen())
         return 0
