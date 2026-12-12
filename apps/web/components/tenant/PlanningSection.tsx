@@ -35,6 +35,7 @@ import { conflictKindLabels, holidayKindLabels, scheduleStatusLabels, weekdayLab
 
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { Section, useSubmit } from "./AcademicsSection";
+import { PrerequisitesEditor } from "./LearningSection";
 import { parseWholeNumber, validateEntry, validateHoliday, type DatedForm, type EntryForm, type Errors } from "./forms";
 import { Loading, Table, td, useLoad, type Load } from "./shared";
 
@@ -688,6 +689,7 @@ function UnitsEditor({ tenantId, schoolId, course, canManage }: { tenantId: stri
   );
   const [title, setTitle] = useState("");
   const [sessions, setSessions] = useState("");
+  const [prereqOf, setPrereqOf] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ title?: string; sessions?: string }>({});
   const { busy, notice, run } = useSubmit();
 
@@ -741,6 +743,11 @@ function UnitsEditor({ tenantId, schoolId, course, canManage }: { tenantId: stri
                     <span className="text-text-muted"> · {tr(`${toPersianDigits(u.planned_sessions)} جلسه`, `${u.planned_sessions} sessions`)}</span>
                   ) : null}
                 </span>
+                <span className="flex gap-2">
+                  <Button variant="ghost" aria-expanded={prereqOf === u.id} onClick={() => setPrereqOf(prereqOf === u.id ? null : u.id)} aria-label={tr(`پیش‌نیازهای ${u.title}`, `Prerequisites of ${u.title}`)}>
+                    {tr("پیش‌نیازها", "Prerequisites")}
+                  </Button>
+                </span>
                 {canManage ? (
                   <span className="flex gap-2">
                     <Button variant="ghost" disabled={i === 0} busy={busy} onClick={() => void move(list, i, -1)} aria-label={tr(`بالا بردن ${u.title}`, `Move ${u.title} up`)}>
@@ -753,6 +760,11 @@ function UnitsEditor({ tenantId, schoolId, course, canManage }: { tenantId: stri
                       {tr("حذف", "Remove")}
                     </Button>
                   </span>
+                ) : null}
+                {prereqOf === u.id ? (
+                  <div className="w-full">
+                    <PrerequisitesEditor tenantId={tenantId} schoolId={schoolId} unit={u} units={list} canManage={canManage} />
+                  </div>
                 ) : null}
               </li>
             ))}

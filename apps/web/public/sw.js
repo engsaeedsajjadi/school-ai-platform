@@ -5,9 +5,11 @@
  * - files a learner kept for offline use are served from Cache Storage under
  *   /offline-files/<version id>, with byte ranges so video and audio can seek;
  * - the API is never cached here: data lives encrypted in IndexedDB (lib/offline/store.ts).
+ * Web Push (ADR-0020): shows the notification the API encrypted for this device and opens
+ * its link, which is always a path on this site, when it is tapped.
  */
 
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL = `school-shell-${VERSION}`;
 const FILES = "school-offline-files";
 const OFFLINE_PAGE = "/learn";
@@ -148,5 +150,50 @@ self.addEventListener("sync", (event) => {
     self.clients.matchAll({ type: "window" }).then((clients) => {
       for (const c of clients) c.postMessage({ type: "sync" });
     }),
+  );
+});
+
+// --- Web Push (ADR-0020) ----------------------------------------------------------------------
+
+/** Only a path on this site is opened; anything else falls back to the home page. */
+function safePath(link) {
+  if (typeof link !== "string" || !link.startsWith("/") || link.startsWith("//") || link.includes("\\")) return "/";
+  return link;
+}
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const title = typeof data.title === "string" && data.title ? data.title : "School";
+  const body = typeof data.body === "string" ? data.body : "";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag: typeof data.id === "string" ? data.id : undefined,
+      lang: "fa",
+      dir: "auto",
+      data: { link: safePath(data.link) },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(safePath(event.notification.data && event.notification.data.link), self.location.origin);
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const w of windows) {
+        if (new URL(w.url).origin === target.origin && "navigate" in w) {
+          await w.focus();
+          return w.navigate(target.href);
+        }
+      }
+      return self.clients.openWindow(target.href);
+    })(),
   );
 });

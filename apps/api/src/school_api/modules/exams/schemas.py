@@ -93,6 +93,8 @@ class QuestionIn(BaseModel):
     difficulty: Difficulty = "medium"
     tags: list[str] = Field(default_factory=list, max_length=10)
     category_id: uuid.UUID | None = None
+    # The curriculum unit (سرفصل) the question tests; feeds adaptive learning (phase 10).
+    unit_id: uuid.UUID | None = None
     explanation: str | None = Field(default=None, max_length=MAX_TEXT)
     # From POST …/question-banks/{id}/images; required for an image question.
     image_id: uuid.UUID | None = None
@@ -110,6 +112,7 @@ class QuestionUpdate(BaseModel):
     difficulty: Difficulty | None = None
     tags: list[str] | None = Field(default=None, max_length=10)
     category_id: uuid.UUID | None = None
+    unit_id: uuid.UUID | None = None
     explanation: str | None = Field(default=None, max_length=MAX_TEXT)
     image_id: uuid.UUID | None = None
     archived: bool | None = None
@@ -122,6 +125,7 @@ class QuestionOut(BaseModel):
     id: uuid.UUID
     bank_id: uuid.UUID
     category_id: uuid.UUID | None
+    unit_id: uuid.UUID | None
     kind: QuestionKind
     prompt: str
     data: dict[str, Any]
@@ -225,6 +229,7 @@ class ExamOut(BaseModel):
 class ExamQuestionOut(BaseModel):
     id: uuid.UUID
     question_id: uuid.UUID | None
+    unit_id: uuid.UUID | None
     position: int
     kind: QuestionKind
     prompt: str
@@ -249,12 +254,15 @@ class RandomQuestionsIn(BaseModel):
     difficulty: Difficulty | None = None
     kind: QuestionKind | None = None
     tag: str | None = Field(default=None, max_length=50)
+    unit_id: uuid.UUID | None = None
     points: Decimal | None = _points(required=False)
 
 
 class ExamQuestionUpdate(BaseModel):
     points: Decimal | None = _points(required=False)
     position: int | None = Field(default=None, ge=1)
+    # Send null to clear. The unit must be of the exam's subject.
+    unit_id: uuid.UUID | None = None
 
 
 # --- Results (staff) ------------------------------------------------------------------------

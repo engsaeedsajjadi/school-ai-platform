@@ -123,6 +123,9 @@ def list_schools(db: Session, access: TenantAccess) -> list[School]:
 
 
 def create_school(db: Session, access: TenantAccess, body: SchoolCreate) -> School:
+    from school_api.modules.billing import entitlements
+
+    entitlements.check(db, access.tenant.id, "schools")
     if body.region_id is not None:
         get_region(db, access.tenant.id, body.region_id)
     school = School(
@@ -323,6 +326,20 @@ def add_member(db: Session, access: TenantAccess, body: MemberCreate) -> tuple[M
             created = False
             if not user.is_active:
                 raise _conflict("email", "This account is deactivated") from None
+    if body.role in ("student", "teacher"):
+        from school_api.modules.billing import entitlements
+
+        key = "students" if body.role == "student" else "teachers"
+        holds = db.scalar(
+            select(Membership.id).where(
+                Membership.tenant_id == access.tenant.id,
+                Membership.user_id == user.id,
+                Membership.role == body.role,
+                Membership.status == "active",
+            )
+        )
+        if holds is None:  # a second school for the same person is not a second seat
+            entitlements.check(db, access.tenant.id, key)
     membership = Membership(
         tenant_id=access.tenant.id,
         user_id=user.id,
@@ -383,6 +400,28 @@ def set_member_status(
         )
         if not other_owners:
             raise AppError(409, "conflict", "A tenant must keep at least one active owner")
+    if (
+        status == "active"
+        and membership.status != "active"
+        and membership.role
+        in (
+            "student",
+            "teacher",
+        )
+    ):
+        from school_api.modules.billing import entitlements
+
+        others = db.scalar(
+            select(Membership.id).where(
+                Membership.tenant_id == access.tenant.id,
+                Membership.user_id == membership.user_id,
+                Membership.role == membership.role,
+                Membership.status == "active",
+            )
+        )
+        if others is None:  # reactivating gives the seat back
+            key = "students" if membership.role == "student" else "teachers"
+            entitlements.check(db, access.tenant.id, key)
     membership.status = status
     return _member_out(membership, user)
 

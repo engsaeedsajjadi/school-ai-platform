@@ -51,6 +51,16 @@ export default function HomePage() {
           </Card>
           <MfaCard user={user} onUserChange={updateUser} />
           <PasswordCard onUserChange={updateUser} />
+          {user.permissions.includes("platform.billing.read") ? (
+            <Card title={tr("مدیریت پلتفرم", "Platform admin")}>
+              <p className="mb-3 text-sm text-text-muted">
+                {tr("پلن‌ها، اشتراک‌ها، پرداخت‌ها، گزارش‌های تجاری و درخواست‌های مدارس.", "Plans, subscriptions, payments, business reports and school requests.")}
+              </p>
+              <Link href="/admin" className="text-sm font-semibold text-accent underline">
+                {tr("ورود به مدیریت پلتفرم", "Open platform admin")}
+              </Link>
+            </Card>
+          ) : null}
           {user.permissions.includes("platform.tenants.create") ? <TenantAdmin /> : null}
         </div>
         <aside>

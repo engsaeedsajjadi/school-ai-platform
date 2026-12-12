@@ -37,6 +37,7 @@ from school_api.modules.exams.schemas import (
 )
 from school_api.modules.grading import service as grading
 from school_api.modules.lms import service as lms
+from school_api.modules.planning.models import Course, CurriculumUnit
 
 Actor = grading.Actor
 invalid = grading.invalid
@@ -263,7 +264,12 @@ def add_image(
     if bank.archived:
         raise AppError(409, "conflict", "The bank is archived")
     up = assignments._store_file(
-        settings, f, file_name, "image", f"{bank.tenant_id}/{bank.school_id}/questions/{bank.id}"
+        settings,
+        f,
+        file_name,
+        "image",
+        f"{bank.tenant_id}/{bank.school_id}/questions/{bank.id}",
+        assignments._quota(db, bank.tenant_id, settings),
     )
     img = QuestionImage(
         tenant_id=bank.tenant_id,
@@ -279,6 +285,21 @@ def add_image(
     db.add(img)
     db.flush()
     return img
+
+
+def check_unit(
+    db: Session, school_id: uuid.UUID, subject_id: uuid.UUID | None, unit_id: uuid.UUID | None
+) -> None:
+    """A unit of this school, and of the subject when the bank or the class has one."""
+    if unit_id is None:
+        return
+    row = db.execute(
+        select(CurriculumUnit.id, Course.subject_id)
+        .join(Course, Course.id == CurriculumUnit.course_id)
+        .where(CurriculumUnit.school_id == school_id, CurriculumUnit.id == unit_id)
+    ).first()
+    if row is None or (subject_id is not None and row[1] != subject_id):
+        raise invalid("Choose a curriculum unit of this school and subject", "unit_id")
 
 
 def _check_image(db: Session, bank: QuestionBank, image_id: uuid.UUID | None) -> None:
@@ -322,6 +343,7 @@ def question_out(
         id=row.id,
         bank_id=row.bank_id,
         category_id=row.category_id,
+        unit_id=row.unit_id,
         kind=row.kind,
         prompt=row.prompt,
         data=row.data,
@@ -345,6 +367,7 @@ def questions_filter(
     kind: str | None = None,
     tag: str | None = None,
     text: str | None = None,
+    unit_id: uuid.UUID | None = None,
     include_archived: bool = False,
 ) -> list[Any]:
     conds: list[Any] = [Question.bank_id == bank_id]
@@ -354,6 +377,8 @@ def questions_filter(
         conds.append(Question.category_id == category_id)
     if difficulty is not None:
         conds.append(Question.difficulty == difficulty)
+    if unit_id is not None:
+        conds.append(Question.unit_id == unit_id)
     if kind is not None:
         conds.append(Question.kind == kind)
     if tag:
@@ -407,6 +432,7 @@ def create_question(db: Session, act: Actor, bank_id: uuid.UUID, body: QuestionI
     if bank.archived:
         raise AppError(409, "conflict", "The bank is archived")
     _check_category(db, bank, body.category_id)
+    check_unit(db, bank.school_id, bank.subject_id, body.unit_id)
     _check_image(db, bank, body.image_id)
     if body.kind == "image" and body.image_id is None:
         raise invalid("An image question needs an image", "image_id")
@@ -415,6 +441,7 @@ def create_question(db: Session, act: Actor, bank_id: uuid.UUID, body: QuestionI
         school_id=bank.school_id,
         bank_id=bank.id,
         category_id=body.category_id,
+        unit_id=body.unit_id,
         kind=body.kind,
         prompt=body.prompt.strip(),
         data=_clean(body.kind, body.prompt, body.data),
@@ -447,6 +474,9 @@ def update_question(
     if "category_id" in fields:
         _check_category(db, bank, fields["category_id"])
         row.category_id = fields["category_id"]
+    if "unit_id" in fields:
+        check_unit(db, bank.school_id, bank.subject_id, fields["unit_id"])
+        row.unit_id = fields["unit_id"]
     if "image_id" in fields:
         _check_image(db, bank, fields["image_id"])
         row.image_id = fields["image_id"]

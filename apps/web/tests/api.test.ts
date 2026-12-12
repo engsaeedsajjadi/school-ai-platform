@@ -82,6 +82,23 @@ describe("api client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("asks to recover when the retry still sends the superseded cookie", async () => {
+    const superseded = () => json(409, { error: { code: "refresh_superseded" } });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(superseded())
+      .mockResolvedValueOnce(superseded())
+      .mockResolvedValueOnce(json(200, tokenBody("recovered")));
+    vi.stubGlobal("fetch", fetchMock);
+    const data = await refreshSession();
+    expect(data?.access_token).toBe("recovered");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const headersOf = (call: number) => new Headers((fetchMock.mock.calls[call]?.[1] as RequestInit | undefined)?.headers);
+    expect(headersOf(0).get("X-Refresh-Recover")).toBeNull();
+    expect(headersOf(1).get("X-Refresh-Recover")).toBeNull();
+    expect(headersOf(2).get("X-Refresh-Recover")).toBe("1");
+  });
+
   it("keeps the session when a refresh fails for a transient reason", async () => {
     setAccessToken("expired");
     const lost = vi.fn();

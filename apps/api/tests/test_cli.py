@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -180,3 +182,65 @@ def test_concurrent_bootstraps_create_one_admin(monkeypatch: pytest.MonkeyPatch)
     with get_sessionmaker()() as db:
         count = db.scalar(select(func.count()).where(User.platform_role == "platform_super_admin"))
     assert count == 1
+
+
+def test_vapid_keygen_prints_a_fresh_p256_key_the_api_accepts(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from school_api.core.config import get_settings
+    from school_api.modules.notifications.channels import vapid_public_key
+
+    assert cli.main(["vapid-keygen"]) == 0
+    first = capsys.readouterr().out
+    assert cli.main(["vapid-keygen"]) == 0
+    assert capsys.readouterr().out != first
+    key = serialization.load_pem_private_key(first.encode(), password=None)
+    assert isinstance(key, ec.EllipticCurvePrivateKey)
+    assert isinstance(key.curve, ec.SECP256R1)
+    monkeypatch.setenv("SCHOOL_WEBPUSH_VAPID_PRIVATE_KEY", first)
+    get_settings.cache_clear()
+    try:
+        assert len(vapid_public_key(get_settings())) == 87  # 65 bytes, base64url, no padding
+    finally:
+        monkeypatch.delenv("SCHOOL_WEBPUSH_VAPID_PRIVATE_KEY")
+        get_settings.cache_clear()
+
+
+def test_worker_heartbeat_and_health_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import os
+    import threading
+
+    from school_api.core.config import get_settings
+    from school_api.db.session import get_sessionmaker
+    from school_api.modules.jobs import service as jobs
+
+    beat = tmp_path / "worker-heartbeat"
+    monkeypatch.setenv("SCHOOL_WORKER_HEARTBEAT_FILE", str(beat))
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["worker-health"]) == 1  # no heartbeat yet
+        stop = threading.Event()
+        loop = threading.Thread(
+            target=jobs.run_forever,
+            args=(get_sessionmaker(), stop),
+            kwargs={"poll_seconds": 0.05, "heartbeat": beat},
+        )
+        loop.start()
+        for _ in range(100):
+            if beat.exists():
+                break
+            stop.wait(0.05)
+        stop.set()
+        loop.join(timeout=5)
+        assert cli.main(["worker-health"]) == 0
+        old = beat.stat().st_mtime - 600
+        os.utime(beat, (old, old))
+        assert cli.main(["worker-health", "--max-age", "300"]) == 1
+        assert "last heartbeat" in capsys.readouterr().err
+    finally:
+        get_settings.cache_clear()

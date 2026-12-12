@@ -25,6 +25,7 @@ import { assignmentStatusLabels, workStatusLabels } from "@/lib/messages";
 
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { Section, useSubmit } from "./AcademicsSection";
+import { UnitSelect, useUnitOptions } from "./LearningSection";
 import { errorText, Loading, Table, td, useLoad, type Load } from "./shared";
 
 export const ASSIGNMENT_ACCEPT = "application/pdf,.docx,.pptx,image/png,image/jpeg,image/webp";
@@ -146,6 +147,7 @@ type Draft = {
   accept_late: boolean;
   late_until: string;
   rubric_id: string;
+  unit_id: string;
   max_score: string;
   chosen: Record<string, string>; // student id -> private note
   groups: { name: string; members: string[] }[];
@@ -160,6 +162,7 @@ const emptyDraft: Draft = {
   accept_late: false,
   late_until: "",
   rubric_id: "",
+  unit_id: "",
   max_score: "20",
   chosen: {},
   groups: [],
@@ -190,6 +193,7 @@ function AssignmentForm({
   );
   const students = (roster.kind === "ok" ? roster.data : []).filter((e) => e.status === "active");
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
+  const units = useUnitOptions(tenantId, schoolId, ta?.subject_id ?? "");
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -219,6 +223,7 @@ function AssignmentForm({
         late_until: d.accept_late ? isoOrNull(d.late_until) : null,
         max_score: d.rubric_id ? null : max,
         rubric_id: d.rubric_id || null,
+        unit_id: d.unit_id || null,
         students: Object.entries(d.chosen).map(([id, note]) => ({ student_user_id: id, note: note.trim() || null })),
         groups: d.kind === "group" ? d.groups.filter((g) => g.name.trim() && g.members.length).map((g) => ({ name: g.name.trim(), student_user_ids: g.members })) : [],
       });
@@ -238,7 +243,7 @@ function AssignmentForm({
   return (
     <Section title={tr("تکلیف جدید", "New assignment")}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2" noValidate aria-label={tr("تکلیف جدید", "New assignment")}>
-        <Select id="hw-ta" label={tr("کلاس و درس", "Class and subject")} value={d.teacher_assignment_id} error={errors.ta} onChange={(e) => set({ teacher_assignment_id: e.target.value, chosen: {}, groups: [] })}>
+        <Select id="hw-ta" label={tr("کلاس و درس", "Class and subject")} value={d.teacher_assignment_id} error={errors.ta} onChange={(e) => set({ teacher_assignment_id: e.target.value, chosen: {}, groups: [], unit_id: "" })}>
           <option value="">{tr("انتخاب کنید", "Choose")}</option>
           {teaching.map((t) => (
             <option key={t.id} value={t.id}>
@@ -282,6 +287,7 @@ function AssignmentForm({
         {d.rubric_id ? null : (
           <Field id="hw-max" inputMode="decimal" label={tr("نمره کل", "Maximum score")} value={d.max_score} error={errors.max_score} onChange={(e) => set({ max_score: e.target.value })} />
         )}
+        {ta ? <UnitSelect id="hw-unit" options={units} value={d.unit_id} onChange={(v) => set({ unit_id: v })} /> : null}
         {ta ? (
           <StudentChoice d={d} set={set} students={students} error={errors.students} />
         ) : null}

@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -51,3 +52,17 @@ def test_unknown_route_uses_error_envelope(client: TestClient) -> None:
     body = r.json()["error"]
     assert body["code"] == "not_found"
     assert body["correlation_id"] == r.headers["x-correlation-id"]
+
+
+def test_app_connections_cancel_runaway_statements_and_use_utc() -> None:
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
+    from school_api.db.session import get_engine
+
+    with get_engine().connect() as conn:
+        assert conn.execute(text("SHOW statement_timeout")).scalar() == "1min"
+        assert conn.execute(text("SHOW timezone")).scalar() == "UTC"
+        conn.execute(text("SET LOCAL statement_timeout = 50"))
+        with pytest.raises(OperationalError, match="statement timeout"):
+            conn.execute(text("SELECT pg_sleep(1)"))

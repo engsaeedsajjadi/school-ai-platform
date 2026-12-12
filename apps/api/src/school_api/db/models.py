@@ -1,6 +1,7 @@
 """Import every model so Alembic and metadata see the whole schema."""
 
 from school_api.db.base import Base
+from school_api.db.fk_indexes import index_foreign_keys
 from school_api.modules.academics.models import (
     AcademicYear,
     Classroom,
@@ -10,6 +11,24 @@ from school_api.modules.academics.models import (
     Subject,
     TeacherAssignment,
     Term,
+)
+from school_api.modules.adaptive.models import (
+    LearnerMastery,
+    LearnerProfile,
+    LearningRecommendation,
+    ReviewItem,
+    ReviewLog,
+    UnitPrerequisite,
+)
+from school_api.modules.ai.models import (
+    AICache,
+    AIConversation,
+    AIDraft,
+    AIMessage,
+    AIPolicy,
+    AIRequest,
+    KnowledgeChunk,
+    KnowledgeSource,
 )
 from school_api.modules.assignments.models import (
     Assignment,
@@ -21,7 +40,20 @@ from school_api.modules.assignments.models import (
     SubmissionFile,
     SubmissionVersion,
 )
+from school_api.modules.attendance.models import AttendanceRecord
 from school_api.modules.audit.models import AuditEvent
+from school_api.modules.billing.models import (
+    BillingEvent,
+    CostEntry,
+    FeedbackEntry,
+    Invoice,
+    InvoiceCounter,
+    LeadRequest,
+    Payment,
+    Plan,
+    PlatformSetting,
+    Subscription,
+)
 from school_api.modules.exams.models import (
     Exam,
     ExamAnswer,
@@ -43,6 +75,20 @@ from school_api.modules.grading.models import (
 from school_api.modules.identity.models import AuthSession, User
 from school_api.modules.imports.models import ImportBatch, ImportRow
 from school_api.modules.jobs.models import BackgroundJob
+from school_api.modules.live.models import (
+    LiveHandRaise,
+    LiveMessage,
+    LiveParticipant,
+    LivePoll,
+    LivePollOption,
+    LivePollVote,
+    LiveRecording,
+    LiveRoom,
+    LiveSession,
+    LiveSessionConsent,
+    LiveSessionEvent,
+    LiveWhiteboardOp,
+)
 from school_api.modules.lms.models import (
     Content,
     ContentAudience,
@@ -54,6 +100,15 @@ from school_api.modules.lms.models import (
     LearningPathItem,
     SyncOperation,
 )
+from school_api.modules.notifications.models import (
+    Notification,
+    NotificationBroadcast,
+    NotificationDelivery,
+    NotificationPreference,
+    NotificationTemplate,
+    PushDevice,
+    PushSubscription,
+)
 from school_api.modules.planning.models import (
     Course,
     CurriculumUnit,
@@ -61,6 +116,7 @@ from school_api.modules.planning.models import (
     Schedule,
     ScheduleEntry,
 )
+from school_api.modules.portal.models import Conversation, ConversationMessage, GuardianLinkRequest
 from school_api.modules.profiles.models import StudentProfile, TeacherProfile
 from school_api.modules.tenancy.models import (
     ConsentRecord,
@@ -74,16 +130,24 @@ from school_api.modules.tenancy.models import (
 )
 
 __all__ = [
+    "AICache",
+    "AIConversation",
+    "AIDraft",
+    "AIMessage",
+    "AIPolicy",
+    "AIRequest",
     "AcademicYear",
     "Assignment",
     "AssignmentAttachment",
     "AssignmentGroup",
     "AssignmentGroupMember",
     "AssignmentStudent",
+    "AttendanceRecord",
     "AuditEvent",
     "AuthSession",
     "BackgroundJob",
     "Base",
+    "BillingEvent",
     "Classroom",
     "ConsentRecord",
     "Content",
@@ -92,6 +156,9 @@ __all__ = [
     "ContentNote",
     "ContentProgress",
     "ContentVersion",
+    "Conversation",
+    "ConversationMessage",
+    "CostEntry",
     "Course",
     "CurriculumUnit",
     "Enrollment",
@@ -100,24 +167,58 @@ __all__ = [
     "ExamAttempt",
     "ExamQuestion",
     "ExamScoreEvent",
+    "FeedbackEntry",
     "Field",
     "Grade",
     "GradeCriterionScore",
     "GradeEvent",
     "GradeLevel",
+    "GuardianLinkRequest",
     "GuardianStudentRelation",
     "Holiday",
     "ImportBatch",
     "ImportRow",
+    "Invoice",
+    "InvoiceCounter",
+    "KnowledgeChunk",
+    "KnowledgeSource",
+    "LeadRequest",
+    "LearnerMastery",
+    "LearnerProfile",
     "LearningPath",
     "LearningPathItem",
+    "LearningRecommendation",
+    "LiveHandRaise",
+    "LiveMessage",
+    "LiveParticipant",
+    "LivePoll",
+    "LivePollOption",
+    "LivePollVote",
+    "LiveRecording",
+    "LiveRoom",
+    "LiveSession",
+    "LiveSessionConsent",
+    "LiveSessionEvent",
+    "LiveWhiteboardOp",
     "Membership",
+    "Notification",
+    "NotificationBroadcast",
+    "NotificationDelivery",
+    "NotificationPreference",
+    "NotificationTemplate",
     "Organization",
+    "Payment",
+    "Plan",
+    "PlatformSetting",
+    "PushDevice",
+    "PushSubscription",
     "Question",
     "QuestionBank",
     "QuestionCategory",
     "QuestionImage",
     "Region",
+    "ReviewItem",
+    "ReviewLog",
     "Rubric",
     "RubricCriterion",
     "Schedule",
@@ -128,11 +229,15 @@ __all__ = [
     "Submission",
     "SubmissionFile",
     "SubmissionVersion",
+    "Subscription",
     "SupportAccessGrant",
     "SyncOperation",
     "TeacherAssignment",
     "TeacherProfile",
     "Tenant",
     "Term",
+    "UnitPrerequisite",
     "User",
 ]
+
+index_foreign_keys(Base.metadata)

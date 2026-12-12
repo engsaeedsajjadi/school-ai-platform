@@ -9,6 +9,7 @@ import { difficultyLabels, questionKindLabels } from "@/lib/messages";
 
 import { Alert, Button, Field, Select } from "../ui";
 import { useSubmit } from "./AcademicsSection";
+import { UnitSelect, useUnitOptions } from "./LearningSection";
 import { BLANK, options as optionsOf, pairs as pairsOf, type Option, type Pair } from "./examText";
 import { errorText } from "./shared";
 
@@ -33,6 +34,7 @@ type Draft = {
   points: string;
   difficulty: Difficulty;
   category_id: string;
+  unit_id: string;
   tags: string;
   explanation: string;
   options: Option[];
@@ -61,6 +63,7 @@ function emptyDraft(): Draft {
     points: "1",
     difficulty: "medium",
     category_id: "",
+    unit_id: "",
     tags: "",
     explanation: "",
     options: twoOptions(),
@@ -97,6 +100,7 @@ function fromQuestion(q: Question): Draft {
     points: q.points,
     difficulty: q.difficulty,
     category_id: q.category_id ?? "",
+    unit_id: q.unit_id ?? "",
     tags: q.tags.join("، "),
     explanation: q.explanation ?? "",
     options: opts.length ? opts : d.options,
@@ -198,6 +202,7 @@ export function QuestionEditor({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { busy, notice, run } = useSubmit();
+  const units = useUnitOptions(tenantId, schoolId, bank.subject_id);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const title = editing ? tr("ویرایش سؤال", "Edit question") : tr("سؤال جدید", "New question");
   const isChoice = d.kind === "single_choice" || d.kind === "image" || d.kind === "multi_choice";
@@ -216,6 +221,7 @@ export function QuestionEditor({
       difficulty: d.difficulty,
       tags: splitList(d.tags),
       category_id: d.category_id || null,
+      unit_id: d.unit_id || null,
       explanation: d.explanation.trim() || null,
       image_id: d.kind === "image" ? (d.image?.id ?? null) : null,
     };
@@ -226,7 +232,7 @@ export function QuestionEditor({
       onSaved(q);
       return editing ? tr("سؤال به‌روز شد.", "Question updated.") : tr("سؤال به بانک اضافه شد.", "Question added to the bank.");
     });
-    if (ok && !editing) setD((x) => ({ ...emptyDraft(), kind: x.kind, difficulty: x.difficulty, category_id: x.category_id, tags: x.tags, points: x.points }));
+    if (ok && !editing) setD((x) => ({ ...emptyDraft(), kind: x.kind, difficulty: x.difficulty, category_id: x.category_id, unit_id: x.unit_id, tags: x.tags, points: x.points }));
   }
 
   function upload(file: File | undefined) {
@@ -442,6 +448,7 @@ export function QuestionEditor({
           ))}
         </Select>
         <Field id="q-tags" label={tr("برچسب‌های موضوعی (با ویرگول جدا کنید)", "Topic tags (separate with commas)")} value={d.tags} onChange={(e) => set({ tags: e.target.value })} />
+        <UnitSelect id="q-unit" options={units} value={d.unit_id} onChange={(v) => set({ unit_id: v })} />
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="q-explanation" className="text-sm font-medium">

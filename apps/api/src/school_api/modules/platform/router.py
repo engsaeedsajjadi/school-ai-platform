@@ -61,3 +61,23 @@ def ready(
     return Readiness(
         status="ready" if ok else "not_ready", version=settings.app_version, checks=checks
     )
+
+
+class MediaHealth(BaseModel):
+    status: Literal["ok", "fail", "not_configured"]
+
+
+@router.get("/media", response_model=MediaHealth, responses={503: {"model": MediaHealth}})
+def media(response: Response, settings: Settings = Depends(get_settings)) -> MediaHealth:
+    """The live-class media server (LiveKit). Not part of readiness: the rest of the platform
+    works without it, and joining a class answers 503 on its own."""
+    from school_api.modules.live.provider import provider_for
+
+    provider = provider_for(settings)
+    if provider is None:
+        return MediaHealth(status="not_configured")
+    if provider.health():
+        return MediaHealth(status="ok")
+    logger.warning("media_health_failed")
+    response.status_code = 503
+    return MediaHealth(status="fail")

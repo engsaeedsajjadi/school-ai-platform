@@ -24,6 +24,7 @@ import {
 } from "@/lib/messages";
 
 import { Alert, Badge, Button, Card, Select } from "../ui";
+import { ChildPortal } from "./ParentPortal";
 import { PersonPicker } from "./PersonPicker";
 import { errorText, Loading, Table, td, useLoad, type Notice } from "./shared";
 
@@ -234,9 +235,12 @@ export function ConsentHistorySection({ tenantId }: { tenantId: string }) {
 export function ChildrenSection({ tenantId }: { tenantId: string }) {
   const fetchChildren = useCallback(() => api.myChildren(tenantId), [tenantId]);
   const [children] = useLoad<Child[]>(fetchChildren);
-  const [open, setOpen] = useState<string | null>(null);
+  // One panel open at a time: a child's consents, or their school record (phase 8).
+  const [open, setOpen] = useState<{ id: string; panel: "consents" | "record" } | null>(null);
+  const toggle = (id: string, panel: "consents" | "record") =>
+    setOpen(open?.id === id && open.panel === panel ? null : { id, panel });
   return (
-    <Card title={tr("فرزندان من", "My children")}>
+    <Card id="children" title={tr("فرزندان من", "My children")}>
       <Loading state={children} empty={(d) => d.length === 0}>
         {(list) => (
           <ul className="flex flex-col gap-2">
@@ -245,15 +249,25 @@ export function ChildrenSection({ tenantId }: { tenantId: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">{c.display_name}</span>
                   <span className="text-text-muted">{relationshipLabels[c.relationship] ?? c.relationship}</span>
-                  <Button
-                    variant="ghost"
-                    aria-expanded={open === c.student_user_id}
-                    onClick={() => setOpen(open === c.student_user_id ? null : c.student_user_id)}
-                  >
-                    {tr("رضایت‌نامه‌ها", "Consents")}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="ghost"
+                      aria-expanded={open?.id === c.student_user_id && open.panel === "record"}
+                      onClick={() => toggle(c.student_user_id, "record")}
+                    >
+                      {tr("پرونده تحصیلی", "School record")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      aria-expanded={open?.id === c.student_user_id && open.panel === "consents"}
+                      onClick={() => toggle(c.student_user_id, "consents")}
+                    >
+                      {tr("رضایت‌نامه‌ها", "Consents")}
+                    </Button>
+                  </div>
                 </div>
-                {open === c.student_user_id ? <ChildConsentsPanel tenantId={tenantId} child={c} /> : null}
+                {open?.id === c.student_user_id && open.panel === "consents" ? <ChildConsentsPanel tenantId={tenantId} child={c} /> : null}
+                {open?.id === c.student_user_id && open.panel === "record" ? <ChildPortal tenantId={tenantId} child={c} /> : null}
               </li>
             ))}
           </ul>

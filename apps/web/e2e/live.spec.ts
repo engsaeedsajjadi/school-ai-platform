@@ -1,0 +1,221 @@
+import { expect, test, type Browser, type Page } from "./fixtures";
+
+// A real live class: the API issues LiveKit tokens, two browsers (teacher and student) send
+// fake camera/microphone media through a real LiveKit server, and the class state (chat,
+// polls, hands, attendance) goes through the API. Needs the stack plus a LiveKit server the
+// API is configured for (see docs/operations/LIVE_CLASSROOM.md).
+const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "";
+const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "";
+const liveKit = process.env.E2E_LIVEKIT === "1";
+
+test.skip(!adminEmail || !adminPassword, "E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD not set");
+test.skip(!liveKit, "E2E_LIVEKIT=1 (a LiveKit server configured for the API) not set");
+test.setTimeout(240_000);
+
+const MEDIA_ARGS = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"];
+test.use({
+  permissions: ["camera", "microphone"],
+  launchOptions: {
+    args: MEDIA_ARGS,
+    ...(process.env.PLAYWRIGHT_CHROME_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROME_PATH } : {}),
+  },
+});
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("ایمیل").fill(email);
+  await page.getByLabel("رمز عبور").fill(password);
+  await page.getByRole("button", { name: "ورود" }).click();
+  await expect(page.getByRole("heading", { name: "پیشخوان" })).toBeVisible();
+}
+
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: "خروج", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+}
+
+async function addMember(page: Page, name: string, email: string, role: string, password: string) {
+  const form = page.getByRole("form", { name: "افزودن عضو" });
+  await form.getByLabel("نام و نام خانوادگی").fill(name);
+  await form.getByLabel("ایمیل عضو").fill(email);
+  await form.getByLabel("نقش").selectOption(role);
+  await form.getByLabel("مدرسه").selectOption({ label: "دبیرستان آزمایشی" });
+  await form.getByLabel("رمز اولیه").fill(password);
+  await form.getByRole("button", { name: "افزودن عضو" }).click();
+  await expect(form.getByRole("status")).toContainText(name);
+}
+
+/** A datetime-local value for now, in the browser's own time zone. */
+function now(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+async function setUpSchool(page: Page, slug: string, owner: string, teacher: string, student: string, password: string) {
+  await signIn(page, adminEmail, adminPassword);
+  const boot = page.getByRole("form", { name: "ایجاد مستأجر" });
+  await boot.getByLabel("نام سازمان").fill("سازمان آزمایشی");
+  await boot.getByLabel("نام مدرسه / مستأجر").fill(`فضای ${slug}`);
+  await boot.getByLabel("شناسه یکتا (لاتین)").fill(slug);
+  await boot.getByLabel("نام مالک").fill("مالک آزمایشی");
+  await boot.getByLabel("ایمیل مالک").fill(owner);
+  await boot.getByLabel("رمز اولیه مالک").fill(password);
+  await boot.getByRole("button", { name: "ایجاد مستأجر" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "ساخته شد" })).toBeVisible();
+  await signOut(page);
+
+  await signIn(page, owner, password);
+  await page.getByRole("link", { name: new RegExp(`فضای ${slug}`) }).click();
+  const schoolForm = page.getByRole("form", { name: "افزودن مدرسه" });
+  await schoolForm.getByLabel("نام مدرسه").fill("دبیرستان آزمایشی");
+  await schoolForm.getByLabel("شناسه مدرسه (لاتین)").fill("main");
+  await schoolForm.getByRole("button", { name: "افزودن مدرسه" }).click();
+  await expect(page.getByRole("region", { name: "مدارس" }).getByRole("table")).toContainText("دبیرستان آزمایشی");
+  await addMember(page, "معلم آزمایشی", teacher, "teacher", password);
+  await addMember(page, "دانش‌آموز آزمایشی", student, "student", password);
+  const academicsCard = page.getByRole("region", { name: "ساختار آموزشی" });
+  const yearForm = academicsCard.getByRole("form", { name: "افزودن سال تحصیلی" });
+  await yearForm.getByLabel("نام سال تحصیلی").fill("۱۴۰۵-۱۴۰۶");
+  await yearForm.getByLabel("تاریخ شروع (شمسی)").fill("۱۴۰۵/۰۷/۰۱");
+  await yearForm.getByLabel("تاریخ پایان (شمسی)").fill("۱۴۰۶/۰۳/۳۱");
+  await yearForm.getByRole("button", { name: "افزودن سال تحصیلی" }).click();
+  const years = academicsCard.getByRole("region", { name: "سال‌های تحصیلی" });
+  await years.getByRole("button", { name: "فعال‌سازی ۱۴۰۵-۱۴۰۶" }).click();
+  await expect(years.getByRole("table")).toContainText("فعال");
+  const gradeForm = academicsCard.getByRole("form", { name: "افزودن پایه" });
+  await gradeForm.getByLabel("نام پایه").fill("دهم");
+  await gradeForm.getByLabel("عدد پایه (۱ تا ۱۲)").fill("۱۰");
+  await gradeForm.getByRole("button", { name: "افزودن پایه" }).click();
+  await expect(academicsCard.getByRole("region", { name: "پایه‌ها" })).toContainText("دهم");
+  const subjectForm = academicsCard.getByRole("form", { name: "افزودن درس" });
+  await subjectForm.getByLabel("نام درس").fill("علوم");
+  await subjectForm.getByLabel("شناسه درس (لاتین)").fill("sci-10");
+  await subjectForm.getByRole("button", { name: "افزودن درس" }).click();
+  await expect(academicsCard.getByRole("region", { name: "دروس" })).toContainText("علوم");
+  const classForm = academicsCard.getByRole("form", { name: "افزودن کلاس" });
+  const classes = academicsCard.getByRole("region", { name: "کلاس‌ها" });
+  await classForm.getByLabel(/نام کلاس/).fill("دهم ۱");
+  await classForm.getByLabel("پایه", { exact: true }).selectOption({ label: "دهم" });
+  await classForm.getByLabel("ظرفیت").fill("۳۰");
+  await classForm.getByRole("button", { name: "افزودن کلاس" }).click();
+  await expect(classes.getByRole("table").first()).toContainText("دهم ۱");
+  await classes.getByRole("button", { name: "فهرست دانش‌آموزان دهم ۱" }).click();
+  const roster = classes.getByRole("region", { name: "دانش‌آموزان دهم ۱" });
+  await roster.getByLabel("دانش‌آموز", { exact: true }).selectOption({ label: `دانش‌آموز آزمایشی (${student})` });
+  await roster.getByRole("button", { name: "ثبت‌نام در کلاس" }).click();
+  await expect(roster.getByRole("table")).toContainText("حاضر در کلاس");
+  const assign = academicsCard.getByRole("form", { name: "تخصیص معلم" });
+  await assign.getByLabel("کلاس", { exact: true }).selectOption({ label: "دهم ۱" });
+  await assign.getByLabel("درس", { exact: true }).selectOption({ label: "علوم" });
+  await assign.getByLabel("معلم", { exact: true }).selectOption({ label: `معلم آزمایشی (${teacher})` });
+  await assign.getByRole("button", { name: "تخصیص" }).click();
+  await expect(academicsCard.getByRole("region", { name: "تخصیص معلم به کلاس و درس" }).getByRole("table")).toContainText("معلم آزمایشی");
+  await signOut(page);
+}
+
+async function studentPage(browser: Browser, baseURL: string | undefined): Promise<Page> {
+  const ctx = await browser.newContext({
+    baseURL,
+    locale: "fa-IR",
+    timezoneId: "Asia/Tehran",
+    permissions: ["camera", "microphone"],
+  });
+  return ctx.newPage();
+}
+
+test("live class: schedule, start, two people connected over LiveKit, interact, remove, end, attendance", async ({ page, browser }, info) => {
+  const slug = `lv-${info.project.name}-${Date.now()}`;
+  const owner = `${slug}-owner@school.example.com`;
+  const teacher = `${slug}-teacher@school.example.com`;
+  const student = `${slug}-student@school.example.com`;
+  const password = "e2e-member-password-123";
+  await setUpSchool(page, slug, owner, teacher, student, password);
+
+  // Teacher schedules a class starting now and opens it.
+  await signIn(page, teacher, password);
+  await page.getByRole("link", { name: new RegExp(`فضای ${slug}`) }).click();
+  const card = page.getByRole("region", { name: "کلاس‌های زنده" });
+  const form = card.getByRole("region", { name: "برنامه‌ریزی کلاس زنده" });
+  await form.getByLabel("کلاس و درس").selectOption({ index: 1 });
+  await form.getByLabel("عنوان").fill("کلاس زنده فتوسنتز");
+  await form.getByLabel("زمان شروع").fill(now());
+  await form.getByLabel("مدت (دقیقه)").fill("60");
+  await form.getByRole("button", { name: "برنامه‌ریزی" }).click();
+  await expect(form.getByRole("status")).toContainText("برنامه‌ریزی شد");
+  await card.getByRole("link", { name: "شروع و ورود" }).click();
+  await expect(page).toHaveURL(/\/live\//);
+  await page.getByRole("button", { name: "شروع کلاس و ورود" }).click();
+  await expect(page.getByText("به کلاس وصل هستید")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("در حال برگزاری", { exact: true })).toBeVisible();
+  // The teacher may share everything; turn the (fake) microphone and camera on.
+  await page.getByRole("button", { name: "روشن کردن میکروفون" }).click();
+  await expect(page.getByRole("button", { name: "خاموش کردن میکروفون" })).toBeVisible();
+  await page.getByRole("button", { name: "روشن کردن دوربین" }).click();
+  await expect(page.getByRole("button", { name: "خاموش کردن دوربین" })).toBeVisible();
+
+  // Student, in a second browser: finds the class and joins.
+  const s = await studentPage(browser, info.project.use.baseURL);
+  await signIn(s, student, password);
+  await s.getByRole("link", { name: new RegExp(`فضای ${slug}`) }).click();
+  await s.getByRole("region", { name: "کلاس‌های زنده من" }).getByRole("link", { name: "ورود به کلاس" }).click();
+  await s.getByRole("button", { name: "ورود به کلاس" }).click();
+  await expect(s.getByText("به کلاس وصل هستید")).toBeVisible({ timeout: 30_000 });
+
+  // Media flows both ways through LiveKit: each sees the other's tile, the teacher's video plays.
+  const teacherTile = s.getByRole("figure").filter({ hasText: "معلم آزمایشی" });
+  await expect(teacherTile).toBeVisible({ timeout: 30_000 });
+  await expect(teacherTile.locator("video")).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(async () => teacherTile.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 30_000 })
+    .toBeGreaterThan(0);
+  await expect(teacherTile.getByLabel("میکروفون روشن")).toBeVisible();
+  await expect(page.getByRole("figure").filter({ hasText: "دانش‌آموز آزمایشی" })).toBeVisible({ timeout: 30_000 });
+  // The student has the microphone but not screen sharing (the teacher did not allow it).
+  await expect(s.getByRole("button", { name: "اشتراک صفحه" })).toBeDisabled();
+  await s.getByRole("button", { name: "روشن کردن میکروفون" }).click();
+  await expect(s.getByRole("button", { name: "خاموش کردن میکروفون" })).toBeVisible();
+
+  // A question reaches the teacher through the API and a LiveKit nudge.
+  await s.getByLabel("پرسش از معلم").check();
+  await s.getByLabel("متن پیام").fill("چرا برگ‌ها سبزند؟");
+  await s.getByRole("button", { name: "ارسال" }).click();
+  const chat = page.getByRole("region", { name: "گفتگو و پرسش" });
+  await expect(chat).toContainText("چرا برگ‌ها سبزند؟", { timeout: 15_000 });
+  await chat.getByRole("button", { name: "پاسخ داده شد" }).click();
+  await expect(s.getByRole("region", { name: "گفتگو و پرسش" }).getByText("پاسخ داده شد")).toBeVisible({ timeout: 15_000 });
+
+  // A poll: the teacher opens it, the student votes, the teacher sees one voter.
+  const polls = page.getByRole("region", { name: "نظرسنجی" });
+  await polls.getByLabel("پرسش").fill("درس امروز روشن بود؟");
+  await polls.getByLabel("گزینه‌ها (هر خط یک گزینه)").fill("بله\nنه");
+  await polls.getByLabel("نمایش نتیجه").selectOption("live");
+  await polls.getByRole("button", { name: "ساخت و باز کردن" }).click();
+  const sPolls = s.getByRole("region", { name: "نظرسنجی" });
+  await sPolls.getByLabel("بله").check({ timeout: 15_000 });
+  await sPolls.getByRole("button", { name: "ثبت رأی" }).click();
+  await expect(polls).toContainText("۱ رأی‌دهنده", { timeout: 15_000 });
+
+  // A raised hand shows for the teacher.
+  await s.getByRole("button", { name: "بالا بردن دست" }).click();
+  await expect(page.getByRole("region", { name: "دست‌های بالا" })).toContainText("دانش‌آموز آزمایشی", { timeout: 15_000 });
+
+  // The teacher removes the student: LiveKit drops them and the API refuses a new token.
+  await page.getByRole("region", { name: /شرکت‌کنندگان/ }).getByRole("button", { name: "خارج کردن" }).click();
+  await expect(s.getByText("معلم شما را از این کلاس خارج کرده است.")).toBeVisible({ timeout: 30_000 });
+  await s.reload();
+  await s.getByRole("button", { name: "ورود به کلاس" }).click();
+  await expect(s.getByText("معلم شما را از این کلاس خارج کرده است.")).toBeVisible({ timeout: 15_000 });
+
+  // The teacher ends the class for everyone and reads the attendance report.
+  await page.getByRole("button", { name: "پایان کلاس برای همه" }).click();
+  await expect(page.getByText("این کلاس به پایان رسید.")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("link", { name: "بازگشت", exact: true }).click();
+  const live = page.getByRole("region", { name: "کلاس‌های زنده" });
+  await live.getByRole("button", { name: "کلاس زنده فتوسنتز" }).click();
+  await expect(live.getByText("پایان‌یافته").first()).toBeVisible();
+  const report = live.getByRole("table", { name: "گزارش حضور و غیاب" });
+  await expect(report).toContainText("دانش‌آموز آزمایشی");
+  await expect(report).toContainText("اخراج‌شده");
+  await s.context().close();
+});

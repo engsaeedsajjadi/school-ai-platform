@@ -33,6 +33,10 @@ os.environ.setdefault("SCHOOL_REDIS_URL", "redis://localhost:6379/15")
 os.environ.setdefault("SCHOOL_JWT_SECRET", "test-only-secret-not-for-production-000000")
 os.environ.setdefault("SCHOOL_ENVIRONMENT", "test")
 os.environ.setdefault("SCHOOL_COOKIE_SECURE", "false")
+# The suite sends thousands of requests from one test client within a minute, so the
+# API-wide ceiling is off here; tests/test_api_rate_limit.py turns it on and checks it.
+os.environ.setdefault("SCHOOL_API_RATE_LIMIT_PER_MINUTE", "0")
+os.environ.setdefault("SCHOOL_API_RATE_LIMIT_ANONYMOUS_PER_MINUTE", "0")
 
 from alembic import command
 from alembic.config import Config
@@ -58,6 +62,19 @@ from school_api.modules.tenancy.models import (
 API_DIR = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-battery-staple"
 TABLES = (
+    "billing_events, payments, invoices, invoice_counters, subscriptions, cost_entries, "
+    "lead_requests, feedback_entries, platform_settings, plans, "
+    "review_logs, review_items, learning_recommendations, learner_profiles, learner_mastery, "
+    "unit_prerequisites, "
+    "ai_cache, ai_messages, ai_conversations, ai_drafts, ai_requests, "
+    "knowledge_chunks, knowledge_sources, ai_policies, "
+    "conversation_messages, conversations, guardian_link_requests, attendance_records, "
+    "notification_deliveries, notifications, notification_preferences, push_subscriptions, "
+    "push_devices, "
+    "notification_broadcasts, notification_templates, "
+    "live_whiteboard_ops, live_hand_raises, live_poll_votes, live_poll_options, live_polls, "
+    "live_messages, live_recordings, live_session_consents, live_session_events, "
+    "live_participants, live_rooms, live_sessions, "
     "exam_score_events, exam_answers, exam_attempts, exam_questions, exams, questions, "
     "question_images, question_categories, question_banks, "
     "grade_events, grade_criterion_scores, grades, submission_files, submission_versions, "
@@ -118,7 +135,14 @@ def _clean_state() -> Iterator[None]:
     yield
     with admin_engine.begin() as conn:
         # The append-only trigger is lifted only for test cleanup, by the table owner.
-        append_only = ("audit_events", "consent_records", "grade_events", "exam_score_events")
+        append_only = (
+            "audit_events",
+            "consent_records",
+            "grade_events",
+            "exam_score_events",
+            "live_session_events",
+            "live_session_consents",
+        )
         for table in append_only:
             conn.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER {table}_no_truncate"))
         conn.execute(text(f"TRUNCATE {TABLES} CASCADE"))
