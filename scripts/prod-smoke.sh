@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# End-to-end check of the production compose stack on one machine (CI job "production"):
+# brings it up with freshly generated secrets, checks every service's health, the edge's TLS
+# and security headers, a login, that /metrics is closed at the edge and scraped by Prometheus,
+# then makes a backup, wipes every volume, restores, and checks the data came back.
+# Usage: scripts/prod-smoke.sh            (uses images school-api:local and school-web:local)
+# Env:   SCHOOL_API_IMAGE / SCHOOL_WEB_IMAGE to test other tags; KEEP=1 leaves the stack up.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+work="$(mktemp -d)"
+chmod 700 "$work"
+rand() { head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-40}"; }
+cat >"$work/prod.env" <<EOF
+COMPOSE_PROJECT_NAME=school-prod-smoke
+POSTGRES_USER=school
+POSTGRES_PASSWORD=$(rand)
+POSTGRES_DB=school
+SCHOOL_APP_DB_USER=school_app
+SCHOOL_APP_DB_PASSWORD=$(rand)
+SCHOOL_JWT_SECRET=$(rand 48)
+SCHOOL_DATA_ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64)
+SCHOOL_STORAGE_ACCESS_KEY=$(rand 20)
+SCHOOL_STORAGE_SECRET_KEY=$(rand 40)
+SCHOOL_METRICS_TOKEN=$(rand 40)
+SCHOOL_PUBLIC_WEB_URL=https://localhost:9443
+SCHOOL_SMTP_HOST=smtp.invalid
+SCHOOL_SMTP_FROM=no-reply@school.example.com
+SITE_ADDRESS=localhost
+EDGE_BIND=127.0.0.1
+EDGE_HTTP_PORT=9080
+EDGE_HTTPS_PORT=9443
+PROMETHEUS_PORT=9099
+SCHOOL_API_IMAGE=${SCHOOL_API_IMAGE:-school-api:local}
+SCHOOL_WEB_IMAGE=${SCHOOL_WEB_IMAGE:-school-web:local}
+EOF
+export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file $work/prod.env"
+read -r -a dc <<<"$COMPOSE --profile monitoring"
+
+cleanup() {
+  if [ "${KEEP:-0}" != "1" ]; then "${dc[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "prod-smoke: FAIL: $*" >&2
+  "${dc[@]}" ps -a >&2 || true
+  "${dc[@]}" logs --tail 40 >&2 || true
+  exit 1
+}
+edge() { curl -sk --resolve localhost:9443:127.0.0.1 "$@"; }
+code() { edge -o /dev/null -w '%{http_code}' "$@"; }
+wait_healthy() {
+  for _ in $(seq 1 60); do
+    local bad
+    bad="$("${dc[@]}" ps --format '{{.Service}} {{.Health}}' | awk '$2 != "healthy" && $1 != "prometheus" {print $1}')"
+    [ -z "$bad" ] && return 0
+    sleep 5
+  done
+  fail "not healthy: $bad"
+}
+
+echo "prod-smoke: starting the stack"
+"${dc[@]}" up -d --no-build >/dev/null 2>&1 || fail "compose up"
+wait_healthy
+[ "$("${dc[@]}" ps -a --format '{{.Service}} {{.ExitCode}}' | awk '$1 == "migrate" {print $2}')" = 0 ] ||
+  fail "migrations did not finish cleanly"
+
+echo "prod-smoke: health and edge"
+[ "$(code https://localhost:9443/api/v1/platform/health/live)" = 200 ] || fail "live"
+edge https://localhost:9443/api/v1/platform/health/ready | grep -q '"database":"ok","redis":"ok"' ||
+  fail "ready"
+[ "$(code https://localhost:9443/login)" = 200 ] || fail "login page"
+[ "$(code https://localhost:9443/sw.js)" = 200 ] || fail "service worker (public/) missing"
+[ "$(code https://localhost:9443/metrics)" = 404 ] || fail "/metrics must not be public"
+[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9080/login)" = 308 ] ||
+  fail "plain HTTP must redirect to HTTPS"
+headers="$(edge -sI https://localhost:9443/login)"
+for h in strict-transport-security content-security-policy x-content-type-options; do
+  grep -qi "^$h:" <<<"$headers" || fail "header $h missing"
+done
+! grep -qi '^x-powered-by:' <<<"$headers" || fail "X-Powered-By must be removed"
+# Only the edge (and Prometheus, on 127.0.0.1) may publish a port on the host.
+for id in $("${dc[@]}" ps -q); do
+  name="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$id")"
+  published="$(docker port "$id" || true)"
+  case "$name" in edge | prometheus) ;; *) [ -z "$published" ] || fail "$name publishes $published" ;; esac
+done
+
+echo "prod-smoke: login"
+admin_pw="$(rand 32)"
+"${dc[@]}" exec -T -e SCHOOL_BOOTSTRAP_ADMIN_PASSWORD="$admin_pw" api \
+  school-api bootstrap-admin --email ops@school.example.com --display-name Ops >/dev/null
+login() {
+  code -X POST https://localhost:9443/api/v1/auth/login -H 'content-type: application/json' \
+    -d "{\"email\":\"ops@school.example.com\",\"password\":\"$admin_pw\"}"
+}
+[ "$(login)" = 200 ] || fail "login through the edge"
+"${dc[@]}" exec -T api python - <<'PY' >/dev/null
+import io
+
+from school_api.core.config import get_settings
+from school_api.core.storage import get_store
+
+store = get_store(get_settings())
+store.put("smoke/one.txt", io.BytesIO("فایل آزمون".encode()), "text/plain; charset=utf-8")
+store.put("smoke/two.bin", io.BytesIO(bytes(range(256)) * 1000), "application/octet-stream")
+PY
+
+echo "prod-smoke: monitoring"
+for _ in $(seq 1 30); do
+  up="$(curl -s 'http://127.0.0.1:9099/api/v1/query?query=up%7Bjob%3D%22school-api%22%7D' |
+    python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "")')"
+  [ "$up" = 1 ] && break
+  sleep 5
+done
+[ "$up" = 1 ] || fail "Prometheus does not scrape the API"
+rules="$(curl -s http://127.0.0.1:9099/api/v1/rules |
+  python3 -c 'import json,sys; print(sum(len(g["rules"]) for g in json.load(sys.stdin)["data"]["groups"]))')"
+[ "$rules" -ge 7 ] || fail "alert rules not loaded"
+
+echo "prod-smoke: backup, wipe, restore"
+scripts/backup.sh "$work/backup"
+"${dc[@]}" down -v >/dev/null 2>&1
+"${dc[@]}" up -d --no-build >/dev/null 2>&1
+wait_healthy
+[ "$(login)" = 401 ] || fail "the wiped stack should not know the admin"
+scripts/restore.sh "$work/backup" --yes
+wait_healthy
+[ "$(login)" = 200 ] || fail "login after restore"
+"${dc[@]}" exec -T api python - <<'PY' || fail "files after restore"
+from school_api.core.config import get_settings
+from school_api.core.storage import get_store
+
+store = get_store(get_settings())
+assert b"".join(store.open("smoke/one.txt").body).decode() == "فایل آزمون"
+assert b"".join(store.open("smoke/two.bin").body) == bytes(range(256)) * 1000
+PY
+echo "prod-smoke: PASS"

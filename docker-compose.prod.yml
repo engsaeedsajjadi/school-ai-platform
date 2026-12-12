@@ -1,0 +1,187 @@
+# Production overlay for one host (docs/operations/DEPLOYMENT.md):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d
+#
+# What changes from the development stack:
+# - Nothing but the edge proxy is published: the database, Valkey and the API stay inside the
+#   compose network, and the edge listens on 80/443 for every address.
+# - The application refuses to start without production settings (secure cookies, two-step
+#   login for admins, the data encryption key, real SMTP with TLS). See ENVIRONMENT.md.
+# - Containers run read-only, without extra Linux capabilities, restart on failure, and keep
+#   their logs to a bounded size.
+# - Images come from SCHOOL_API_IMAGE / SCHOOL_WEB_IMAGE (built and pushed by CI, or by
+#   `docker compose ... build`), so a rollback is a change of tag.
+# - Mailpit runs only with the "devmail" profile; Prometheus with the "monitoring" profile.
+# - Optional integrations (LiveKit, AI, SMS, push, payment gateways) are read from the file
+#   SCHOOL_APP_ENV_FILE names. It must hold only SCHOOL_*/LIVEKIT_* application settings, never
+#   the database owner's password.
+
+x-prod-env: &prod-env
+  SCHOOL_ENVIRONMENT: production
+  SCHOOL_COOKIE_SECURE: "true"
+  SCHOOL_MFA_REQUIRED_FOR_ADMINS: "true"
+  SCHOOL_PUBLIC_WEB_URL: ${SCHOOL_PUBLIC_WEB_URL:?set SCHOOL_PUBLIC_WEB_URL, e.g. https://school.example}
+  SCHOOL_SMTP_HOST: ${SCHOOL_SMTP_HOST:?set SCHOOL_SMTP_HOST to your mail relay}
+  SCHOOL_SMTP_PORT: ${SCHOOL_SMTP_PORT:-587}
+  SCHOOL_SMTP_SECURITY: ${SCHOOL_SMTP_SECURITY:-starttls}
+  SCHOOL_SMTP_USERNAME: ${SCHOOL_SMTP_USERNAME:-}
+  SCHOOL_SMTP_PASSWORD: ${SCHOOL_SMTP_PASSWORD:-}
+  SCHOOL_SMTP_FROM: ${SCHOOL_SMTP_FROM:?set SCHOOL_SMTP_FROM}
+  SCHOOL_METRICS_TOKEN: ${SCHOOL_METRICS_TOKEN:?set SCHOOL_METRICS_TOKEN (32+ random characters)}
+  SCHOOL_BILLING_MODE: ${SCHOOL_BILLING_MODE:-off}
+
+x-hardening: &hardening
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+x-app-env-file: &app-env-file
+  - path: ${SCHOOL_APP_ENV_FILE:-./deploy/env/app.env}
+    required: false
+
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+    shm_size: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  valkey:
+    ports: !reset []
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  objectstore:
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  migrate:
+    <<: *hardening
+    image: ${SCHOOL_API_IMAGE:-school-api:local}
+    restart: "no"
+    env_file: *app-env-file
+    environment:
+      <<: *prod-env
+    tmpfs:
+      - /tmp
+
+  api:
+    <<: *hardening
+    image: ${SCHOOL_API_IMAGE:-school-api:local}
+    ports: !reset []
+    env_file: *app-env-file
+    environment:
+      <<: *prod-env
+    tmpfs:
+      - /tmp
+      - /app/run:uid=10001,gid=10001,mode=0700
+
+  worker:
+    <<: *hardening
+    image: ${SCHOOL_API_IMAGE:-school-api:local}
+    env_file: *app-env-file
+    environment:
+      <<: *prod-env
+    tmpfs:
+      - /tmp
+      - /app/run:uid=10001,gid=10001,mode=0700
+
+  web:
+    <<: *hardening
+    image: ${SCHOOL_WEB_IMAGE:-school-web:local}
+    build:
+      args:
+        API_INTERNAL_URL: http://api:8000
+        # The LiveKit server(s) the live class connects to, e.g. wss://live.school.example.
+        CSP_MEDIA_ORIGINS: ${CSP_MEDIA_ORIGINS:-}
+        API_PROXY_TIMEOUT_MS: ${API_PROXY_TIMEOUT_MS:-150000}
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  mailpit:
+    profiles: ["devmail"]
+
+  edge:
+    <<: *hardening
+    # Binding 80/443 needs this one capability; the image runs Caddy as root inside the
+    # container, with every other capability dropped.
+    cap_add:
+      - NET_BIND_SERVICE
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS to the public host name}
+    depends_on: !override
+      web:
+        condition: service_healthy
+    ports: !override
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_HTTP_PORT:-80}:80"
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_HTTPS_PORT:-443}:443"
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.8.0
+    <<: *hardening
+    # Compose writes a secret taken from the environment into the container, which a
+    # read-only root file system refuses.
+    read_only: false
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+      - --web.listen-address=:9090
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    secrets:
+      - metrics_token
+    # Only on the host, for an SSH tunnel or a local Grafana; never public.
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - api
+
+secrets:
+  metrics_token:
+    environment: SCHOOL_METRICS_TOKEN
+
+volumes:
+  caddyconfig:
+  promdata:

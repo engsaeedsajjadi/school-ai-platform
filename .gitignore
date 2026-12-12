@@ -30,3 +30,4 @@ licenses-*.json
 
 # Local Redis/Valkey snapshots
 dump.rdb
+deploy/env/*.env
