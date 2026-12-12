@@ -99,7 +99,10 @@ def test_the_answer_streams_and_is_kept_like_a_normal_answer(
     r = _stream(client, s, "عدد صحیح چیست؟")
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith("text/event-stream")
-    assert r.headers["cache-control"] == "no-store, no-transform" and r.headers["x-accel-buffering"] == "no"
+    assert (
+        r.headers["cache-control"] == "no-store, no-transform"
+        and r.headers["x-accel-buffering"] == "no"
+    )
     events = _events(r.text)
     names = [n for n, _ in events]
     assert names[0] == "start" and names[-1] == "done"
