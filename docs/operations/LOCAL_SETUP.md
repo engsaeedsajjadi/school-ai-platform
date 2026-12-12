@@ -9,7 +9,8 @@
 
 ```bash
 cp .env.example .env
-# SCHOOL_JWT_SECRET، POSTGRES_PASSWORD، SCHOOL_APP_DB_PASSWORD و SCHOOL_DATA_ENCRYPTION_KEY را پر کنید:
+# SCHOOL_JWT_SECRET، POSTGRES_PASSWORD، SCHOOL_APP_DB_PASSWORD، VALKEY_PASSWORD و SCHOOL_DATA_ENCRYPTION_KEY را پر کنید:
+#   openssl rand -hex 32      (VALKEY_PASSWORD: فقط حرف و رقم)
 #   openssl rand -base64 48   (JWT و رمزها)
 #   openssl rand -base64 32   (SCHOOL_DATA_ENCRYPTION_KEY، دقیقاً ۳۲ بایت)
 docker compose up --build -d          # postgres، valkey، migrate، api، web، edge (Caddy)

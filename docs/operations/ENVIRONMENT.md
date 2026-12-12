@@ -17,6 +17,7 @@
 | `POSTGRES_USER`، `POSTGRES_PASSWORD`، `POSTGRES_DB` | — (الزامی) | مالک پایگاه داده (migrationها با این نقش). secret. هرگز به API داده نمی‌شود. |
 | `SCHOOL_APP_DB_USER` | `school_app` | نقش اجرای API و worker: NOSUPERUSER و NOBYPASSRLS؛ `deploy/postgres/init` آن را هنگام ساخت volume می‌سازد. |
 | `SCHOOL_APP_DB_PASSWORD` | — (الزامی) | رمز همان نقش. secret. |
+| `VALKEY_PASSWORD` | — (الزامی) | رمز Valkey (SEC-14). secret. فقط حرف و رقم و دست‌کم ۳۲ نویسه، چون در `SCHOOL_REDIS_URL` می‌آید: `openssl rand -hex 32`. compose آن را به Valkey (از ورودی استاندارد، نه خط فرمان) و به `SCHOOL_REDIS_URL` همه سرویس‌ها می‌دهد. |
 | `POSTGRES_MAX_CONNECTIONS` | `200` | فقط compose تولیدی. بیش از `(SCHOOL_API_WORKERS + 1) × (pool + overflow)` به‌علاوه جا برای migration و پشتیبان (PERFORMANCE.md). |
 | `SITE_ADDRESS` | — | نام میزبان عمومی برای گواهی TLS لبه (Caddy). |
 | `EDGE_BIND`، `EDGE_HTTP_PORT`، `EDGE_HTTPS_PORT` | `0.0.0.0`، `80`، `443` | جایی که لبه گوش می‌دهد (HTTPS روی TCP و UDP برای HTTP/3). |
@@ -42,7 +43,7 @@
 | `SCHOOL_ENVIRONMENT` | `development` | `production` | `development`، `test`، `staging` یا `production`. |
 | `SCHOOL_APP_VERSION` | `0.1.0` | | در health و متریک‌ها گزارش می‌شود. |
 | `SCHOOL_DATABASE_URL` | — (الزامی) | | `postgresql+psycopg://school_app:…@postgres:5432/school`. secret (رمز در آن است). |
-| `SCHOOL_REDIS_URL` | — (الزامی) | | Valkey/Redis برای سقف‌های نرخ، cache و قفل‌ها. |
+| `SCHOOL_REDIS_URL` | — (الزامی) | | Valkey/Redis برای سقف‌های نرخ، cache و قفل‌ها. در production باید رمز داشته باشد (`redis://:<رمز>@valkey:6379/0`) وگرنه برنامه اجرا نمی‌شود. secret. |
 | `SCHOOL_DB_POOL_SIZE` | `10` | | اتصال‌های ثابت pool هر پردازه. |
 | `SCHOOL_DB_MAX_OVERFLOW` | `10` | | اتصال اضافه در اوج. |
 | `SCHOOL_DB_POOL_RECYCLE_SECONDS` | `1800` | | پس از این مدت اتصال تازه می‌شود. |
