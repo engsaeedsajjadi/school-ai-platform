@@ -25,7 +25,7 @@
 | 10 یادگیری تطبیقی | #12 | **VERIFIED** | CI سبز |
 | 11 موبایل و دسکتاپ | #13 | **VERIFIED** | build هر سه پلتفرم در CI سبز؛ انتشار و امضا BLOCKED |
 | 12 SaaS و Billing | #14 | **VERIFIED** | CI سبز؛ پرداخت زنده BLOCKED |
-| 13 Production | #15 | **TESTING** | همه بررسی‌ها در این محیط پاس؛ تا نتیجه CI روی #15 |
+| 13 Production | #15 | **VERIFIED** | CI سبز روی `32817da` (۱۱ از ۱۱ job)؛ استقرار روی دامنه و سرور واقعی BLOCKED |
 
 PRهای #9 تا #15 روی هم چیده شده‌اند و پیش‌نویس‌اند. ادغام با مالک مخزن است و باید به ترتیب انجام شود. چون #8 ادغام شده، base در PR #9 هنوز `feat/phase-6b-exams` است و پیش از ادغام باید به `main` تغییر کند.
 
@@ -69,14 +69,14 @@ VERIFIED: پلن قابل تنظیم، محدودیت‌ها، اشتراک کا
 ## ۱۶. گزارش تست‌ها (PASS / FAIL / BLOCKED)
 | مجموعه | نتیجه |
 |---|---|
-| API (pytest روی PostgreSQL 18، Valkey، SeaweedFS، Mailpit؛ نقش غیرمدیر با RLS) | PASS: ۴۶۲ پاس، ۵ skip، ۰ شکست روی کد نهایی (skipها LiveKit واقعی، در CI اجرا می‌شوند) |
-| Web (tsc، ESLint، Vitest، build) | PASS: ۱۳۵ از ۱۳۵ |
-| E2E (Playwright، Chromium دسکتاپ و موبایل، LiveKit واقعی، saas و billing) | PASS: ۳۲ پاس، ۲ skip (spec AI در CI با مدل اجرا می‌شود)، ۰ شکست |
+| API (pytest روی PostgreSQL 18، Valkey، SeaweedFS، Mailpit؛ نقش غیرمدیر با RLS) | PASS: در CI ۴۷۵ پاس، ۰ skip، ۰ شکست (در این محیط ۵ تست LiveKit واقعی skip می‌شود) |
+| Web (tsc، ESLint، Vitest، build) | PASS: ۱۳۶ از ۱۳۶ |
+| E2E (Playwright، Chromium دسکتاپ و موبایل، LiveKit واقعی، saas و billing) | PASS: در CI ۳۴ پاس، ۰ skip، ۰ شکست (در این محیط ۳۲ پاس و ۲ skip، چون spec AI مدل محلی می‌خواهد) |
 | Security sweep همه مسیرها | PASS |
 | Migration رفت و برگشت و تطابق schema | PASS |
 | Mobile و Desktop build | PASS (CI فاز 11 و 12) |
 | Load و stress (k6) | PASS طبق آستانه‌های `load/school.js` |
-| Production smoke (deploy، backup، restore، rollback روی stack کامل) | PASS در این محیط؛ در CI روی #15 در انتظار |
+| Production smoke (deploy، backup، restore، rollback روی stack کامل) | PASS در این محیط و در CI روی #15 |
 | هشدارها (`promtool test rules`) و shellcheck | PASS |
 | Regression | PASS: همه تست‌های فازهای قبلی در همان اجراها |
 | Claude زنده، SMS، push گوشی و مرورگر واقعی، LiveKit تولیدی، پرداخت زنده، انتشار در فروشگاه‌ها | BLOCKED (حساب یا کلید مالک) |
@@ -123,4 +123,4 @@ VERIFIED: پلن قابل تنظیم، محدودیت‌ها، اشتراک کا
 [ADMIN_MANUAL.md](operations/ADMIN_MANUAL.md)، [USER_MANUAL.md](operations/USER_MANUAL.md)، [MONITORING.md](operations/MONITORING.md)، [INCIDENT_RUNBOOK.md](operations/INCIDENT_RUNBOOK.md)، [TROUBLESHOOTING.md](operations/TROUBLESHOOTING.md)، [BACKUP_RESTORE.md](operations/BACKUP_RESTORE.md).
 
 ## نتیجه
-کد و آزمون فازهای 7 تا 13 کامل است. فازهای 7 تا 12 VERIFIED و فاز 13 تا نتیجه CI روی #15 TESTING است. پروژه تا وقتی موارد BLOCKED با حساب‌های مالک آزموده نشده‌اند و PRها ادغام نشده‌اند، «منتشرشده» حساب نمی‌شود.
+کد و آزمون فازهای 7 تا 13 کامل است. فازهای 7 تا 13 همه VERIFIED هستند (CI سبز روی هر PR). پروژه تا وقتی موارد BLOCKED با حساب‌های مالک آزموده نشده‌اند و PRها ادغام نشده‌اند، «منتشرشده» حساب نمی‌شود.

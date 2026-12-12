@@ -2,11 +2,11 @@
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
 Branch فاز جاری: `feat/phase-13-production-hardening` (روی `feat/phase-12-saas-commercialization`، PR #14، روی `feat/phase-11-mobile-desktop`، PR #13، روی `feat/phase-10-adaptive-learning`، PR #12، روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز 12 VERIFIED در PR #14؛ فاز 13 (سخت‌سازی Production) TESTING در PR فاز 13 تا نتیجه CI. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز 12 VERIFIED در PR #14؛ فاز 13 (سخت‌سازی Production) VERIFIED در PR #15. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
 
 ## فاز 13 — سخت‌سازی Production (Production Hardening)
 
-**وضعیت: TESTING** (محیط توسعه Claude، 2026-12-12). همه بررسی‌های این محیط پاس شدند؛ تا نتیجه CI روی PR فاز 13 (به‌ویژه job `production` که image را می‌سازد، با Trivy اسکن می‌کند و `prod-smoke.sh` را اجرا می‌کند) VERIFIED اعلام نمی‌شود. تصمیم‌ها: [ADR-0025](architecture/adr/0025-production-operations.md) و D-95 تا D-99. خلاصه برای اپراتور: [operations/RELEASE_NOTES.md](operations/RELEASE_NOTES.md).
+**وضعیت: VERIFIED** (2026-12-12). همه بررسی‌های محیط توسعه پاس شدند و CI روی PR #15 در commit `32817da` هر ۱۱ job را سبز کرد: API (۴۷۵ پاس، ۰ skip)، Web (۱۳۶ از ۱۳۶)، E2E (۳۴ پاس، ۰ skip)، Production (ساخت image، Trivy بدون HIGH یا CRITICAL قابل‌رفع، `prod-smoke.sh` شامل backup، wipe، restore، deploy و rollback)، Supply chain، موبایل، Android، iOS و دسکتاپ روی سه سیستم‌عامل. دو مشکل که فقط CI نشان داد و رفع شدند: (۱) smoke از متغیرهای آزمایشی CI به‌جای فایل تنظیمات production استفاده می‌کرد (`32817da`)؛ (۲) reload وسط تمدید نشست کاربر را خارج می‌کرد و E2E یادگیری را ناپایدار می‌کرد (`acca712`، `ae94f18`، D-100). تصمیم‌ها: [ADR-0025](architecture/adr/0025-production-operations.md) و D-95 تا D-99. خلاصه برای اپراتور: [operations/RELEASE_NOTES.md](operations/RELEASE_NOTES.md).
 
 ### آنچه ساخته شد
 | بخش (دستور فاز 13) | محتوا |
@@ -36,14 +36,14 @@ Branch فاز جاری: `feat/phase-13-production-hardening` (روی `feat/phase
 | آزمون فشار بدون و با کنترل پذیرش | ۴٫۲۴٪ و ۰٫۲۵٪ ناموفق |
 | Web: tsc، ESLint، Vitest، `next build` | تمیز؛ **۱۳۵ از ۱۳۵ پاس** |
 | E2E کامل روی کد نهایی با `SCHOOL_BILLING_MODE=saas`، `E2E_LIVEKIT=1` و `E2E_BILLING=1` (Chromium دسکتاپ و موبایل، API و worker واقعی، LiveKit محلی)، با شکست روی هر نقض CSP | **۳۲ پاس، ۲ skip، ۰ شکست** (skipها spec هوش مصنوعی که مدل محلی می‌خواهد و در CI اجرا می‌شود). اجرای اول با build وب بدون `CSP_MEDIA_ORIGINS` دو شکست در کلاس زنده داد و نگهبان CSP درست همان را گرفت؛ با build مطابق CI پاس شد. |
-| Trivy روی image محلی (بدون `apt-get upgrade` به‌خاطر محیط) | فقط یافته‌های Debian که با به‌روزرسانی image در CI برطرف می‌شوند؛ نتیجه CI پس از push |
+| Trivy روی image محلی (بدون `apt-get upgrade` به‌خاطر محیط) | فقط یافته‌های Debian که با به‌روزرسانی image در CI برطرف می‌شوند؛ در CI روی `32817da`: هیچ HIGH یا CRITICAL قابل‌رفع در image API و وب |
 
 ### معیارهای پذیرش
 | معیار | نتیجه |
 |---|---|
-| قابل استقرار روی Production | PASS در این محیط (`prod-smoke.sh`)؛ تا CI: TESTING |
+| قابل استقرار روی Production | PASS (`prod-smoke.sh` در این محیط و در CI روی `32817da`) |
 | Health Check معتبر برای سرویس‌های اصلی | PASS (edge، وب، API live و ready، worker heartbeat، PostgreSQL، Valkey، S3، Prometheus، Alertmanager، Grafana) |
-| تست‌های حیاتی موفق | PASS در این محیط (API، امنیت، migration، وب، E2E کامل) |
+| تست‌های حیاتی موفق | PASS در این محیط و در CI (API، امنیت، migration، وب، E2E کامل) |
 | Backup و Restore بررسی‌شده | PASS (بازگردانی واقعی در `prod-smoke.sh` و تست‌های `test_storage_backup`) |
 | مستندات عملیاتی کامل | PASS (فهرست 13.7 بالا) |
 
@@ -854,14 +854,14 @@ Not Done (صریح):
 | 3 — School Management | **3a**: regions، نقش‌های regional_admin و academic_deputy، academic years و terms، grade levels، fields، subjects، classrooms، enrollments (انتقال/خروج)، teacher assignments، my-classes، ورود تاریخ شمسی | DONE (ادغام در main) | PR #3 (3a)، PR #4 (3b) | — |
 | 4 — Academic Planning | schedules، entries، holidays، timetable با تشخیص تداخل، تقویم شمسی، courses، curriculum units | DONE (ادغام در main) | `feat/phase-4-academic-planning` / PR #5 | برنامه فرزند برای ولی (فاز 8)، موارد D-31 |
 | 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، object storage + لینک امضاشده، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | DONE (ادغام در main) | `feat/phase-5-lms-offline` / PR #6 | تمرین تعاملی و آزمون (فاز 6)، نمای ولی (فاز 8)، transcode/HLS و اسکن ویروس (فاز 13) |
-| 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | VERIFIED (6a ادغام شد؛ 6b در PR #8، منتظر ادغام) | `feat/phase-6a-assignments` / PR #7، `feat/phase-6b-exams` / PR #8 | D-41 تا D-52، ADR-0017 و ADR-0018 |
+| 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | VERIFIED (6a و 6b ادغام‌شده در main) | `feat/phase-6a-assignments` / PR #7، `feat/phase-6b-exams` / PR #8 | D-41 تا D-52، ADR-0017 و ADR-0018 |
 | 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | VERIFIED (منتظر ادغام) | `feat/phase-7-live-classroom` / PR #9 | اتصال LiveKit تولیدی (مالک)، آزمون بار (فاز 13)، انتخاب دستگاه در UI |
 | 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | VERIFIED (منتظر ادغام) | `feat/phase-8-notifications-parent-portal` / PR #10 | ارسال واقعی SMS و push (مالک و استقرار)؛ گزارش هفتگی به‌جای ماهانه؛ push بومی (فاز 11)؛ D-67 |
 | 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | VERIFIED (منتظر ادغام) | `feat/phase-9-ai-engine` / PR #11 | آزمون زنده Claude (کلید مالک)؛ OCR، STT، TTS و streaming (D-75)؛ تحلیل فردی در فاز 10 |
 | 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | VERIFIED (منتظر ادغام) | `feat/phase-10-adaptive-learning` / PR #12 | آزمون تعیین سطح جداگانه، IRT/BKT و پیشنهاد با مدل زبانی (D-82)؛ دقت روی داده واقعی |
 | 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | VERIFIED (منتظر ادغام) | `feat/phase-11-mobile-desktop` / PR #13 | انتشار در فروشگاه‌ها، امضا، Firebase و APNs، کلید به‌روزرسان (مالک، D-88) |
-| 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | TESTING | `feat/phase-12-saas-commercialization` | درگاه زنده و متن حقوقی (مالک، D-94)؛ installer، deployment profile، backup/restore و upgrade به فاز 13 |
-| 13 — Production Hardening | load test (سناریوهای ۲۰ تا ۲۰۰۰ جلسه)، security review، observability (Prometheus/Grafana/Sentry)، DR، SBOM، release pipeline | NOT STARTED | | |
+| 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | VERIFIED (منتظر ادغام) | `feat/phase-12-saas-commercialization` / PR #14 | درگاه زنده و متن حقوقی (مالک، D-94)؛ installer، deployment profile، backup/restore و upgrade به فاز 13 |
+| 13 — Production Hardening | load test (سناریوهای ۲۰ تا ۲۰۰۰ جلسه)، security review، observability (Prometheus/Grafana/Sentry)، DR، SBOM، release pipeline | VERIFIED (منتظر ادغام) | `feat/phase-13-production-hardening` / PR #15 | استقرار روی سرور و دامنه واقعی، گیرنده هشدار و آزمون نفوذ انسانی (مالک) |
 
 ### سندهای الزامی نسخه ۲ (بند ۲۷)
 

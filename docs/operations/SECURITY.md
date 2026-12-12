@@ -52,7 +52,7 @@
 | همه عملیات OpenAPI (`tests/test_security_sweep.py`) | هر عملیات یا در فهرست بازبینی‌شده عمومی با دلیل است، یا درخواست بی‌توکن و توکن جعلی را رد می‌کند. هر مسیر `/tenants/{tenant_id}` مالک tenant دیگر را رد می‌کند و هر مسیر `/platform` مالک tenant را. PASS |
 | `pip-audit` روی همه وابستگی‌های Python | هیچ آسیب‌پذیری شناخته‌شده‌ای نیست. PASS |
 | `pnpm audit` | ۸ مورد با شدت moderate (`glob` و `minimatch`) و صفر مورد high یا critical. همه از زنجیره `expo-router` به ابزار تست `jest` در اپ موبایل‌اند و در bundle اجرایی اپ یا سرور نیستند. **ریسک پذیرفته‌شده**؛ با به‌روزرسانی بعدی Expo دوباره بررسی شود. |
-| Trivy روی image API و وب | job `production` در CI imageها را با به‌روزرسانی امنیتی Debian (`apt-get upgrade`) می‌سازد و با هر HIGH یا CRITICAL قابل‌رفع شکست می‌خورد. در محیط توسعه، imageهای بدون این مرحله ۹ (API) و ۳ (وب) یافته در بسته‌های پایه Debian (`openssl`، `libc-bin`، `libzstd1`) نشان دادند که همگی با همان به‌روزرسانی رفع می‌شوند؛ پس ساخت image بدون `apt-get upgrade` را برای production استفاده نکنید. |
+| Trivy روی image API و وب | job `production` در CI imageها را با به‌روزرسانی امنیتی Debian (`apt-get upgrade`) می‌سازد و با هر HIGH یا CRITICAL قابل‌رفع شکست می‌خورد. در محیط توسعه، imageهای بدون این مرحله ۹ (API) و ۳ (وب) یافته در بسته‌های پایه Debian (`openssl`، `libc-bin`، `libzstd1`) نشان دادند که همگی با همان به‌روزرسانی رفع می‌شوند؛ پس ساخت image بدون `apt-get upgrade` را برای production استفاده نکنید. در CI روی commit `32817da` هر دو image بدون یافته HIGH یا CRITICAL قابل‌رفع پاس شدند. |
 | Header امنیتی و CSP | تست وب و E2E. PASS |
 | Rate limit و کنترل پذیرش | تست API و تست بار (stress بدون آن ۴٫۲۴٪ شکست و انتظار ۶۰ ثانیه، با آن ۰٫۲۵٪ و حداکثر ۴٫۶ ثانیه). PASS |
 
