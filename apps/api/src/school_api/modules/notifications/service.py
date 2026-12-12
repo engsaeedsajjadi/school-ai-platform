@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import and_, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
@@ -536,8 +537,11 @@ def subscribe_push(
             422, "validation_error", "This push service is not supported", {"field": "endpoint"}
         )
     try:
-        if len(ch._unb64u(p256dh)) != 65 or len(ch._unb64u(auth)) != 16:
+        point = ch._unb64u(p256dh)
+        if len(point) != 65 or len(ch._unb64u(auth)) != 16:
             raise ValueError
+        # A browser's key is a point on P-256; anything else could never be encrypted for.
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), point)
     except ValueError:
         raise AppError(
             422, "validation_error", "Invalid subscription keys", {"field": "keys"}

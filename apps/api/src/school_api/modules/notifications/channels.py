@@ -6,6 +6,7 @@ a key or a body.
 """
 
 import base64
+import email.policy
 import hashlib
 import json
 import os
@@ -71,7 +72,9 @@ class SmtpSender:
         self.s = settings
 
     def _build(self, msg: Email) -> EmailMessage:
-        m = EmailMessage()
+        # RFC 5322 allows 998 characters a line. The default (78) would fold the long
+        # List-Unsubscribe URL into RFC 2047 encoded words, which mail clients then ignore.
+        m = EmailMessage(policy=email.policy.default.clone(max_line_length=998))
         m["From"] = self.s.smtp_from
         m["To"] = msg.to
         m["Subject"] = msg.subject

@@ -73,6 +73,11 @@ packages = ["school_api"]
 module = ["argon2.*"]
 ignore_missing_imports = false
 
+[[tool.mypy.overrides]]
+# Test-only: decrypts Web Push bodies to prove the encryption; ships no type hints.
+module = ["http_ece"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
