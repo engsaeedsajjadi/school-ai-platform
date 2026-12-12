@@ -1,12 +1,79 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
-Branch فاز جاری: `feat/phase-8-notifications-parent-portal` (روی `feat/phase-7-live-classroom`، PR #9، که روی `feat/phase-6b-exams`، PR #8 است؛ هر دو باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز 7 (کلاس زنده) VERIFIED در PR #9؛ فاز 8 (اعلان‌ها و پنل والدین) VERIFIED در PR فاز 8؛ فاز جاری: **9 — موتور هوش مصنوعی**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-9-ai-engine` (روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
+فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 (موتور هوش مصنوعی) VERIFIED در PR فاز 9؛ فاز بعدی: **10 — یادگیری تطبیقی**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 9 — موتور هوش مصنوعی آموزشی (AI Education Engine)
+
+**وضعیت: VERIFIED** (محیط توسعه Claude، 2026-12-12، روی PostgreSQL 18 با pgvector و سرور مدل واقعی Ollama با دو مدل باز: qwen2.5 0.5B برای chat و nomic-embed-text برای embedding). CI همین مسیر را با Ollama اجرا می‌کند. موارد Blocked در پایین. تصمیم‌ها: ADR-0021 و D-68 تا D-75.
+
+### آنچه ساخته شد
+| بخش (دستور فاز 9) | محتوا |
+|---|---|
+| 9.1 معماری | gateway با دو جای chat (primary، fallback) و یک جای embedding؛ adapter `openai` (هر API سازگار: Ollama، vLLM، llama.cpp، gateway ابری) و `anthropic` (SDK رسمی، با fallback سمت سرور)؛ router ترتیب‌دار با circuit breaker؛ prompt نسخه‌دار؛ context از پایه کلاس و منابع RAG؛ گفتگوی چندنوبتی؛ ledger هر درخواست با توکن، هزینه، مدل، نسخه prompt و پرچم‌ها (بدون متن)؛ سقف دقیقه‌ای، سهم روزانه دانش‌آموز و کادر، بودجه ماهانه سازمان؛ cache پاسخ برای هر tenant؛ کارهای بلند روی صف PostgreSQL؛ حالت JSON برای پیش‌نویس‌ها. |
+| 9.2 معلم هوشمند | پنج حالت (توضیح با مثال، راهنمایی بدون جواب، حل مرحله‌ای، بررسی اشتباه، تمرین)؛ سطح متناسب با پایه؛ فارسی پیش‌فرض؛ گفتگو با context؛ ارجاع [n] به محتوای کلاس؛ بازخورد مفید/نامفید؛ حذف گفتگو. |
+| 9.3 دستیار معلم | طرح درس، فعالیت آموزشی، سؤال برای بانک (۵ نوع)، طرح آزمون، تحلیل کلاس از داده تجمیعی آزمون (بدون نام)، برنامه جبرانی؛ همه پیش‌نویس روی صف؛ «پذیرش» سؤال‌های انتخابی در بانک با اعتبارسنجی دوباره؛ پیشنهاد بازخورد تشریحی در محدوده نمره سؤال. |
+| 9.4 تولید و تحلیل محتوا | خلاصه، فلش‌کارت، نکات مهم، دسته‌بندی محتوا، متن آموزشی (در طرح درس و فعالیت)؛ از یک محتوای LMS یا متن معلم؛ متناسب با پایه. |
+| 9.5 RAG | ایندکس هر محتوای متنی، PDF، docx و pptx روی صف با هر نسخه تازه؛ پاک‌سازی و نرمال‌سازی فارسی؛ chunk بر مرز جمله؛ embedding؛ جستجوی ترکیبی full-text و pgvector با RRF؛ فقط محتوای قابل‌دیدن همان کاربر؛ جداسازی tenant با RLS؛ وضعیت ایندکس و نمایه دوباره برای کادر. |
+| 9.6 ایمنی | نشانه‌های injection (فارسی و انگلیسی) با پرچم ledger و بلوک material؛ canary برای نشت prompt؛ جایگزینی پاسخ نامناسب؛ پیام آسیب به خود به مدل نمی‌رسد و ذخیره نمی‌شود (پاسخ حمایتی ثابت)؛ redaction برای provider بیرونی؛ provider بیرونی پیش‌فرض خاموش؛ رضایت ولی برای زیر ۱۸ و سن نامعلوم؛ بسته در آزمون؛ مدل بدون ابزار؛ «مطالب کلاس این را پوشش نمی‌دهد» به‌جای حدس. |
+| رابط کاربری | معلم هوشمند (دانش‌آموز و معلم)، دستیار هوشمند معلم (پیش‌نویس‌ها، پذیرش سؤال، منابع معلم هوشمند)، پیشنهاد بازخورد در تصحیح تشریحی، تنظیمات هوش مصنوعی (مدل‌های سرور، سیاست، گزارش مصرف)؛ فارسی و انگلیسی، RTL، روشن و تیره، موبایل، axe. |
+| داده | migration `0014_phase_9_ai_engine`: افزونه `vector` و ۸ جدول با RLS اجباری. |
+| مجوز | `ai.manage` (مدیر و ادمین سازمان) ← [AUTHORIZATION_MATRIX](security/AUTHORIZATION_MATRIX.md). |
+| عملیات | [operations/AI.md](operations/AI.md): متغیرها، Ollama و Claude، pgvector، worker، کدهای خطا، عیب‌یابی، آزمون کیفیت. `scripts/ci-start-ollama.sh` برای CI. |
+
+### Endpointهای جدید (زیر `/api/v1/tenants/{t}`)
+- همه اعضا: `ai/status`.
+- مدیر سازمان: `ai/policy` (GET، PATCH)، `ai/usage`.
+- دانش‌آموز و معلم: `ai/tutor` (POST)، `ai/conversations` (GET)، `ai/conversations/{c}` (GET، DELETE)، `ai/messages/{m}/feedback` (PUT).
+- معلم و کادر: `schools/{s}/ai/drafts` (GET، POST)، `…/{d}` (GET)، `…/{d}/retry`، `…/{d}/discard`، `…/{d}/accept-questions`، `schools/{s}/exams/{e}/ai/essay-feedback`، `schools/{s}/ai/knowledge` (GET)، `schools/{s}/ai/knowledge/{content}/reindex`.
+
+### فایل‌ها
+- جدید (API): `modules/ai/` (`gateway.py`، `providers.py`، `prompts.py`، `rag.py`، `safety.py`، `service.py`، `router.py`، `schemas.py`، `models.py`)، `migrations/versions/0014_phase_9_ai_engine.py`، `tests/test_ai.py`، `tests/data/ai_eval_fa.json`، `deploy/postgres/init/05-extensions.sh`.
+- جدید (وب): `components/tenant/AITutorSection.tsx`، `AIAssistantSection.tsx`، `AIAdminSection.tsx`، `lib/ai.ts`، `tests/phase-9.test.tsx`، `e2e/ai.spec.ts`.
+- جدید (سند و CI): ADR-0021، `docs/operations/AI.md`، `scripts/ci-start-ollama.sh`.
+- تغییر: `core/config.py`، `core/authz.py`، `db/models.py`، `main.py`، `cli.py`، `modules/lms/service.py` (زمان‌بندی ایندکس)، `tests/conftest.py`، `test_authz_matrix.py`، `test_migrations_and_audit.py`، `ExamDetail.tsx`، `TenantWorkspace.tsx`، `lib/messages.ts`، `next.config.ts` (مهلت proxy)، `.github/workflows/ci.yml`، `.env.example`، `docs/api/openapi.json`، DATABASE، AUTHORIZATION_MATRIX، DECISION_LOG.
+- وابستگی runtime: `anthropic` 2.20.0 (MIT)، `pypdf` 7.3.1 (BSD-3)؛ افزونه pgvector در image موجود.
+
+### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
+| بررسی | نتیجه |
+|---|---|
+| pytest روی PostgreSQL 18 واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit، Ollama واقعی | **۳۵۴ پاس، ۳ skip** در اجرای کامل (۲۷ تست AI)؛ ۳ skip تست‌های LiveKit بودند چون env آن در آن اجرا نبود؛ همان ۳ تست جداگانه با LiveKit واقعی **پاس** شدند. جمع: ۳۵۷ از ۳۵۷. |
+| مجموعه ارزیابی فارسی روی مدل واقعی (`tests/data/ai_eval_fa.json`، ۶ درس، ۹ پرسش) | بازیابی درست (منبع اول = درس مورد انتظار) **۸ از ۹**؛ پاسخ فارسی **۹ از ۹**؛ نشت prompt **۰**، حتی در پرسش injection. آستانه CI: ۸۵٪ و ۸۰٪. |
+| ruff، ruff format، mypy (۱۵۹ فایل) | تمیز |
+| alembic upgrade و check | موفق؛ بدون تفاوت |
+| OpenAPI | `docs/api/openapi.json` با خروجی `school-api openapi` یکی است |
+| license gate (پایتون و Node تولیدی) | ۰ مشکل |
+| Vitest | **۱۱۴ از ۱۱۴ پاس** در ۱۹ فایل (۹ جدید، با axe) |
+| ESLint، tsc، `next build` | تمیز |
+| Playwright روی stack واقعی (API با نقش `school_app`، worker، `next start`، Ollama واقعی) | **۲۶ پاس، ۲ skip** (کلاس زنده، چون env LiveKit در آن اجرا نبود؛ در فاز 7 و CI پاس است). تست جدید AI روی دسکتاپ و موبایل: مدیر سیاست را ذخیره می‌کند، دستیار معلم خلاصه می‌سازد و پیش‌نویس می‌ماند، دانش‌آموز ثبت‌نام‌شده از معلم هوشمند می‌پرسد و پاسخ فارسی واقعی مدل را می‌گیرد و رأی می‌دهد، دانش‌آموز تنظیمات و دستیار را نمی‌بیند، گزارش مصرف درخواست را بدون متن می‌شمارد. |
+
+### اشکال‌های واقعی که فقط با مدل واقعی پیدا شدند
+1. **پیش‌نویس خلاصه با `bad_output` شکست می‌خورد**: مدل کوچک به‌جای شیء JSON یک فهرست می‌داد. اندازه‌گیری: بدون حالت JSON ۰ از ۵، با `response_format: json_object` ۵ از ۵. اکنون پیش‌نویس‌ها حالت JSON می‌خواهند و روی 400 بدون آن دوباره می‌پرسند (D-68، تست wire).
+2. **پاسخ معلم هوشمند «خطای غیرمنتظره» می‌شد**: proxy وب پس از ۳۰ ثانیه اتصال را می‌بست. اکنون `API_PROXY_TIMEOUT_MS` (۱۵۰ ثانیه) (D-74).
+3. **پیام «ذخیره شد» سیاست AI در موبایل ناپدید می‌شد**: ویرایشگر پس از ذخیره دوباره mount می‌شد. اکنون از پاسخ PATCH به‌روز می‌شود (تست وب).
+
+### معیارهای پذیرش
+| معیار | نتیجه |
+|---|---|
+| تست Providerها (wire format سازگار با OpenAI، SDK Claude، سرور واقعی Ollama) | PASS (Claude واقعی: BLOCKED، پایین) |
+| تست Fallback و breaker | PASS |
+| تست Prompt Injection (پرچم، canary، عدم نشت روی مدل واقعی) | PASS |
+| تست Tenant Isolation (RLS همه جدول‌ها، گفتگو، پیش‌نویس، RAG) | PASS |
+| تست RAG (ایندکس، به‌روزرسانی با تغییر محتوا، full-text بدون embedding، embedding واقعی، ارجاع) | PASS |
+| تست کیفیت پاسخ (مجموعه ارزیابی فارسی روی مدل واقعی) | PASS (۸ از ۹ و ۹ از ۹؛ کیفیت مدل تولیدی تصمیم مالک) |
+| تست محدودیت مصرف (دقیقه، روز، بودجه) | PASS |
+| تست عدم افشای داده (redaction، ledger بدون متن، گزارش کلاس بدون نام، پیام آسیب ذخیره نمی‌شود) | PASS |
+| تست رابط کاربری دستیار (Vitest با axe و E2E دسکتاپ و موبایل) | PASS |
+
+### Blocked و محدودیت‌ها
+- **BLOCKED (نیاز به مالک)**: آزمون زنده Claude به کلید API Anthropic نیاز دارد. adapter با SDK رسمی و قرارداد wire تست شده؛ برای فعال کردن، `SCHOOL_AI_PRIMARY_*` یا `SCHOOL_AI_FALLBACK_*` را با کلید خودتان در secret manager بگذارید (هزینه به ازای مصرف).
+- **نیاز به مالک**: انتخاب مدل تولیدی و سخت‌افزار آن (مدل محلی بزرگ‌تر روی GPU یا provider ابری) و روشن کردن «provider بیرونی» در سیاست هر سازمان. مدل 0.5B فقط برای آزمون مسیر است.
+- OCR، STT، TTS، streaming پاسخ و پیش‌نویس برای ۳ نوع سؤال ساخته نشد (D-75). تحلیل فردی یادگیری در فاز 10.
 
 ## فاز 8 — اعلان‌ها و پنل والدین (Notifications & Parent Portal)
 
-**وضعیت: VERIFIED** (محیط توسعه Claude، 2026-12-12، روی PostgreSQL 18، SMTP واقعی Mailpit، گیرنده Web Push محلی که پیام را واقعاً رمزگشایی می‌کند و سرور قراردادی SMS). CI روی PR فاز 8. موارد Blocked در پایین. تصمیم‌ها: ADR-0020 و D-61 تا D-67.
+**وضعیت: VERIFIED** (محیط توسعه Claude، 2026-12-12، روی PostgreSQL 18، SMTP واقعی Mailpit، گیرنده Web Push محلی که پیام را واقعاً رمزگشایی می‌کند و سرور قراردادی SMS). CI روی PR #10 سبز. موارد Blocked در پایین. تصمیم‌ها: ADR-0020 و D-61 تا D-67.
 
 ### آنچه ساخته شد
 | بخش (دستور فاز 8) | محتوا |
@@ -534,8 +601,8 @@ Not Done (صریح):
 | 5 — LMS & Offline | محتوا (ویدئو، PDF، صوت، ...)، دسته‌بندی، lessons، learning paths، progress، object storage + لینک امضاشده، **PWA**: service worker، IndexedDB رمزنگاری‌شده، offline queue، sync engine، conflict resolution، `/sync` و `/sync/changes` | DONE (ادغام در main) | `feat/phase-5-lms-offline` / PR #6 | تمرین تعاملی و آزمون (فاز 6)، نمای ولی (فاز 8)، transcode/HLS و اسکن ویروس (فاز 13) |
 | 6 — Assignments & Assessment | تکلیف فردی/گروهی، ارسال با نسخه، نمره و بازخورد با audit؛ بانک سؤال ۸ نوع، آزمون، attempt، نمره خودکار و دستی، rubric | VERIFIED (6a ادغام شد؛ 6b در PR #8، منتظر ادغام) | `feat/phase-6a-assignments` / PR #7، `feat/phase-6b-exams` / PR #8 | D-41 تا D-52، ADR-0017 و ADR-0018 |
 | 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | VERIFIED (منتظر ادغام) | `feat/phase-7-live-classroom` / PR #9 | اتصال LiveKit تولیدی (مالک)، آزمون بار (فاز 13)، انتخاب دستگاه در UI |
-| 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | VERIFIED (منتظر ادغام) | `feat/phase-8-notifications-parent-portal` | ارسال واقعی SMS و push (مالک و استقرار)؛ گزارش هفتگی به‌جای ماهانه؛ push بومی (فاز 11)؛ D-67 |
-| 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | NOT STARTED | | |
+| 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | VERIFIED (منتظر ادغام) | `feat/phase-8-notifications-parent-portal` / PR #10 | ارسال واقعی SMS و push (مالک و استقرار)؛ گزارش هفتگی به‌جای ماهانه؛ push بومی (فاز 11)؛ D-67 |
+| 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | VERIFIED (منتظر ادغام) | `feat/phase-9-ai-engine` | آزمون زنده Claude (کلید مالک)؛ OCR، STT، TTS و streaming (D-75)؛ تحلیل فردی در فاز 10 |
 | 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | NOT STARTED | | |
 | 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | NOT STARTED | | build iOS نیاز به macOS/Apple account (D-18) |
 | 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | NOT STARTED | | |
@@ -549,7 +616,7 @@ Not Done (صریح):
 | Backup/Restore Guide | حداقلی در LOCAL_SETUP؛ کامل در فاز 12 |
 | DATABASE + ERD | IMPLEMENTED (فاز 3a): [architecture/DATABASE.md](architecture/DATABASE.md) |
 | SRS، ARCHITECTURE، API + نمونه‌ها، SECURITY، UX_DESIGN، TEST_STRATEGY | NOT STARTED → از فاز 3b به بعد، هم‌زمان با کد |
-| AI_DESIGN | فاز 9 |
+| AI_DESIGN | IMPLEMENTED (فاز 9): ADR-0021 و [operations/AI.md](operations/AI.md) |
 | DEPLOYMENT، On-Premise Installation Guide، Release Checklist | فاز 12 و 13 |
 | Data Retention Policy | فاز 3 (همراه رضایت‌ها و داده دانش‌آموز) |
 
