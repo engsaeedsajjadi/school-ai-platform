@@ -17,6 +17,12 @@ from enum import StrEnum
 class Permission(StrEnum):
     PLATFORM_TENANTS_READ = "platform.tenants.read"
     PLATFORM_TENANTS_CREATE = "platform.tenants.create"
+    # Suspend and reactivate tenants (phase 12).
+    PLATFORM_TENANTS_MANAGE = "platform.tenants.manage"
+    # Every tenant's plan, invoices and payments, and the business reports (phase 12).
+    PLATFORM_BILLING_READ = "platform.billing.read"
+    # Plans, prices, billing settings, subscriptions, payments, refunds, leads (phase 12).
+    PLATFORM_BILLING_MANAGE = "platform.billing.manage"
     TENANT_READ = "tenant.read"
     TENANT_MEMBERS_READ = "tenant.members.read"
     TENANT_MEMBERS_MANAGE = "tenant.members.manage"
@@ -63,12 +69,20 @@ class Permission(StrEnum):
     # quality report of the adaptive engine (phase 10). Teachers see their own classes by
     # relationship instead.
     LEARNING_INSIGHTS_READ = "learning.insights.read"
+    # The tenant's own plan, usage, invoices and payments (phase 12).
+    TENANT_BILLING_READ = "tenant.billing.read"
+    # Choose or change the plan, cancel, pay an invoice (phase 12): the owner only.
+    TENANT_BILLING_MANAGE = "tenant.billing.manage"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
 ADMIN_PERMISSIONS = frozenset(
     {
         Permission.PLATFORM_TENANTS_CREATE,
+        Permission.PLATFORM_TENANTS_MANAGE,
+        # Prices, refunds and payments recorded by hand: money moves on these.
+        Permission.PLATFORM_BILLING_MANAGE,
+        Permission.TENANT_BILLING_MANAGE,
         Permission.TENANT_MEMBERS_MANAGE,
         Permission.TENANT_SCHOOLS_MANAGE,
         Permission.TENANT_GUARDIANS_MANAGE,
@@ -86,7 +100,13 @@ ADMIN_PERMISSIONS = frozenset(
 PLATFORM_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     # Platform operators manage tenant lifecycle. They get no implicit access to tenant data.
     "platform_super_admin": frozenset(
-        {Permission.PLATFORM_TENANTS_READ, Permission.PLATFORM_TENANTS_CREATE}
+        {
+            Permission.PLATFORM_TENANTS_READ,
+            Permission.PLATFORM_TENANTS_CREATE,
+            Permission.PLATFORM_TENANTS_MANAGE,
+            Permission.PLATFORM_BILLING_READ,
+            Permission.PLATFORM_BILLING_MANAGE,
+        }
     ),
     # Support agents get nothing platform-wide; a tenant must grant them time-bound access.
     "support_agent": frozenset(),
@@ -126,6 +146,7 @@ _ORG_ADMIN = (
             Permission.TENANT_SUPPORT_GRANT,
             Permission.REPORTS_READ,
             Permission.AI_MANAGE,
+            Permission.TENANT_BILLING_READ,
         }
     )
     | _ACADEMIC_ADMIN
@@ -173,7 +194,7 @@ _TEACHER = frozenset(
 )
 
 TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
-    "organization_owner": _ORG_ADMIN,
+    "organization_owner": _ORG_ADMIN | {Permission.TENANT_BILLING_MANAGE},
     "organization_admin": _ORG_ADMIN,
     "regional_admin": _REGIONAL_ADMIN,
     "school_admin": _SCHOOL_ADMIN,
@@ -187,6 +208,7 @@ TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             Permission.ACADEMICS_READ,
             Permission.ROSTER_READ,
             Permission.REPORTS_READ,
+            Permission.TENANT_BILLING_READ,
         }
     ),
     "teacher": _TEACHER,

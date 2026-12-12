@@ -224,6 +224,27 @@ class Settings(BaseSettings):
     # Files larger than this are not read for the index.
     ai_index_max_file_mb: int = Field(default=20, ge=1, le=200)
 
+    # --- SaaS and billing (phase 12, ADR-0024) ----------------------------------------------
+    # off: one school runs the platform for itself; no plan limits apply.
+    # saas: every tenant is on a plan; limits, features and invoices apply.
+    billing_mode: Literal["off", "saas"] = "off"
+    # Stripe (card payments in other currencies). Both keys come from the secret manager.
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    stripe_api_base: str = Field(default="https://api.stripe.com", pattern=r"^https?://[^?#]+$")
+    stripe_webhook_tolerance_seconds: int = Field(default=300, ge=30, le=3600)
+    # Zarinpal (Iranian cards, rials only). The merchant id is from the Zarinpal panel.
+    zarinpal_merchant_id: SecretStr | None = None
+    zarinpal_api_base: str = Field(
+        default="https://payment.zarinpal.com", pattern=r"^https?://[^?#]+$"
+    )
+    billing_allow_insecure_endpoints: bool = False
+    billing_timeout_seconds: float = Field(default=15.0, gt=0, le=120)
+    # The worker moves subscriptions forward (renewals, past due, suspension) this often.
+    billing_sweep_interval_seconds: int = Field(default=3600, ge=0, le=86400)
+    # Public forms (demo request, school sign-up, feedback): per address per hour.
+    public_form_max_per_hour: int = Field(default=10, ge=1, le=1000)
+
     log_level: str = "INFO"
 
     @model_validator(mode="after")
@@ -244,6 +265,8 @@ class Settings(BaseSettings):
                 raise ValueError("SCHOOL_WEBPUSH_ALLOW_INSECURE_ENDPOINTS is for tests only")
             if self.fcm_allow_insecure_endpoints:
                 raise ValueError("SCHOOL_FCM_ALLOW_INSECURE_ENDPOINTS is for tests only")
+            if self.billing_allow_insecure_endpoints:
+                raise ValueError("SCHOOL_BILLING_ALLOW_INSECURE_ENDPOINTS is for tests only")
             if self.smtp_host and self.smtp_security == "none":
                 raise ValueError("SCHOOL_SMTP_SECURITY=none is not allowed in production")
         for slot in ("primary", "fallback", "embedding"):
