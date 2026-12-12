@@ -34,6 +34,7 @@ from school_api.modules.platform.router import router as health_router
 from school_api.modules.portal.router import router as portal_router
 from school_api.modules.profiles.router import router as profiles_router
 from school_api.modules.reports.router import router as reports_router
+from school_api.modules.safeguarding.router import router as safeguarding_router
 from school_api.modules.tenancy.router import platform_router, tenant_router
 
 API_PREFIX = "/api/v1"
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
         live_router,
         live_webhook_router,
         attendance_router,
+        safeguarding_router,
         notifications_router,
         unsubscribe_router,
         portal_router,

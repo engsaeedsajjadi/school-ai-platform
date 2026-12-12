@@ -351,5 +351,7 @@ jobs:
             prom/prometheus:v3.8.0 test rules /m/alerts.test.yml
           docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint amtool \
             prom/alertmanager:v0.35.1 check-config /m/alertmanager.yml
-      - name: Production stack, then backup, wipe and restore
-        run: scripts/prod-smoke.sh
+      - name: Production stack, then encrypted backup, wipe and restore
+        run: |
+          sudo apt-get update -qq && sudo apt-get install --yes --no-install-recommends age >/dev/null
+          scripts/prod-smoke.sh

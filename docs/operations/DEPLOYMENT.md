@@ -22,6 +22,15 @@ export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml 
 
 فقط `edge` پورتی روی شبکه باز می‌کند. کانتینرها read-only، بدون capability اضافه و با `no-new-privileges` اجرا می‌شوند و لاگ هر کدام به ۵ فایل ۲۰ مگابایتی محدود است.
 
+هر سرویس سقف حافظه (`mem_limit`) و سقف تعداد پردازه (`pids_limit`، پیش‌فرض ۱۰۲۴ با `PIDS_LIMIT`) دارد تا یک پردازه کنترل‌نشده کل میزبان را از کار نیندازد. سرویسی که از سقف بگذرد، Docker آن را می‌بندد و `restart: unless-stopped` آن را دوباره بالا می‌آورد. پیش‌فرض‌ها برای میزبان ۸ گیگابایتی‌اند و با متغیرهای `.env.production` عوض می‌شوند:
+
+| متغیر | پیش‌فرض | متغیر | پیش‌فرض |
+|---|---|---|---|
+| `API_MEM_LIMIT` | `3g` (با `SCHOOL_API_WORKERS=2`؛ با پردازه بیشتر بالا ببرید) | `POSTGRES_MEM_LIMIT` | `4g` |
+| `WORKER_MEM_LIMIT` | `1g` | `OBJECTSTORE_MEM_LIMIT` | `2g` |
+| `WEB_MEM_LIMIT` | `1g` | `VALKEY_MEM_LIMIT` | `1g` |
+| `MIGRATE_MEM_LIMIT` | `1g` | `EDGE_MEM_LIMIT` | `512m` |
+
 ## ۲. انتشار نسخه جدید
 
 ```bash
@@ -32,7 +41,7 @@ scripts/deploy.sh registry.example/school-api:1.4.0 registry.example/school-web:
 
 1. اگر imageها روی سرور نیستند آن‌ها را pull می‌کند.
 2. imageهای نسخه در حال اجرا را در `.deploy/previous` می‌نویسد.
-3. با `scripts/backup.sh` از پایگاه داده و فایل‌ها پشتیبان می‌گیرد (`backups/pre-deploy-<زمان>`؛ با `SKIP_BACKUP=1` حذف می‌شود، که توصیه نمی‌شود).
+3. با `scripts/backup.sh` از پایگاه داده و فایل‌ها پشتیبان می‌گیرد (`backups/pre-deploy-<زمان>`؛ با `SKIP_BACKUP=1` حذف می‌شود، که توصیه نمی‌شود). اگر `BACKUP_AGE_RECIPIENTS` تنظیم باشد، این پشتیبان هم رمز می‌شود و برای بازیابی آن `BACKUP_AGE_IDENTITY` لازم است.
 4. stack را با imageهای جدید بالا می‌آورد. compose ابتدا `migrate` را اجرا می‌کند و API و worker فقط وقتی شروع می‌شوند که migration بدون خطا تمام شود.
 5. با `scripts/verify-stack.sh` صبر می‌کند تا همه سرویس‌ها سالم شوند و API پاسخ ready بدهد (پایگاه داده در دسترس و migrate‌شده، Valkey در دسترس).
 6. نسخه جدید را در `.deploy/current` ثبت می‌کند.

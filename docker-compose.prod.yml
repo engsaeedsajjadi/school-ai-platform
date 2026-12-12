@@ -49,6 +49,9 @@ x-app-env-file: &app-env-file
 
 services:
   postgres:
+    # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
+    mem_limit: ${POSTGRES_MEM_LIMIT:-4g}
+    pids_limit: ${PIDS_LIMIT:-1024}
     ports: !reset []
     restart: unless-stopped
     shm_size: 256m
@@ -64,6 +67,9 @@ services:
         max-file: "5"
 
   valkey:
+    # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
+    mem_limit: ${VALKEY_MEM_LIMIT:-1g}
+    pids_limit: ${PIDS_LIMIT:-1024}
     ports: !reset []
     restart: unless-stopped
     logging:
@@ -73,6 +79,9 @@ services:
         max-file: "5"
 
   objectstore:
+    # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
+    mem_limit: ${OBJECTSTORE_MEM_LIMIT:-2g}
+    pids_limit: ${PIDS_LIMIT:-1024}
     restart: unless-stopped
     logging:
       driver: json-file
@@ -81,6 +90,9 @@ services:
         max-file: "5"
 
   migrate:
+    # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
+    mem_limit: ${MIGRATE_MEM_LIMIT:-1g}
+    pids_limit: ${PIDS_LIMIT:-1024}
     <<: *hardening
     image: ${SCHOOL_API_IMAGE:-school-api:local}
     restart: "no"
@@ -91,6 +103,9 @@ services:
       - /tmp
 
   api:
+    # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
+    mem_limit: ${API_MEM_LIMIT:-3g}
+    pids_limit: ${PIDS_LIMIT:-1024}
     <<: *hardening
     image: ${SCHOOL_API_IMAGE:-school-api:local}
     ports: !reset []
@@ -105,6 +120,9 @@ services:
       - /app/run:uid=10001,gid=10001,mode=0700
 
   worker:
+    # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
+    mem_limit: ${WORKER_MEM_LIMIT:-1g}
+    pids_limit: ${PIDS_LIMIT:-1024}
     <<: *hardening
     image: ${SCHOOL_API_IMAGE:-school-api:local}
     env_file: *app-env-file
@@ -115,6 +133,9 @@ services:
       - /app/run:uid=10001,gid=10001,mode=0700
 
   web:
+    # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
+    mem_limit: ${WEB_MEM_LIMIT:-1g}
+    pids_limit: ${PIDS_LIMIT:-1024}
     <<: *hardening
     image: ${SCHOOL_WEB_IMAGE:-school-web:local}
     build:
@@ -136,6 +157,9 @@ services:
     profiles: ["devmail"]
 
   edge:
+    # A runaway process is stopped before it starves the host (docs/operations/DEPLOYMENT.md).
+    mem_limit: ${EDGE_MEM_LIMIT:-512m}
+    pids_limit: ${PIDS_LIMIT:-1024}
     <<: *hardening
     # Binding 80/443 needs this one capability; the image runs Caddy as root inside the
     # container, with every other capability dropped.

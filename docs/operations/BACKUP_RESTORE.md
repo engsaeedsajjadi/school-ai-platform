@@ -23,13 +23,27 @@ objects/           فایل‌ها و manifest.json
 SHA256SUMS         checksum سه مورد بالا
 ```
 
+### رمزگذاری پشتیبان (توصیه‌شده؛ برای پشتیبان زمان‌بندی‌شده الزامی)
+
+پشتیبان اطلاعات شخصی دانش‌آموزان و والدین را دارد، پس آن را با [age](https://age-encryption.org) رمز کنید (`apt install age`). کلید خصوصی را **روی سرور نگه ندارید**؛ فقط کلید عمومی روی سرور است:
+
+```bash
+age-keygen -o backup.key               # روی رایانه امن مدیر یا گاوصندوق رمز؛ از این فایل نسخه دوم بگیرید
+age-keygen -y backup.key > /srv/school-ai-platform/backup-recipients.txt   # فقط کلید عمومی روی سرور
+BACKUP_AGE_RECIPIENTS=/srv/school-ai-platform/backup-recipients.txt scripts/backup.sh
+```
+
+با `BACKUP_AGE_RECIPIENTS` پوشه پشتیبان فقط `backup.tar.age` و `SHA256SUMS` آن را دارد: dump پایگاه داده و فایل‌ها پیش از اعلام پایان رمز می‌شوند و نسخه موقت رمزنشده پاک می‌شود (حتی اگر کار نیمه‌راه شکست بخورد). فایل recipients می‌تواند چند کلید عمومی داشته باشد (مثلاً دو مدیر). بدون این متغیر، `backup.sh` پشتیبان رمزنشده می‌سازد و هشدار می‌دهد.
+
 ## ۲. پشتیبان‌گیری خودکار و نگهداری
 
 `scripts/backup-cron.sh` یک پشتیبان تازه زیر `BACKUP_ROOT` می‌گیرد و پشتیبان‌های قدیمی‌تر از `BACKUP_KEEP_DAYS` روز (پیش‌فرض ۱۴) را پاک می‌کند. فقط پوشه‌هایی را پاک می‌کند که خودش ساخته (نام با زمان UTC) و پشتیبان کامل دارند (`SHA256SUMS`). نمونه cron برای هر شب ساعت ۲:۳۰:
 
 ```cron
-30 2 * * * cd /srv/school-ai-platform && COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production" BACKUP_KEEP_DAYS=14 scripts/backup-cron.sh >>/var/log/school-backup.log 2>&1
+30 2 * * * cd /srv/school-ai-platform && COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production" BACKUP_AGE_RECIPIENTS=/srv/school-ai-platform/backup-recipients.txt BACKUP_KEEP_DAYS=14 scripts/backup-cron.sh >>/var/log/school-backup.log 2>&1
 ```
+
+`backup-cron.sh` بدون `BACKUP_AGE_RECIPIENTS` اجرا نمی‌شود (کد خروج ۲)، مگر با `BACKUP_ALLOW_PLAINTEXT=1` که پذیرش آگاهانه پشتیبان رمزنشده است.
 
 پشتیبانی که روی همان دیسک سرور بماند، با خرابی دیسک یا سرور از بین می‌رود. بعد از هر پشتیبان، `BACKUP_ROOT` را با ابزار خودتان (rsync، restic، rclone) به جای دیگری کپی کنید و آن مقصد را رمزگذاری کنید: پشتیبان اطلاعات شخصی دانش‌آموزان و والدین را دارد. `scripts/deploy.sh` هم پیش از هر استقرار یک پشتیبان در `backups/pre-deploy-<زمان>` می‌گیرد.
 
@@ -42,6 +56,14 @@ SHA256SUMS         checksum سه مورد بالا
 ```bash
 scripts/restore.sh backups/20261212T023000Z --yes
 ```
+
+پشتیبان رمزشده (`backup.tar.age`) فقط با کلید خصوصی بازیابی می‌شود:
+
+```bash
+BACKUP_AGE_IDENTITY=/path/to/backup.key scripts/restore.sh backups/20261212T023000Z --yes
+```
+
+checksum فایل رمزشده پیش از رمزگشایی بررسی می‌شود؛ رمزگشایی در یک پوشه موقت خصوصی (`umask 077`) انجام می‌شود که پایان بازیابی، موفق یا ناموفق، پاک می‌شود. بدون کلید، بازیابی پیش از توقف هر سرویسی با کد ۲ متوقف می‌شود.
 
 بازیابی پایگاه داده فعلی را **جایگزین** می‌کند. بدون `--yes` اجرا نمی‌شود. مراحل:
 
@@ -58,7 +80,7 @@ scripts/restore.sh backups/20261212T023000Z --yes
 
 ## ۵. بازیابی آزموده‌شده
 
-`scripts/prod-smoke.sh` (job `production` در CI روی هر push) این چرخه را روی stack تولیدی واقعی اجرا می‌کند: یک مدیر و دو فایل (یکی با نام فارسی، یکی دودویی ۲۵۶ کیلوبایتی) می‌سازد، پشتیبان می‌گیرد، **همه volumeها را پاک می‌کند**، بررسی می‌کند که سامانه خالی آن مدیر را نمی‌شناسد، بازیابی می‌کند، و بررسی می‌کند که ورود کار می‌کند و هر دو فایل بایت‌به‌بایت برگشته‌اند. فرمان‌های این سند همان فرمان‌های آن آزمون‌اند.
+`scripts/prod-smoke.sh` (job `production` در CI روی هر push) این چرخه را روی stack تولیدی واقعی اجرا می‌کند: یک مدیر و دو فایل (یکی با نام فارسی، یکی دودویی ۲۵۶ کیلوبایتی) می‌سازد، پشتیبان **رمزشده با age** می‌گیرد و بررسی می‌کند که کنار آن فایل رمزنشده‌ای نمانده، بازیابی بدون کلید را رد می‌کند، **همه volumeها را پاک می‌کند**، بررسی می‌کند که سامانه خالی آن مدیر را نمی‌شناسد، بازیابی می‌کند، و بررسی می‌کند که ورود کار می‌کند و هر دو فایل بایت‌به‌بایت برگشته‌اند. فرمان‌های این سند همان فرمان‌های آن آزمون‌اند.
 
 دست‌کم هر سه ماه یک بار پشتیبان واقعی را روی سرور جدایی بازیابی کنید و با یک حساب آزمایشی وارد شوید. پشتیبانی که بازیابی‌اش آزموده نشده، پشتیبان مطمئنی نیست.
 

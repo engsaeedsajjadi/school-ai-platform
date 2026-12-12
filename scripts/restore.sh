@@ -2,6 +2,9 @@
 # Restore a backup made by scripts/backup.sh into the production compose stack.
 # Usage: scripts/restore.sh BACKUP_DIR --yes
 # Env:   COMPOSE  as for backup.sh.
+#        BACKUP_AGE_IDENTITY  path of the age private key, for a backup made with
+#                 BACKUP_AGE_RECIPIENTS (it holds backup.tar.age). It is decrypted into a private
+#                 temporary folder that is deleted when the restore ends, whatever the outcome.
 # This REPLACES the database and puts the backup's files back into the bucket. It checks the
 # backup's checksums first, stops the API, worker and web tier, restores, runs the migrations
 # (a backup from an older release is brought up to the current schema), and starts them again.
@@ -17,9 +20,25 @@ if [ "${2:-}" != "--yes" ]; then
   exit 2
 fi
 src="$(cd "$src" && pwd)"
+origin="$src"
 
 echo "restore: checking the backup"
 (cd "$src" && sha256sum --check --quiet SHA256SUMS)
+if [ -f "$src/backup.tar.age" ]; then
+  identity="${BACKUP_AGE_IDENTITY:-}"
+  [ -s "$identity" ] || {
+    echo "restore: the backup is encrypted; set BACKUP_AGE_IDENTITY to its private key file" >&2
+    exit 2
+  }
+  command -v age >/dev/null || { echo "restore: age is not installed (apt install age)" >&2; exit 2; }
+  umask 077
+  plain="$(mktemp -d)"
+  trap 'rm -rf -- "$plain"' EXIT
+  echo "restore: decrypting"
+  age --decrypt --identity "$identity" <"$src/backup.tar.age" | tar -C "$plain" -xf - --no-same-owner
+  src="$plain"
+  (cd "$src" && sha256sum --check --quiet SHA256SUMS)
+fi
 "${compose[@]}" run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$src/objects:/backup:ro" \
   migrate school-api storage-restore --from /backup --verify-only
 
@@ -49,4 +68,4 @@ echo "restore: files"
 
 echo "restore: starting the application"
 "${compose[@]}" up -d --no-build api worker web edge
-echo "restore: done from $src (schema at backup time $(cat "$src/schema-version"))"
+echo "restore: done from $origin (schema at backup time $(cat "$src/schema-version"))"

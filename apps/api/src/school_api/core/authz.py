@@ -73,6 +73,10 @@ class Permission(StrEnum):
     TENANT_BILLING_READ = "tenant.billing.read"
     # Choose or change the plan, cancel, pay an invoice (phase 12): the owner only.
     TENANT_BILLING_MANAGE = "tenant.billing.manage"
+    # Safety reports of the schools in scope: read them and record what was done (spec §21.4).
+    SAFEGUARDING_MANAGE = "safeguarding.manage"
+    # A counselor's private notes about the students of their school (spec §4.1 Counselor).
+    COUNSELING_NOTES = "counseling.notes"
 
 
 # Permissions that change who can see or do what: gated by MFA when the policy is on.
@@ -147,6 +151,7 @@ _ORG_ADMIN = (
             Permission.REPORTS_READ,
             Permission.AI_MANAGE,
             Permission.TENANT_BILLING_READ,
+            Permission.SAFEGUARDING_MANAGE,
         }
     )
     | _ACADEMIC_ADMIN
@@ -160,6 +165,7 @@ _SCHOOL_ADMIN = (
             Permission.TENANT_GUARDIANS_MANAGE,
             Permission.TENANT_CONSENTS_READ,
             Permission.REPORTS_READ,
+            Permission.SAFEGUARDING_MANAGE,
         }
     )
     | _ACADEMIC_ADMIN
@@ -220,6 +226,8 @@ TENANT_ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             Permission.ACADEMICS_READ,
             Permission.ROSTER_READ,
             Permission.LEARNING_INSIGHTS_READ,
+            Permission.SAFEGUARDING_MANAGE,
+            Permission.COUNSELING_NOTES,
         }
     ),
     # Manages the learning content of the school(s) in scope; no people or structure writes.

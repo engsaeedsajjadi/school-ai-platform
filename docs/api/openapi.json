@@ -2065,7 +2065,7 @@
           },
           "notes": {
             "items": {
-              "$ref": "#/components/schemas/NoteOut"
+              "$ref": "#/components/schemas/school_api__modules__lms__schemas__NoteOut"
             },
             "title": "Notes",
             "type": "array"
@@ -10158,6 +10158,82 @@
         "title": "MyLiveSessionRow",
         "type": "object"
       },
+      "MyReportOut": {
+        "properties": {
+          "category": {
+            "enum": [
+              "bullying",
+              "harassment",
+              "inappropriate_content",
+              "unknown_contact",
+              "wellbeing_concern",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "context": {
+            "enum": [
+              "live_class",
+              "conversation",
+              "ai_tutor",
+              "content",
+              "school",
+              "other"
+            ],
+            "title": "Context",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "handled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "school_id": {
+            "format": "uuid",
+            "title": "School Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_review",
+              "resolved",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "school_id",
+          "category",
+          "context",
+          "status",
+          "created_at",
+          "handled_at"
+        ],
+        "title": "MyReportOut",
+        "type": "object"
+      },
       "MySubmission": {
         "properties": {
           "id": {
@@ -10361,6 +10437,34 @@
         "title": "NativeRefreshRequest",
         "type": "object"
       },
+      "NoteCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "follow_up_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up On"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "NoteCreate",
+        "type": "object"
+      },
       "NoteOp": {
         "properties": {
           "base_version": {
@@ -10403,43 +10507,6 @@
           "base_version"
         ],
         "title": "NoteOp",
-        "type": "object"
-      },
-      "NoteOut": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "content_id": {
-            "format": "uuid",
-            "title": "Content Id",
-            "type": "string"
-          },
-          "row_version": {
-            "title": "Row Version",
-            "type": "integer"
-          },
-          "updated_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated At"
-          }
-        },
-        "required": [
-          "content_id",
-          "body",
-          "updated_at",
-          "row_version"
-        ],
-        "title": "NoteOut",
         "type": "object"
       },
       "NotificationOut": {
@@ -14584,134 +14651,107 @@
         "title": "ReportCardRow",
         "type": "object"
       },
-      "ReportOut": {
+      "ReportCreate": {
+        "additionalProperties": false,
         "properties": {
-          "arr": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Arr",
-            "type": "object"
-          },
-          "churn": {
-            "additionalProperties": true,
-            "title": "Churn",
-            "type": "object"
-          },
-          "costs_by_month": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Costs By Month",
-            "type": "array"
-          },
-          "end": {
-            "format": "date-time",
-            "title": "End",
+          "category": {
+            "enum": [
+              "bullying",
+              "harassment",
+              "inappropriate_content",
+              "unknown_contact",
+              "wellbeing_concern",
+              "other"
+            ],
+            "title": "Category",
             "type": "string"
           },
-          "leads": {
-            "additionalProperties": true,
-            "title": "Leads",
-            "type": "object"
-          },
-          "mrr": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Mrr",
-            "type": "object"
-          },
-          "open_debt": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Open Debt",
-            "type": "object"
-          },
-          "renewal": {
-            "additionalProperties": true,
-            "title": "Renewal",
-            "type": "object"
-          },
-          "revenue_by_month": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Revenue By Month",
-            "type": "array"
-          },
-          "revenue_by_tenant": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Revenue By Tenant",
-            "type": "array"
-          },
-          "revenue_by_year": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Revenue By Year",
-            "type": "array"
-          },
-          "start": {
-            "format": "date-time",
-            "title": "Start",
+          "context": {
+            "default": "other",
+            "enum": [
+              "live_class",
+              "conversation",
+              "ai_tutor",
+              "content",
+              "school",
+              "other"
+            ],
+            "title": "Context",
             "type": "string"
           },
-          "subscriptions_by_plan": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Subscriptions By Plan",
-            "type": "array"
+          "context_ref": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Ref"
           },
-          "subscriptions_by_status": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Subscriptions By Status",
-            "type": "object"
+          "description": {
+            "maxLength": 4000,
+            "minLength": 10,
+            "title": "Description",
+            "type": "string"
           },
-          "trial_conversion": {
-            "additionalProperties": true,
-            "title": "Trial Conversion",
-            "type": "object"
+          "school_id": {
+            "format": "uuid",
+            "title": "School Id",
+            "type": "string"
           },
-          "usage_by_tenant": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Usage By Tenant",
-            "type": "array"
+          "subject_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject User Id"
           }
         },
         "required": [
-          "start",
-          "end",
-          "mrr",
-          "arr",
-          "revenue_by_month",
-          "revenue_by_year",
-          "revenue_by_tenant",
-          "costs_by_month",
-          "subscriptions_by_status",
-          "subscriptions_by_plan",
-          "trial_conversion",
-          "renewal",
-          "churn",
-          "leads",
-          "usage_by_tenant",
-          "open_debt"
+          "school_id",
+          "category",
+          "description"
         ],
-        "title": "ReportOut",
+        "title": "ReportCreate",
+        "type": "object"
+      },
+      "ReportDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "resolution": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "status": {
+            "enum": [
+              "in_review",
+              "resolved",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ReportDecision",
         "type": "object"
       },
       "ReportRow": {
@@ -16568,7 +16608,7 @@
           "note": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NoteOut"
+                "$ref": "#/components/schemas/school_api__modules__lms__schemas__NoteOut"
               },
               {
                 "type": "null"
@@ -18761,6 +18801,136 @@
         "title": "FeedbackIn",
         "type": "object"
       },
+      "school_api__modules__billing__schemas__ReportOut": {
+        "properties": {
+          "arr": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Arr",
+            "type": "object"
+          },
+          "churn": {
+            "additionalProperties": true,
+            "title": "Churn",
+            "type": "object"
+          },
+          "costs_by_month": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Costs By Month",
+            "type": "array"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "leads": {
+            "additionalProperties": true,
+            "title": "Leads",
+            "type": "object"
+          },
+          "mrr": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Mrr",
+            "type": "object"
+          },
+          "open_debt": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Open Debt",
+            "type": "object"
+          },
+          "renewal": {
+            "additionalProperties": true,
+            "title": "Renewal",
+            "type": "object"
+          },
+          "revenue_by_month": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Revenue By Month",
+            "type": "array"
+          },
+          "revenue_by_tenant": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Revenue By Tenant",
+            "type": "array"
+          },
+          "revenue_by_year": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Revenue By Year",
+            "type": "array"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "subscriptions_by_plan": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Subscriptions By Plan",
+            "type": "array"
+          },
+          "subscriptions_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Subscriptions By Status",
+            "type": "object"
+          },
+          "trial_conversion": {
+            "additionalProperties": true,
+            "title": "Trial Conversion",
+            "type": "object"
+          },
+          "usage_by_tenant": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Usage By Tenant",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "mrr",
+          "arr",
+          "revenue_by_month",
+          "revenue_by_year",
+          "revenue_by_tenant",
+          "costs_by_month",
+          "subscriptions_by_status",
+          "subscriptions_by_plan",
+          "trial_conversion",
+          "renewal",
+          "churn",
+          "leads",
+          "usage_by_tenant",
+          "open_debt"
+        ],
+        "title": "ReportOut",
+        "type": "object"
+      },
       "school_api__modules__live__schemas__CancelIn": {
         "additionalProperties": false,
         "properties": {
@@ -18891,6 +19061,43 @@
           "answered_at"
         ],
         "title": "MessageOut",
+        "type": "object"
+      },
+      "school_api__modules__lms__schemas__NoteOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "content_id": {
+            "format": "uuid",
+            "title": "Content Id",
+            "type": "string"
+          },
+          "row_version": {
+            "title": "Row Version",
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "content_id",
+          "body",
+          "updated_at",
+          "row_version"
+        ],
+        "title": "NoteOut",
         "type": "object"
       },
       "school_api__modules__lms__schemas__ProgressOut": {
@@ -19246,6 +19453,215 @@
           }
         },
         "title": "Counts",
+        "type": "object"
+      },
+      "school_api__modules__safeguarding__schemas__NoteOut": {
+        "properties": {
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "author_user_id": {
+            "format": "uuid",
+            "title": "Author User Id",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "follow_up_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "student_user_id": {
+            "format": "uuid",
+            "title": "Student User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "student_user_id",
+          "author_user_id",
+          "author_name",
+          "body",
+          "follow_up_on",
+          "created_at"
+        ],
+        "title": "NoteOut",
+        "type": "object"
+      },
+      "school_api__modules__safeguarding__schemas__ReportOut": {
+        "properties": {
+          "category": {
+            "enum": [
+              "bullying",
+              "harassment",
+              "inappropriate_content",
+              "unknown_contact",
+              "wellbeing_concern",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "context": {
+            "enum": [
+              "live_class",
+              "conversation",
+              "ai_tutor",
+              "content",
+              "school",
+              "other"
+            ],
+            "title": "Context",
+            "type": "string"
+          },
+          "context_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Ref"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "handled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled At"
+          },
+          "handled_by_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled By User Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reporter_name": {
+            "title": "Reporter Name",
+            "type": "string"
+          },
+          "reporter_user_id": {
+            "format": "uuid",
+            "title": "Reporter User Id",
+            "type": "string"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "school_id": {
+            "format": "uuid",
+            "title": "School Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_review",
+              "resolved",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Name"
+          },
+          "subject_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject User Id"
+          }
+        },
+        "required": [
+          "id",
+          "school_id",
+          "category",
+          "context",
+          "status",
+          "created_at",
+          "handled_at",
+          "reporter_user_id",
+          "reporter_name",
+          "subject_user_id",
+          "subject_name",
+          "context_ref",
+          "description",
+          "handled_by_user_id",
+          "resolution"
+        ],
+        "title": "ReportOut",
         "type": "object"
       }
     },
@@ -22326,7 +22742,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReportOut"
+                  "$ref": "#/components/schemas/school_api__modules__billing__schemas__ReportOut"
                 }
               }
             },
@@ -36570,6 +36986,118 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenant_id}/my-safety-reports": {
+      "get": {
+        "operationId": "my_reports_api_v1_tenants__tenant_id__my_safety_reports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyReportOut"
+                  },
+                  "title": "Response My Reports Api V1 Tenants  Tenant Id  My Safety Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Reports",
+        "tags": [
+          "safeguarding"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenant_id}/my-timetable": {
       "get": {
         "description": "The caller's own week: classes they teach or attend, from active schedules.",
@@ -39640,6 +40168,124 @@
         "summary": "Overview",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/safety-reports": {
+      "post": {
+        "operationId": "file_report_api_v1_tenants__tenant_id__safety_reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "File Report",
+        "tags": [
+          "safeguarding"
         ]
       }
     },
@@ -57537,6 +58183,288 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenant_id}/schools/{school_id}/safety-reports": {
+      "get": {
+        "operationId": "school_reports_api_v1_tenants__tenant_id__schools__school_id__safety_reports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "school_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "School Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "in_review",
+                    "resolved",
+                    "dismissed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/school_api__modules__safeguarding__schemas__ReportOut"
+                  },
+                  "title": "Response School Reports Api V1 Tenants  Tenant Id  Schools  School Id  Safety Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "School Reports",
+        "tags": [
+          "safeguarding"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/schools/{school_id}/safety-reports/{report_id}/decision": {
+      "post": {
+        "operationId": "decide_api_v1_tenants__tenant_id__schools__school_id__safety_reports__report_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "school_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "School Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/school_api__modules__safeguarding__schemas__ReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "safeguarding"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenant_id}/schools/{school_id}/schedules": {
       "get": {
         "operationId": "list_schedules_api_v1_tenants__tenant_id__schools__school_id__schedules_get",
@@ -58386,6 +59314,274 @@
         "summary": "Delete Entry",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/schools/{school_id}/students/{student_user_id}/counseling-notes": {
+      "get": {
+        "operationId": "list_notes_api_v1_tenants__tenant_id__schools__school_id__students__student_user_id__counseling_notes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "school_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "School Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "student_user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/school_api__modules__safeguarding__schemas__NoteOut"
+                  },
+                  "title": "Response List Notes Api V1 Tenants  Tenant Id  Schools  School Id  Students  Student User Id  Counseling Notes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Notes",
+        "tags": [
+          "safeguarding"
+        ]
+      },
+      "post": {
+        "operationId": "add_note_api_v1_tenants__tenant_id__schools__school_id__students__student_user_id__counseling_notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "school_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "School Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "student_user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/school_api__modules__safeguarding__schemas__NoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Note",
+        "tags": [
+          "safeguarding"
         ]
       }
     },
