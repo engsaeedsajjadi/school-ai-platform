@@ -22,7 +22,7 @@ export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml 
 | `SCHOOL_AI_<SLOT>_MODEL is required with its kind` و مشابه | تنظیمات ارائه‌دهنده AI را کامل کنید ([AI.md](AI.md)). |
 | خطای اعتبارسنجی Pydantic (مثلاً `at least 32 characters`) | طول یا قالب متغیر را با [ENVIRONMENT.md](ENVIRONMENT.md) مقایسه کنید. |
 
-اگر `migrate` با خطا تمام شده، API منتظر می‌ماند: `$COMPOSE logs migrate`. پیام `Object storage is not configured or not reachable` یعنی `storage-init` تا ۶۰ ثانیه (`--wait`) منتظر ذخیره‌ساز ماند و bucket ساخته نشد: `$COMPOSE logs objectstore` و متغیرهای `SCHOOL_STORAGE_*` را بررسی کنید.
+اگر `migrate` با خطا تمام شده، API منتظر می‌ماند: `$COMPOSE logs migrate`. پیام `Object storage is not configured or not reachable` یعنی `storage-init` تا ۶۰ ثانیه (`--wait`) منتظر ذخیره‌ساز ماند و bucket ساخته نشد: `$COMPOSE logs objectstore` و متغیرهای `SCHOOL_STORAGE_*` را بررسی کنید. نام داخل پرانتز نوع خطاست؛ `EndpointConnectionError` یعنی آدرس ذخیره‌ساز از داخل container در دسترس نیست. Docker Compose متغیرهای shell را بر `--env-file` ترجیح می‌دهد، پس اگر در shell مقداری مثل `SCHOOL_STORAGE_ENDPOINT_URL=http://localhost:8333` export شده، پیش از اجرای compose آن را `unset` کنید (`env | grep ^SCHOOL_`).
 
 ## صفحه باز نمی‌شود یا گواهی HTTPS ندارد
 
