@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from school_api.db.fk_indexes import covers
 from school_api.db.models import Base
 from school_api.db.session import get_engine
 from school_api.modules.audit import service as audit
@@ -23,13 +24,48 @@ def test_models_match_migrations() -> None:
     assert diff == []
 
 
+FOREIGN_KEYS = text("""
+SELECT c.conrelid::regclass::text AS tbl, c.conname,
+       array(SELECT a.attname FROM unnest(c.conkey) WITH ORDINALITY k(n, o)
+             JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.n ORDER BY k.o) AS cols
+FROM pg_constraint c
+WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace
+""")
+# Valid, whole-table indexes only: a partial or half-built index does not serve every lookup.
+INDEXES = text("""
+SELECT i.indrelid::regclass::text AS tbl,
+       array(SELECT a.attname FROM unnest(i.indkey) WITH ORDINALITY k(n, o)
+             JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.n ORDER BY k.o) AS cols
+FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid
+WHERE t.relnamespace = 'public'::regnamespace AND i.indpred IS NULL AND i.indisvalid
+""")
+
+
+def test_every_foreign_key_has_an_index_in_the_database() -> None:
+    from tests.conftest import admin_engine
+
+    with admin_engine.connect() as conn:
+        fks = conn.execute(FOREIGN_KEYS).all()
+        indexes = conn.execute(INDEXES).all()
+    by_table: dict[str, list[list[str]]] = {}
+    for row in indexes:
+        by_table.setdefault(row.tbl, []).append(list(row.cols))
+    assert len(fks) > 300
+    missing = [
+        f"{fk.tbl}.{fk.conname} {list(fk.cols)}"
+        for fk in fks
+        if not any(covers(ix, list(fk.cols)) for ix in by_table.get(fk.tbl, []))
+    ]
+    assert missing == []
+
+
 def test_downgrade_and_upgrade_roundtrip() -> None:
     cfg = alembic_config()
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
     _ensure_app_role()  # tables were re-created: grant the app role again
     with get_engine().connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0017"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0018"
 
 
 def test_upgrade_backfills_school_for_v1_school_roles() -> None:

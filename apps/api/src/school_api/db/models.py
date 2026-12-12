@@ -1,6 +1,7 @@
 """Import every model so Alembic and metadata see the whole schema."""
 
 from school_api.db.base import Base
+from school_api.db.fk_indexes import index_foreign_keys
 from school_api.modules.academics.models import (
     AcademicYear,
     Classroom,
@@ -238,3 +239,5 @@ __all__ = [
     "UnitPrerequisite",
     "User",
 ]
+
+index_foreign_keys(Base.metadata)
