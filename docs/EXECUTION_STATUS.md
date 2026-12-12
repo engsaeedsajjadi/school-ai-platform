@@ -1,8 +1,81 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
-Branch فاز جاری: `feat/phase-10-adaptive-learning` (روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
-فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 (یادگیری تطبیقی) VERIFIED در PR فاز 10؛ فاز بعدی: **11 — موبایل و دسکتاپ**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+Branch فاز جاری: `feat/phase-11-mobile-desktop` (روی `feat/phase-10-adaptive-learning`، PR #12، روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
+فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 (موبایل و دسکتاپ) TESTING در PR فاز 11 تا نتیجه ساخت‌های بومی در CI؛ فاز بعدی: **12 — تجاری‌سازی و SaaS**. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## فاز 11 — اپلیکیشن موبایل و دسکتاپ (Mobile & Desktop)
+
+**وضعیت: TESTING** (محیط توسعه Claude، 2026-12-12). هر چه این محیط می‌توانست اجرا کند اجرا شد و پاس شد؛ ساخت Android، iOS، ویندوز و macOS در CI (`native.yml`) اجرا می‌شود و تا نتیجه آن معلوم نشود فاز VERIFIED نیست. تصمیم‌ها: [ADR-0023](architecture/adr/0023-native-clients.md) و D-83 تا D-88.
+
+### آنچه ساخته شد
+| بخش (دستور فاز 11) | محتوا |
+|---|---|
+| معماری مشترک | یک API و یک قرارداد: `packages/api-client` (کلاینت تایپ‌شده از `docs/api/openapi.json` با openapi-fetch، تمدید نشست یک‌باره و مشترک، صف پاسخ آزمون) و `packages/design-tokens` (همان رنگ‌ها، فاصله‌ها و شعاع‌های وب) برای وب، موبایل و دسکتاپ. معماری مستقل و ناسازگار ساخته نشد. |
+| ورود امن بومی (API) | `client=native` در ورود و MFA: refresh token در بدنه پاسخ و نه کوکی، نشست با `client=native`؛ `POST /auth/native/refresh` با چرخش و تشخیص استفاده دوباره (کل نشست باطل)؛ توکن وب و بومی فقط در مسیر خودشان کار می‌کنند. |
+| 11.1 موبایل (Expo SDK 58، React Native 0.88، expo-router) | ورود، پروفایل و تنظیمات، داشبورد بر پایه نقش، تکلیف (تحویل متن و فایل)، آزمون با ۸ نوع سؤال و تایمر از ساعت سرور، بانک سؤال معلم (خواندنی)، کلاس زنده با LiveKit (صدا، تصویر، اشتراک صفحه، چت، پرسش، نظرسنجی، دست بالا، رضایت ضبط)، اعلان و پیام، دستیار هوشمند، مسیر یادگیری، برنامه هفتگی، پنل والدین چندفرزندی ← [docs/mobile](mobile/README.md). |
+| ویژگی‌های فنی موبایل | Keychain و Keystore (`expo-secure-store`) فقط برای refresh token، access token فقط در حافظه؛ cache آخرین پاسخ موفق برای خواندن‌ها؛ صف محلی پاسخ آزمون که پس از وصل شدن و حتی پس از بستن اپ ارسال می‌شود؛ تلاش دوباره با فاصله افزایشی؛ deep link (`schoolai://` و لینک اعلان‌ها)؛ درخواست مجوز اعلان پس از ورود (فقط اگر سیستم اجازه پرسیدن دوباره بدهد)؛ گزارش خطا با صف محلی و حذف داده حساس. |
+| Push بومی (API) | جدول `push_devices` (توکن FCM رمزشده، hash برای یکتایی، RLS)، `GET/POST/DELETE /push/devices`، کانال FCM HTTP v1 در موتور اعلان فاز 8 با retry و باطل کردن توکن `UNREGISTERED`. |
+| گزارش خطا (API) | `POST /api/v1/client-reports` بدون نیاز به ورود، با محدودیت نرخ هر IP و حذف ایمیل، تلفن، token و رشته‌های شبیه کلید پیش از لاگ. |
+| 11.2 دسکتاپ (Tauri 2.13) | پوسته بومی دور وب‌اپ مدرسه: صفحه راه‌اندازی RTL (نشانی مدرسه، فقط https یا localhost)، فقط مبدأ مدرسه داخل پنجره و لینک‌های دیگر در مرورگر سیستم، پنجره جدید ممنوع، IPC فقط برای صفحه محلی (مبدأ مدرسه هیچ دستور بومی ندارد)، CSP سخت، تک‌نمونه، حفظ اندازه پنجره، منوی فارسی (بارگذاری، خانه، تغییر مدرسه، پاک کردن cache و داده، به‌روزرسانی، درباره)، لاگ چرخشی بدون query، به‌روزرسان امضاشده که فقط با کلید عمومی مالک روشن می‌شود؛ بسته‌های deb، rpm، AppImage، NSIS، MSI، dmg ← [docs/desktop](desktop/README.md). |
+| 11.3 طراحی | راست‌به‌چپ کامل، وزیرمتن، اعداد فارسی، پوسته روشن، تیره و سیستم، رنگ‌های مشترک با کنتراست WCAG، برچسب دسترس‌پذیری روی کنترل‌ها، اندازه لمسی حداقل ۴۴. |
+| CI | `.github/workflows/native.yml`: تست و lint موبایل و بسته‌ها، `expo export`، APK release با Gradle، ساخت iOS برای شبیه‌ساز روی macOS بدون امضا، دسکتاپ روی Ubuntu، Windows و macOS؛ در `ci.yml` تست زنده `api-client` روی API واقعی در job E2E. |
+
+### Endpointهای جدید
+- `POST /api/v1/auth/login` و `POST /api/v1/auth/mfa/verify` با `client=native` (قرارداد وب بدون تغییر).
+- `POST /api/v1/auth/native/refresh`.
+- `GET/POST /api/v1/tenants/{t}/push/devices`، `DELETE …/push/devices/{d}`.
+- `POST /api/v1/client-reports`.
+
+### فایل‌ها
+- جدید (API): `modules/clientreports/`، `migrations/versions/0016_phase_11_native_clients.py`، `tests/test_native.py`، `tests/test_client_reports.py`.
+- جدید (بسته‌ها): `packages/api-client/`، `packages/design-tokens/`.
+- جدید (اپ‌ها): `apps/mobile/`، `apps/desktop/`.
+- جدید (CI و سند): `.github/workflows/native.yml`، `docs/mobile/README.md`، `docs/desktop/README.md` و دو تصویر، ADR-0023.
+- تغییر: ماژول‌های auth و notifications، `core/config.py`، `db/models.py`، `main.py`، `docs/api/openapi.json`، `.github/workflows/ci.yml`، `pnpm-workspace.yaml`، `pnpm-lock.yaml`، DATABASE، AUTHORIZATION_MATRIX، DECISION_LOG.
+- Migration: `0016_phase_11_native_clients` (`push_devices` با RLS اجباری، ستون `auth_sessions.client`).
+
+### نتایج واقعی اجرا (محیط توسعه Claude، 2026-12-12)
+| بررسی | نتیجه |
+|---|---|
+| pytest کامل روی PostgreSQL 18 واقعی (نقش غیرمدیر با RLS)، Valkey، SeaweedFS، Mailpit | **۳۹۱ پاس، ۵ skip، ۰ شکست** در اجرای کامل (۱۳ دقیقه؛ ۱۲ تست جدید در `test_native.py` و `test_client_reports.py`؛ skipها همان تست‌های LiveKit و Ollama که سرویس و کلید ندارند) |
+| ruff، ruff format، mypy | تمیز |
+| `api-client` زنده روی API واقعی با RLS (ورود بومی، چرخش و استفاده دوباره، رمز غلط، آزمون با قطع شبکه و راه‌اندازی دوباره اپ) | **۴ از ۴ پاس** |
+| `design-tokens` | **۵ از ۵ پاس** |
+| موبایل: tsc، ESLint (با قواعد React Compiler) | تمیز |
+| موبایل: Jest با React Native Testing Library | **۲۵ از ۲۵ پاس** در ۳ فایل |
+| موبایل: `expo export` برای Android و iOS (bundle Hermes) | موفق |
+| دسکتاپ: `cargo test`، `cargo fmt --check`، `cargo clippy -D warnings`، تست UI | **۹ از ۹** و **۳ از ۳ پاس**، تمیز |
+| دسکتاپ: `tauri build` روی Linux | deb، rpm و AppImage ساخته شد |
+| دسکتاپ: اجرای واقعی زیر Xvfb روی وب‌اپ و API واقعی | راه‌اندازی، رد نشانی ناامن، ذخیره نشانی بدون query، باز شدن صفحه ورود مدرسه، ورود مدیر، ماندن ورود پس از بستن و باز کردن دوباره (تصویرها در `docs/desktop/screenshots`) |
+| ساخت Android (Gradle)، iOS (Xcode)، Windows و macOS | در CI؛ نتیجه پس از اجرای `native.yml` اینجا ثبت می‌شود |
+
+### معیارهای پذیرش
+| معیار | نتیجه |
+|---|---|
+| Build Android | منتظر CI (Android SDK در این محیط در دسترس نیست) |
+| Build iOS در محیط سازگار | منتظر CI روی macOS (شبیه‌ساز، بدون امضا) |
+| Build Desktop | PASS روی Linux؛ Windows و macOS منتظر CI |
+| تست ورود | PASS (`test_native.py`، تست زنده api-client، دسکتاپ زیر Xvfb) |
+| تست آزمون | PASS (۸ نوع پاسخ در Jest؛ آزمون کامل با قطع شبکه و راه‌اندازی دوباره در تست زنده) |
+| تست اعلان | PASS برای سرور (FCM روی گیرنده HTTP محلی: ارسال، retry، حذف توکن مرده)؛ BLOCKED برای گوشی واقعی (پروژه Firebase مالک) |
+| تست کلاس زنده | PASS برای منطق (شناسه پیام، فاصله اتصال دوباره)؛ اتصال واقعی از گوشی نیاز به دستگاه و سرور LiveKit دارد |
+| تست اتصال ضعیف | PASS (cache، صف پاسخ، صف گزارش خطا) |
+| تست Responsive | PASS در دسکتاپ (حداقل ۹۰۰×۶۰۰ و همان وب‌اپ responsive که E2E موبایل و دسکتاپ دارد) |
+| تست امنیت ذخیره‌سازی | PASS (فقط refresh token در Keychain/Keystore، کلید جدا برای هر سرور، توکن FCM رمزشده و بیرون از پاسخ API، نشست وب و بومی جدا) |
+
+### BLOCKED (نیاز به مالک یا حساب خارجی)
+- انتشار در Google Play و App Store، امضای release Android، و حساب Apple Developer برای ساخت روی دستگاه iOS.
+- Push روی گوشی واقعی: پروژه Firebase (`google-services.json`، `GoogleService-Info.plist`) و کلید APNs برای iOS؛ سمت سرور `SCHOOL_FCM_PROJECT_ID` و `SCHOOL_FCM_SERVICE_ACCOUNT_JSON`.
+- کلید امضای به‌روزرسان Tauri (`TAURI_SIGNING_PRIVATE_KEY` و کلید عمومی در پیکربندی)، امضای کد Windows، و notarization در macOS.
+- هیچ انتشاری انجام نشده و ادعا نمی‌شود.
+
+### محدودیت‌ها
+- تخته سفید در موبایل نیست (در وب هست)؛ بانک سؤال در موبایل فقط خواندنی است؛ انتخاب دستگاه صوتی در موبایل نیست.
+- دسکتاپ اعلان سیستمی ندارد و رفتار آفلاین همان وب‌اپ است (جداگانه در webview تست نشد)؛ باز شدن لینک بیرونی، پاک کردن داده و به‌روزرسان در اجرای واقعی تست نشدند.
+
+### Commitها
+`88da529` API بومی و FCM، `0e0a344` api-client و design-tokens، `0898e71` گزارش خطا، `53e181c` پوسته موبایل، `13abea5` صفحه‌های موبایل، `f71b468` تست‌های موبایل، `7e3a9ad` دسکتاپ، `bbd7e6a` CI، و commit سندها.
 
 ## فاز 10 — یادگیری تطبیقی (Adaptive Learning)
 
@@ -665,8 +738,8 @@ Not Done (صریح):
 | 7 — Live Classroom | LiveKit (token کوتاه‌عمر، room lifecycle)، صدا/تصویر/اشتراک صفحه، چت، **نظرسنجی، تخته هوشمند، اتاق‌های گروهی**، دست بالا، حضور از رویدادها، ضبط با Egress و رضایت، reconnection، کیفیت شبکه، webhook امن و idempotent | VERIFIED (منتظر ادغام) | `feat/phase-7-live-classroom` / PR #9 | اتصال LiveKit تولیدی (مالک)، آزمون بار (فاز 13)، انتخاب دستگاه در UI |
 | 8 — Notifications & Parent Portal | مرکز اعلان، **Push، SMS و Email با provider adapter**، صف ارسال با retry و وضعیت، ترجیحات، پنل والد چندفرزندی، ارتباط با مدرسه، گزارش ماهانه | VERIFIED (منتظر ادغام) | `feat/phase-8-notifications-parent-portal` / PR #10 | ارسال واقعی SMS و push (مالک و استقرار)؛ گزارش هفتگی به‌جای ماهانه؛ push بومی (فاز 11)؛ D-67 |
 | 9 — AI Education Engine | model gateway چند-provider (ابری/محلی)، orchestrator، prompt registry، دستیار معلم، tutor دانش‌آموز با سیاست سنی، تولید سؤال و محتوا، **OCR، STT، TTS** با adapter، RAG tenant-aware و permission-aware روی pgvector، تحلیل یادگیری، ارزیابی AI با تأیید معلم، dataset ارزیابی فارسی | VERIFIED (منتظر ادغام) | `feat/phase-9-ai-engine` / PR #11 | آزمون زنده Claude (کلید مالک)؛ OCR، STT، TTS و streaming (D-75)؛ تحلیل فردی در فاز 10 |
-| 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | VERIFIED (منتظر ادغام) | `feat/phase-10-adaptive-learning` | آزمون تعیین سطح جداگانه، IRT/BKT و پیشنهاد با مدل زبانی (D-82)؛ دقت روی داده واقعی |
-| 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | NOT STARTED | | build iOS نیاز به macOS/Apple account (D-18) |
+| 10 — Adaptive & School Intelligence | learning profiles، skill mastery، ارزیابی اولیه، تشخیص ضعف، محتوای شخصی، تحلیل مدیریتی با نمایش عدم قطعیت | VERIFIED (منتظر ادغام) | `feat/phase-10-adaptive-learning` / PR #12 | آزمون تعیین سطح جداگانه، IRT/BKT و پیشنهاد با مدل زبانی (D-82)؛ دقت روی داده واقعی |
+| 11 — Mobile & Desktop | **React Native (Android/iOS)** و **Tauri** با API client و design tokens مشترک، push، offline، ذخیره امن token | TESTING | `feat/phase-11-mobile-desktop` | انتشار در فروشگاه‌ها، امضا، Firebase و APNs، کلید به‌روزرسان (مالک، D-88) |
 | 12 — SaaS, On-Prem & Billing | plans، subscriptions، entitlements، usage counters، billing adapter، deployment profile، installer، backup/restore، upgrade | NOT STARTED | | |
 | 13 — Production Hardening | load test (سناریوهای ۲۰ تا ۲۰۰۰ جلسه)، security review، observability (Prometheus/Grafana/Sentry)، DR، SBOM، release pipeline | NOT STARTED | | |
 
