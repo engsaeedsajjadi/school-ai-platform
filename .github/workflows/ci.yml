@@ -159,6 +159,10 @@ jobs:
       E2E_MAILPIT_URL: http://localhost:8025
       E2E_ADMIN_EMAIL: e2e-admin@example.com
       E2E_ADMIN_PASSWORD: e2e-admin-password-ci-only
+      # Plans, limits and bank transfer run for real; the global setup clears the default plan
+      # so the other specs are not held to the Free plan. No payment gateway key is used.
+      SCHOOL_BILLING_MODE: saas
+      E2E_BILLING: "1"
       # The AI engine talks to a local open model; no external AI service or key is used.
       E2E_AI: "1"
       SCHOOL_AI_TIMEOUT_SECONDS: "120"
