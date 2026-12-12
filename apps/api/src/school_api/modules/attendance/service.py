@@ -256,12 +256,22 @@ def summary(
         s: func.count(case((AttendanceRecord.status == s, 1)))
         for s in ("present", "absent", "late", "excused")
     }
-    rows = db.execute(
-        select(AttendanceRecord.student_user_id, User.display_name, *counts.values())
-        .join(User, User.id == AttendanceRecord.student_user_id)
+    # Count per student first, then name and sort the few rows that come out: sorting every
+    # record by name before grouping was most of the cost on a term of real data.
+    per_student = (
+        select(AttendanceRecord.student_user_id, *(c.label(k) for k, c in counts.items()))
         .where(*conds)
-        .group_by(AttendanceRecord.student_user_id, User.display_name)
-        .order_by(User.display_name)
+        .group_by(AttendanceRecord.student_user_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(
+            per_student.c.student_user_id,
+            User.display_name,
+            *(per_student.c[k] for k in counts),
+        )
+        .join(User, User.id == per_student.c.student_user_id)
+        .order_by(User.display_name, per_student.c.student_user_id)
     ).all()
     return [
         SummaryRow(

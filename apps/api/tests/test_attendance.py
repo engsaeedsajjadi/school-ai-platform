@@ -125,6 +125,15 @@ def test_students_see_their_marks_without_the_teachers_notes_and_staff_see_a_sum
     by = {r["student_user_id"]: r for r in rows}
     assert (by[hw.student_id]["absent"], by[hw.student_id]["late"]) == (1, 1)
     assert by[hw.student2_id]["present"] == 1
+    # One row per student, named and in name order, each mark counted once.
+    assert len(rows) == 2 and all(r["display_name"] for r in rows)
+    assert [r["display_name"] for r in rows] == sorted(r["display_name"] for r in rows)
+    assert {k: by[hw.student_id][k] for k in ("present", "absent", "late", "excused")} == {
+        "present": 0,
+        "absent": 1,
+        "late": 1,
+        "excused": 0,
+    }
     too_long = {**params, "start": str(today - timedelta(days=400))}
     r = client.get(hw.s("/attendance/summary"), params=too_long, headers=hw.teacher)
     assert r.status_code == 422
