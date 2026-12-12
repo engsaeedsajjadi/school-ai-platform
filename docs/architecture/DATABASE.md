@@ -8,7 +8,7 @@
 - **تاریخچه حذف نمی‌شود**: ثبت‌نام با `status` و `ended_at` بسته می‌شود؛ `audit_events` فقط قابل افزودن است (trigger).
 - زمان‌ها `timestamptz` در UTC؛ تاریخ‌های تقویمی (شروع/پایان سال و نیمسال) نوع `date` میلادی‌اند و فقط در UI شمسی نمایش داده می‌شوند.
 
-## ERD (فاز 3a، 4، 5، 6a، 6b، 7 و 8)
+## ERD (فاز 3a، 4، 5، 6a، 6b، 7، 8 و 9)
 
 ```mermaid
 erDiagram
@@ -108,6 +108,16 @@ erDiagram
     guardian_link_requests |o--o| guardian_student_relations : "approval creates"
     schools ||--o{ conversations : "guardian <-> staff"
     conversations ||--o{ conversation_messages : ""
+    tenants ||--o| ai_policies : "AI policy"
+    users ||--o{ ai_requests : "ledger, no text"
+    tenants ||--o{ ai_cache : "answers by hash"
+    users ||--o{ ai_conversations : "tutor, owner only"
+    ai_conversations ||--o{ ai_messages : ""
+    ai_requests |o--o{ ai_messages : "answered by"
+    schools ||--o{ ai_drafts : "teacher drafts"
+    ai_requests |o--o{ ai_drafts : "answered by"
+    contents ||--o| knowledge_sources : "index state"
+    contents ||--o{ knowledge_chunks : "text + vector(pgvector)"
 ```
 
 ## قیدهای مهم
@@ -169,7 +179,7 @@ erDiagram
 | `conversations`، `conversation_messages` | موضوع ۱ تا ۲۰۰ و پیام ۱ تا ۴۰۰۰ نویسه؛ FK ترکیبی tenant/school | گفتگوی ولی و مدرسه |
 
 ## RLS
-جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`. فاز 7 (migration 0012): `live_sessions`، `live_rooms`، `live_participants`، `live_session_events`، `live_session_consents`، `live_recordings`، `live_messages`، `live_polls`، `live_poll_options`، `live_poll_votes`، `live_hand_raises`، `live_whiteboard_ops`. فاز 8 (migration 0013): `notifications`، `notification_deliveries`، `notification_preferences`، `push_subscriptions`، `notification_broadcasts`، `notification_templates`، `attendance_records`، `guardian_link_requests`، `conversations`، `conversation_messages`.
+جدول‌های دارای RLS (ENABLE + FORCE): `memberships`، `schools`، `guardian_student_relations`، `support_access_grants` (0002)؛ `regions`، `academic_years`، `terms`، `grade_levels`، `fields`، `subjects`، `classrooms`، `enrollments`، `teacher_assignments` (0003)؛ `consent_records` (0004)؛ `import_batches`، `import_rows`، `background_jobs` (0005)؛ `student_profiles`، `teacher_profiles` (0006)؛ `schedules`، `schedule_entries`، `holidays`، `courses`، `curriculum_units` (0008)؛ `contents`، `content_versions`، `content_audiences`، `content_downloads`، `learning_paths`، `learning_path_items`، `content_progress`، `content_notes`، `sync_operations` (0009). تست `test_every_tenant_table_has_forced_row_level_security` هر جدول دارای `tenant_id` را بررسی می‌کند. بدون RLS: `tenants`، `organizations`، `users`، `auth_sessions`، `audit_events` (ADR-0003). فاز 6a (migration 0010): `rubrics`، `rubric_criteria`، `assignments`، `assignment_students`، `assignment_groups`، `assignment_group_members`، `assignment_attachments`، `submissions`، `submission_versions`، `submission_files`، `grades`، `grade_criterion_scores`، `grade_events`. فاز 6b (migration 0011): `question_banks`، `question_categories`، `question_images`، `questions`، `exams`، `exam_questions`، `exam_attempts`، `exam_answers`، `exam_score_events`. فاز 7 (migration 0012): `live_sessions`، `live_rooms`، `live_participants`، `live_session_events`، `live_session_consents`، `live_recordings`، `live_messages`، `live_polls`، `live_poll_options`، `live_poll_votes`، `live_hand_raises`، `live_whiteboard_ops`. فاز 8 (migration 0013): `notifications`، `notification_deliveries`، `notification_preferences`، `push_subscriptions`، `notification_broadcasts`، `notification_templates`، `attendance_records`، `guardian_link_requests`، `conversations`، `conversation_messages`. فاز 9 (migration 0014، افزونه `vector`): `ai_policies`، `ai_requests`، `ai_cache`، `ai_conversations`، `ai_messages`، `ai_drafts`، `knowledge_sources`، `knowledge_chunks`.
 
 ## Migration
 - `0003` شامل migration داده است: `vice_principal` ← `academic_deputy`. downgrade آن را برمی‌گرداند و membershipهای `regional_admin` را حذف می‌کند (چون در طرح قبلی معنا ندارند).

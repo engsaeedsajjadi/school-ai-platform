@@ -11,6 +11,16 @@ from school_api.modules.academics.models import (
     TeacherAssignment,
     Term,
 )
+from school_api.modules.ai.models import (
+    AICache,
+    AIConversation,
+    AIDraft,
+    AIMessage,
+    AIPolicy,
+    AIRequest,
+    KnowledgeChunk,
+    KnowledgeSource,
+)
 from school_api.modules.assignments.models import (
     Assignment,
     AssignmentAttachment,
@@ -98,6 +108,12 @@ from school_api.modules.tenancy.models import (
 )
 
 __all__ = [
+    "AICache",
+    "AIConversation",
+    "AIDraft",
+    "AIMessage",
+    "AIPolicy",
+    "AIRequest",
     "AcademicYear",
     "Assignment",
     "AssignmentAttachment",
@@ -137,6 +153,8 @@ __all__ = [
     "Holiday",
     "ImportBatch",
     "ImportRow",
+    "KnowledgeChunk",
+    "KnowledgeSource",
     "LearningPath",
     "LearningPathItem",
     "LiveHandRaise",

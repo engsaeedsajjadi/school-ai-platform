@@ -27,6 +27,9 @@ import {
 
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
+import { AIAdminSection } from "./AIAdminSection";
+import { AIAssistantSection } from "./AIAssistantSection";
+import { AITutorSection } from "./AITutorSection";
 import { AcademicsSection } from "./AcademicsSection";
 import { AssignmentsSection } from "./AssignmentsSection";
 import { ExamsSection } from "./ExamsSection";
@@ -201,6 +204,11 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       ) : null}
       {a.roles.includes("student") ? <MyAssignmentsSection tenantId={tenantId} /> : null}
       {a.roles.includes("student") ? <MyExamsSection tenantId={tenantId} /> : null}
+      {a.roles.some((r) => r === "teacher" || r === "student") ? <AITutorSection tenantId={tenantId} /> : null}
+      {can("assessment.manage") || can("assessment.author") ? (
+        <AIAssistantSection tenantId={tenantId} schools={schoolList} canManageContent={can("lms.content.manage")} />
+      ) : null}
+      {can("ai.manage") ? <AIAdminSection tenantId={tenantId} /> : null}
       {can("tenant.members.read") ? (
         <MembersSection
           tenantId={tenantId}

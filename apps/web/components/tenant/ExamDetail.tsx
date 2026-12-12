@@ -4,6 +4,7 @@ import { useCallback, useState, type FormEvent } from "react";
 
 import {
   exams,
+  type AnswerReview,
   type AttemptDetail,
   type AttemptRow,
   type Bank,
@@ -15,9 +16,10 @@ import {
   type QuestionKind,
   type ScoreEvent,
 } from "@/lib/api";
+import { ai, type DraftOutput } from "@/lib/ai";
 import { formatJalaliDateTime, toLatinDigits } from "@/lib/date";
 import { tr } from "@/lib/i18n";
-import { attemptStatusLabels, difficultyLabels, examStatusLabels, questionKindLabels, resultsPolicyLabels } from "@/lib/messages";
+import { attemptStatusLabels, difficultyLabels, examStatusLabels, messageFor, questionKindLabels, resultsPolicyLabels } from "@/lib/messages";
 
 import { Alert, Badge, Button, Field, Select } from "../ui";
 import { Section, useSubmit } from "./AcademicsSection";
@@ -25,7 +27,7 @@ import { num } from "./AssignmentsSection";
 import { describeKey, describeResponse } from "./examText";
 import { excerpt, intIn, Pager, QuestionFiltersBar } from "./examShared";
 import { DIFFICULTIES, QUESTION_KINDS } from "./QuestionEditor";
-import { Loading, Table, td, useLoad, type Load } from "./shared";
+import { errorText, Loading, Table, td, useLoad, type Load } from "./shared";
 
 /** A datetime-local value (the device's own time zone) for an ISO time. */
 function localInput(iso: string): string {
@@ -607,6 +609,8 @@ function GradeForm({
   const [history, setHistory] = useState<ScoreEvent[] | null>(null);
   const { busy, notice, run } = useSubmit();
   const inProgress = attempt.status === "in_progress";
+  const [assistant] = useLoad<boolean>(useCallback(() => ai.status(tenantId).then((s) => s.assistant_available, () => false), [tenantId]));
+  const canSuggest = assistant.kind === "ok" && assistant.data;
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -687,6 +691,19 @@ function GradeForm({
                 />
               </div>
             )}
+            {!inProgress && canSuggest && x.kind === "essay" && x.response ? (
+              <EssaySuggestion
+                tenantId={tenantId}
+                schoolId={schoolId}
+                examId={exam.id}
+                attemptId={attempt.id}
+                answer={x}
+                onUse={(pts, text) => {
+                  setPoints((p) => ({ ...p, [x.exam_question_id]: num(pts) }));
+                  setFeedback((f) => ({ ...f, [x.exam_question_id]: text }));
+                }}
+              />
+            ) : null}
           </li>
         ))}
       </ol>
@@ -737,6 +754,101 @@ function GradeForm({
         )
       ) : null}
     </form>
+  );
+}
+
+/**
+ * An AI suggestion for one essay answer: a score and feedback the teacher may copy into the
+ * form. Nothing is saved until the teacher saves the grading; the student's name is not sent.
+ */
+function EssaySuggestion({
+  tenantId,
+  schoolId,
+  examId,
+  attemptId,
+  answer,
+  onUse,
+}: {
+  tenantId: string;
+  schoolId: string;
+  examId: string;
+  attemptId: string;
+  answer: AnswerReview;
+  onUse: (points: number, feedback: string) => void;
+}) {
+  const [rubric, setRubric] = useState("");
+  const [result, setResult] = useState<DraftOutput | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function ask() {
+    setBusy(true);
+    setError(null);
+    try {
+      const d = await ai.essayFeedback(tenantId, schoolId, examId, { attempt_id: attemptId, exam_question_id: answer.exam_question_id, rubric: rubric.trim() || null });
+      if (d.status === "ready" && d.output) setResult(d.output);
+      else setError(messageFor(d.error_code ?? "ai_unavailable"));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="rounded-[var(--radius-md)] border border-border p-3">
+      <summary className="cursor-pointer text-sm font-medium">{tr("پیشنهاد دستیار هوشمند", "AI assistant's suggestion")}</summary>
+      <div className="mt-3 flex flex-col gap-3">
+        <Field
+          id={`rub-${answer.exam_question_id}`}
+          label={tr("معیار تصحیح (اختیاری)", "Rubric (optional)")}
+          value={rubric}
+          maxLength={4000}
+          onChange={(e) => setRubric(e.target.value)}
+        />
+        <div>
+          <Button type="button" variant="ghost" busy={busy} onClick={() => void ask()}>
+            {tr("پیشنهاد بده", "Suggest")}
+          </Button>
+        </div>
+        {error ? <Alert>{error}</Alert> : null}
+        {result ? (
+          <div className="flex flex-col gap-2 text-sm">
+            <p>
+              <span className="text-text-muted">{tr("نمره پیشنهادی: ", "Suggested score: ")}</span>
+              <span className="font-bold">{`${num(result.suggested_points ?? 0)} / ${num(answer.points)}`}</span>
+            </p>
+            {result.strengths?.length ? (
+              <div>
+                <p className="text-text-muted">{tr("نقاط قوت", "Strengths")}</p>
+                <ul className="ms-4 list-disc">
+                  {result.strengths.map((t, i) => (
+                    <li key={i}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {result.improvements?.length ? (
+              <div>
+                <p className="text-text-muted">{tr("جای بهتر شدن", "To improve")}</p>
+                <ul className="ms-4 list-disc">
+                  {result.improvements.map((t, i) => (
+                    <li key={i}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {result.feedback_for_student ? <p className="whitespace-pre-wrap">{result.feedback_for_student}</p> : null}
+            <p className="text-xs text-text-muted">{tr("این فقط پیشنهاد است؛ نمره را خودتان تعیین و ذخیره می‌کنید.", "This is only a suggestion; you decide and save the score.")}</p>
+            <div>
+              <Button type="button" variant="ghost" onClick={() => onUse(result.suggested_points ?? 0, result.feedback_for_student ?? "")}>
+                {tr("استفاده در فرم تصحیح", "Use in the grading form")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </details>
   );
 }
 
