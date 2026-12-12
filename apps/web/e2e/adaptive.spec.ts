@@ -167,13 +167,15 @@ test("adaptive learning: a weak unit becomes a suggestion, the teacher corrects 
   await work.getByRole("button", { name: "ثبت نمره" }).click();
   await expect(work.getByRole("status")).toContainText("نمره ثبت شد");
 
-  // The grade reaches the worker, which rebuilds the learner's picture.
+  // The grade reaches the worker, which rebuilds the learner's picture. The learner already
+  // has one open suggestion (start the course) from opening their path, so the open count
+  // alone does not show that the grade was taken in: wait for the unit to become hard.
   const insights = page.getByRole("region", { name: "یادگیری تطبیقی کلاس‌ها" });
   await expect(async () => {
     await page.reload();
-    await expect(insights.getByRole("table").filter({ hasText: "دانش‌آموز آزمایشی" })).toContainText("۱", { timeout: 2_000 });
+    await expect(insights.getByRole("table", { name: "سرفصل‌های دشوار" })).toContainText("چگالی", { timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
-  await expect(insights).toContainText("چگالی");
+  await expect(insights.getByRole("table").filter({ hasText: "دانش‌آموز آزمایشی" })).toContainText("۱");
   const row = insights.getByRole("row").filter({ hasText: "دانش‌آموز آزمایشی" });
   await row.getByRole("button", { name: "جزئیات" }).click();
   const learner = insights.getByRole("region", { name: "جزئیات دانش‌آموز" });
