@@ -17,3 +17,9 @@ def set_tenant(db: Session, tenant_id: uuid.UUID) -> None:
 
 def set_user(db: Session, user_id: uuid.UUID) -> None:
     db.execute(text("SELECT set_config('app.user_id', :v, true)"), {"v": str(user_id)})
+
+
+def set_billing_platform(db: Session) -> None:
+    """Billing rows of every tenant, for the super admin's billing pages and for a verified
+    payment webhook (migration 0017). Only set after those checks have passed."""
+    db.execute(text("SELECT set_config('app.billing_platform', 'on', true)"))

@@ -28,3 +28,4 @@
 | [0021](0021-ai-education-engine.md) | موتور هوش مصنوعی آموزشی: gateway چند-provider، RAG در pgvector، پیش‌نویسی که فقط انسان می‌پذیرد | Accepted |
 | [0022](0022-adaptive-learning.md) | یادگیری تطبیقی: مدل دانش شفاف روی واحدهای برنامه درسی، مرور SM-2 و پیشنهادی که معلم اصلاح می‌کند | Accepted |
 | [0023](0023-native-clients.md) | اپ بومی: Expo برای موبایل و پوسته Tauri برای دسکتاپ روی API client و design tokens مشترک | Accepted |
+| [0024](0024-saas-billing.md) | SaaS: پلن‌های قابل تنظیم، اشتراک، فاکتور، درگاه پرداخت پشت Adapter و پنل Super Admin | Accepted |

@@ -172,6 +172,19 @@ def run_worker(once: bool = False) -> int:
                 logging.getLogger("school_api.notifications").exception("sweep_loop_error")
 
     threading.Thread(target=sweeper, name="notification-sweep", daemon=True).start()
+
+    def billing_sweeper() -> None:
+        # Renewals, past due and suspension (phase 12). Only on a SaaS server.
+        from school_api.modules.billing import service as billing
+
+        while not stop.wait(settings.billing_sweep_interval_seconds):
+            try:
+                billing.sweep(make_session)
+            except Exception:
+                logging.getLogger("school_api.billing").exception("billing_sweep_loop_error")
+
+    if settings.billing_mode == "saas" and settings.billing_sweep_interval_seconds > 0:
+        threading.Thread(target=billing_sweeper, name="billing-sweep", daemon=True).start()
     jobs.run_forever(make_session, stop)
     return 0
 
@@ -221,6 +234,18 @@ def notifications_sweep() -> int:
     return 0
 
 
+def billing_sweep() -> int:
+    """Move every subscription forward once (the worker also runs it on a timer)."""
+    from school_api.modules.billing import service as billing
+
+    counts = billing.sweep(get_sessionmaker())
+    if counts is None:
+        print("Another worker is sweeping; nothing done.")
+        return 0
+    print(", ".join(f"{k}: {v}" for k, v in sorted(counts.items())) or "Nothing to do.")
+    return 0
+
+
 def vapid_keygen() -> str:
     """A fresh P-256 key for Web Push, in PEM. Printed once; store it in the secret manager."""
     from cryptography.hazmat.primitives import serialization
@@ -247,6 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("storage-init", help="Create the content bucket if it is missing")
     sub.add_parser("purge-recordings", help="Delete class recordings past their retention")
     sub.add_parser("notifications-sweep", help="Queue the timed notifications once")
+    sub.add_parser("billing-sweep", help="Renew, mark past due and suspend subscriptions once")
     sub.add_parser("vapid-keygen", help="Print a new Web Push (VAPID) private key in PEM")
     w = sub.add_parser("worker", help="Run background jobs and timed notifications until stopped")
     w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
@@ -263,6 +289,8 @@ def main(argv: list[str] | None = None) -> int:
         return purge_recordings()
     if args.command == "notifications-sweep":
         return notifications_sweep()
+    if args.command == "billing-sweep":
+        return billing_sweep()
     if args.command == "seed-dev":
         return seed_dev()
     if args.command == "vapid-keygen":

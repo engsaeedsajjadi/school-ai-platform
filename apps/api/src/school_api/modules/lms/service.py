@@ -545,6 +545,9 @@ def upload_version(
             {"kind": row.kind, "allowed": sorted(files.KIND_TYPES[row.kind])},
         )
     assert mime is not None  # noqa: S101 - accepted() is False for None
+    from school_api.modules.billing import entitlements
+
+    entitlements.check_storage(db, row.tenant_id, size, settings)
     version_no = (
         db.scalar(
             select(func.max(ContentVersion.version)).where(ContentVersion.content_id == row.id)

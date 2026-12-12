@@ -36,6 +36,7 @@ from school_api.modules.adaptive.schemas import (
     ReviewOut,
     TeacherRecommendationIn,
 )
+from school_api.modules.billing.deps import require_tenant_feature
 from school_api.modules.portal.service import child
 from school_api.modules.tenancy.deps import TenantAccess, require_tenant_permission
 
@@ -46,7 +47,10 @@ router = APIRouter(
 )
 
 TENANT_READ = require_tenant_permission(Permission.TENANT_READ)
-CHILDREN_READ = require_tenant_permission(Permission.GUARDIAN_CHILDREN_READ)
+# Class-wide insight is part of the plan's advanced reports, the guardian's view of the
+# guardian portal (ADR-0024). A learner's own path is never behind a plan.
+INSIGHTS = require_tenant_feature(Permission.TENANT_READ, "advanced_reports")
+CHILDREN_READ = require_tenant_feature(Permission.GUARDIAN_CHILDREN_READ, "parent_portal")
 DB = Depends(get_db, scope="function")
 S = "/schools/{school_id}"
 
@@ -131,7 +135,7 @@ def class_view(
     school_id: uuid.UUID,
     classroom_id: uuid.UUID,
     subject_id: uuid.UUID = Query(),
-    access: TenantAccess = Depends(TENANT_READ),
+    access: TenantAccess = Depends(INSIGHTS),
     db: Session = DB,
 ) -> ClassInsightOut:
     return service.class_insight(db, access, school_id, classroom_id, subject_id)
@@ -145,7 +149,7 @@ def class_view(
 def recompute_class(
     school_id: uuid.UUID,
     classroom_id: uuid.UUID,
-    access: TenantAccess = Depends(TENANT_READ),
+    access: TenantAccess = Depends(INSIGHTS),
     db: Session = DB,
 ) -> RecomputeOut:
     return RecomputeOut(students=service.recompute_classroom(db, access, school_id, classroom_id))
@@ -153,7 +157,7 @@ def recompute_class(
 
 @router.get(S + "/learning/quality", response_model=QualityOut)
 def quality(
-    school_id: uuid.UUID, access: TenantAccess = Depends(TENANT_READ), db: Session = DB
+    school_id: uuid.UUID, access: TenantAccess = Depends(INSIGHTS), db: Session = DB
 ) -> QualityOut:
     return service.quality(db, access, school_id)
 

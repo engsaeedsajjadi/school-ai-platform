@@ -230,9 +230,47 @@ def request_commit(
     if settings.data_encryption_key is None:
         # New accounts get temporary passwords, which are only kept encrypted.
         raise AppError(503, "not_configured", "Encryption key is not configured")
+    _check_plan(db, settings, batch)
     batch.status = "committing"
     jobs.enqueue(db, access.tenant.id, "import.commit", {"batch_id": str(batch.id)})
     return batch
+
+
+def _check_plan(db: Session, settings: Settings, batch: ImportBatch) -> None:
+    """The plan's student or teacher limit, for the people this import would add."""
+    from school_api.modules.billing import entitlements
+
+    role = IMPORT_ROLE[batch.kind]
+    if role not in ("student", "teacher"):
+        return
+    emails = set(
+        db.scalars(
+            select(ImportRow.email).where(
+                ImportRow.batch_id == batch.id,
+                ImportRow.status == "valid",
+                ImportRow.email.is_not(None),
+            )
+        )
+    )
+    if not emails:
+        return
+    already = db.scalar(
+        select(func.count(func.distinct(Membership.user_id)))
+        .join(User, User.id == Membership.user_id)
+        .where(
+            Membership.tenant_id == batch.tenant_id,
+            Membership.role == role,
+            Membership.status == "active",
+            User.email.in_(emails),
+        )
+    )
+    entitlements.check(
+        db,
+        batch.tenant_id,
+        "students" if role == "student" else "teachers",
+        len(emails) - int(already or 0),
+        settings,
+    )
 
 
 def take_credentials(

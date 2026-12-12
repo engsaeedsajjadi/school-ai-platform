@@ -333,6 +333,10 @@ def _add_participant(db: Session, s: LiveSession, user_id: uuid.UUID, role: str)
 
 
 def create_session(db: Session, st: Staff, body: LiveSessionCreate) -> LiveSession:
+    from school_api.modules.billing import entitlements
+
+    entitlements.require_feature(db, st.tenant_id, "live_classroom")
+    entitlements.check(db, st.tenant_id, "live_sessions_monthly")
     ta = db.scalar(
         select(TeacherAssignment).where(
             TeacherAssignment.tenant_id == st.tenant_id,
@@ -2109,7 +2113,10 @@ def start_recording(
     provider: LiveProvider | None,
     session_id: uuid.UUID,
 ) -> LiveRecording:
+    from school_api.modules.billing import entitlements
+
     s = get_session(db, st, session_id, lock=True)
+    entitlements.require_feature(db, st.tenant_id, "live_recording", settings)
     ready = recording_readiness(db, settings, provider, s)
     if not ready.can_start:
         raise AppError(
@@ -2132,6 +2139,11 @@ def start_recording(
         raise conflict("recording_running", "A recording is already running")
     rec_id = uuid.uuid4()
     at = now()
+    # The plan may keep recordings for less time than the server's own setting, never more.
+    keep_days = settings.live_recording_retention_days
+    plan_days = entitlements.retention_days(db, st.tenant_id, settings)
+    if plan_days is not None:
+        keep_days = min(keep_days, plan_days)
     rec = LiveRecording(
         id=rec_id,
         tenant_id=s.tenant_id,
@@ -2142,7 +2154,7 @@ def start_recording(
         started_by_user_id=st.user_id,
         started_at=at,
         storage_key=f"live/{s.tenant_id}/{s.school_id}/{s.id}/{rec_id}.mp4",
-        retain_until=at + timedelta(days=settings.live_recording_retention_days),
+        retain_until=at + timedelta(days=keep_days),
     )
     try:
         rec.egress_id = provider.start_recording(main.room_name, storage_key=rec.storage_key)

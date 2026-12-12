@@ -264,7 +264,12 @@ def add_image(
     if bank.archived:
         raise AppError(409, "conflict", "The bank is archived")
     up = assignments._store_file(
-        settings, f, file_name, "image", f"{bank.tenant_id}/{bank.school_id}/questions/{bank.id}"
+        settings,
+        f,
+        file_name,
+        "image",
+        f"{bank.tenant_id}/{bank.school_id}/questions/{bank.id}",
+        assignments._quota(db, bank.tenant_id, settings),
     )
     img = QuestionImage(
         tenant_id=bank.tenant_id,
