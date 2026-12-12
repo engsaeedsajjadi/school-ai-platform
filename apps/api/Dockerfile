@@ -16,7 +16,11 @@ WORKDIR /app
 COPY --from=build --chown=school:school /app/.venv ./.venv
 COPY --chown=school:school alembic.ini ./
 COPY --chown=school:school migrations ./migrations
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# The worker's heartbeat lives here; it is the only path the app writes, so the root file
+# system can be mounted read-only (with a tmpfs here and on /tmp).
+RUN mkdir -p /app/run && chown school:school /app/run
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    SCHOOL_WORKER_HEARTBEAT_FILE=/app/run/worker-heartbeat
 USER school
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 \

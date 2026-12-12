@@ -132,8 +132,13 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # Healthy while the worker loop reaches the database (it touches a heartbeat file each loop).
     healthcheck:
-      disable: true
+      test: ["CMD", "school-api", "worker-health", "--max-age", "300"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
     stop_grace_period: 30s
     restart: unless-stopped
 

@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # Bearer token Prometheus sends to GET /metrics. Unset, /metrics answers outside production
     # only. At least 32 characters when set.
     metrics_token: SecretStr | None = Field(default=None, min_length=32)
+    # The worker touches this file after every loop that reached the database; the container's
+    # health check (`school-api worker-health`) fails when it grows old. The image sets it to a
+    # directory only the app user can write; unset, the worker keeps no heartbeat.
+    worker_heartbeat_file: str | None = None
 
     jwt_secret: SecretStr = Field(min_length=32)
     jwt_issuer: str = "school-ai-platform"

@@ -13,6 +13,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import and_, or_, select, text
@@ -162,14 +163,30 @@ def default_worker_id() -> str:
     return f"{socket.gethostname()}:{os.getpid()}"
 
 
+def beat(heartbeat: Path | None) -> None:
+    """Touch the heartbeat file after a loop that reached the database (`school-api
+    worker-health` reads its age). A failed write must never stop the worker."""
+    if heartbeat is None:
+        return
+    try:
+        heartbeat.touch()
+    except OSError:
+        logger.warning("worker_heartbeat_failed")
+
+
 def run_forever(
-    make_session: sessionmaker[Session], stop: threading.Event, poll_seconds: float = 2.0
+    make_session: sessionmaker[Session],
+    stop: threading.Event,
+    poll_seconds: float = 2.0,
+    heartbeat: Path | None = None,
 ) -> None:
     worker_id = default_worker_id()
     logger.info("worker_started", extra={"worker_id": worker_id})
     while not stop.is_set():
         try:
-            if not run_one(make_session, worker_id):
+            ran = run_one(make_session, worker_id)
+            beat(heartbeat)
+            if not ran:
                 stop.wait(poll_seconds)
         except Exception:  # database unavailable: wait and try again
             logger.exception("worker_loop_error")

@@ -7,6 +7,8 @@ import logging
 import os
 import re
 import sys
+import time
+from pathlib import Path
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select, text
@@ -185,7 +187,28 @@ def run_worker(once: bool = False) -> int:
 
     if settings.billing_mode == "saas" and settings.billing_sweep_interval_seconds > 0:
         threading.Thread(target=billing_sweeper, name="billing-sweep", daemon=True).start()
-    jobs.run_forever(make_session, stop)
+    beat = Path(settings.worker_heartbeat_file) if settings.worker_heartbeat_file else None
+    jobs.run_forever(make_session, stop, heartbeat=beat)
+    return 0
+
+
+def worker_health(max_age_seconds: int) -> int:
+    """Exit 0 when this container's worker reached the database within max_age_seconds."""
+    from school_api.core.config import get_settings
+
+    path = get_settings().worker_heartbeat_file
+    if not path:
+        print("worker: SCHOOL_WORKER_HEARTBEAT_FILE is not set", file=sys.stderr)
+        return 1
+    beat = Path(path)
+    try:
+        age = time.time() - beat.stat().st_mtime
+    except OSError:
+        print("worker: no heartbeat yet", file=sys.stderr)
+        return 1
+    if age > max_age_seconds:
+        print(f"worker: last heartbeat {int(age)} s ago", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -276,9 +299,13 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("vapid-keygen", help="Print a new Web Push (VAPID) private key in PEM")
     w = sub.add_parser("worker", help="Run background jobs and timed notifications until stopped")
     w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
+    wh = sub.add_parser("worker-health", help="Exit 0 if this container's worker is alive")
+    wh.add_argument("--max-age", type=int, default=300, help="Seconds since the last heartbeat")
     args = parser.parse_args(argv)
     if args.command == "worker":
         return run_worker(once=args.once)
+    if args.command == "worker-health":
+        return worker_health(args.max_age)
     if args.command == "bootstrap-admin":
         return bootstrap_admin(args.email, args.display_name)
     if args.command == "grant-app-role":

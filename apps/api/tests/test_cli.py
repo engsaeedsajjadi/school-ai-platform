@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -204,4 +206,41 @@ def test_vapid_keygen_prints_a_fresh_p256_key_the_api_accepts(
         assert len(vapid_public_key(get_settings())) == 87  # 65 bytes, base64url, no padding
     finally:
         monkeypatch.delenv("SCHOOL_WEBPUSH_VAPID_PRIVATE_KEY")
+        get_settings.cache_clear()
+
+
+def test_worker_heartbeat_and_health_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import os
+    import threading
+
+    from school_api.core.config import get_settings
+    from school_api.db.session import get_sessionmaker
+    from school_api.modules.jobs import service as jobs
+
+    beat = tmp_path / "worker-heartbeat"
+    monkeypatch.setenv("SCHOOL_WORKER_HEARTBEAT_FILE", str(beat))
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["worker-health"]) == 1  # no heartbeat yet
+        stop = threading.Event()
+        loop = threading.Thread(
+            target=jobs.run_forever,
+            args=(get_sessionmaker(), stop),
+            kwargs={"poll_seconds": 0.05, "heartbeat": beat},
+        )
+        loop.start()
+        for _ in range(100):
+            if beat.exists():
+                break
+            stop.wait(0.05)
+        stop.set()
+        loop.join(timeout=5)
+        assert cli.main(["worker-health"]) == 0
+        old = beat.stat().st_mtime - 600
+        os.utime(beat, (old, old))
+        assert cli.main(["worker-health", "--max-age", "300"]) == 1
+        assert "last heartbeat" in capsys.readouterr().err
+    finally:
         get_settings.cache_clear()
