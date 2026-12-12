@@ -4,6 +4,10 @@
 Branch فعلی ممیزی تکمیلی: `integration/release-audit-v2` (PR #17 به `main`). PR #16 (`integration/complete-platform-release` = `main` + فاز 13 که فازهای 7 تا 12 را دارد + اصلاحات ممیزی) با merge commit `c3383e6` در `main` ادغام شد؛ PRهای #1 تا #8 پیش‌تر ادغام شده بودند.
 فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز 12 VERIFIED در PR #14؛ فاز 13 (سخت‌سازی Production) VERIFIED در PR #15. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
 
+## ادامه کار پس از ممیزی v2 (2026-12-12)
+
+**وضعیت: REVIEW** — PRهای #18 تا #27، هیچ‌کدام ادغام نشده. گزارش کامل: [audit/continuation-report.md](audit/continuation-report.md). SEC-05، SEC-12 و SEC-14 رفع شد؛ SEC-04 آماده ولی اعمال‌نشده. REM-007، 008، 010، 011، 012 و 014 پیاده‌سازی شد (migrationهای ۰۰۲۲ تا ۰۰۲۷). ماتریس ردیابی روی سر زنجیره: VERIFIED 106، IMPLEMENTED 1، IMPLEMENTED_UNTESTED 2، PARTIAL 10، MISSING 0، BLOCKED 6. Endpointهای تازه REM-014: `POST /auth/password-reset`، `POST /auth/password-reset/confirm`، `GET /tenants/{t}/privacy/policy`، `GET` و `POST /tenants/{t}/privacy/erasures`، `POST /tenants/{t}/privacy/erasures/{id}/cancel`؛ فرمان `school-api purge-retention`.
+
 ## ممیزی تکمیلی انتشار v2 (2026-12-12)
 
 **وضعیت: REVIEW** — PR #17. تصمیم: **READY WITH DOCUMENTED LIMITATIONS** (فقط برای پایلوت کنترل‌شده پس از چک‌لیست مالک؛ هیچ Deployment واقعی انجام نشده).
