@@ -293,6 +293,8 @@ jobs:
           # The whole pnpm workspace: web, mobile, desktop and the shared packages.
           cd ../.. && pnpm licenses list --prod --json > /tmp/node-licenses.json
           python3 scripts/check_licenses.py --python /tmp/py-licenses.json --node /tmp/node-licenses.json
+      - name: Branch protection ruleset matches the CI jobs (SEC-04)
+        run: scripts/branch-protection.sh check
       - name: Python vulnerability audit
         working-directory: apps/api
         run: |
