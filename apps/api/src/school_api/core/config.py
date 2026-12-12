@@ -1,5 +1,6 @@
 """Runtime configuration. Every secret comes from the environment; nothing has a usable default."""
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
@@ -164,6 +165,54 @@ class Settings(BaseSettings):
     notify_weekly_report_weekday: int = Field(default=3, ge=0, le=6)
     notify_weekly_report_hour: int = Field(default=18, ge=0, le=23)
 
+    # --- AI engine (phase 9, ADR-0021) ------------------------------------------------------
+    # Two chat slots (primary, fallback) and one embedding slot. Each slot is an adapter kind
+    # and its endpoint; nothing is tied to one vendor. Unset kind = slot off. With no chat
+    # slot the AI features answer 503 ai_unavailable; with no embedding slot retrieval uses
+    # full-text search only.
+    #   openai     any OpenAI-compatible API (Ollama, vLLM, llama.cpp, LocalAI, hosted
+    #              gateways) at <base_url>/chat/completions and <base_url>/embeddings
+    #   anthropic  the Claude Messages API through the official SDK
+    # "external" marks a provider that the school does not run itself: data reaches it only
+    # when the tenant's AI policy allows external providers, and with personal data removed.
+    ai_primary_kind: Literal["openai", "anthropic"] | None = None
+    ai_primary_base_url: str | None = Field(default=None, pattern=r"^https?://")
+    ai_primary_api_key: SecretStr | None = None
+    ai_primary_model: str | None = None
+    ai_primary_external: bool = True
+    ai_primary_price_input_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
+    ai_primary_price_output_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
+    ai_fallback_kind: Literal["openai", "anthropic"] | None = None
+    ai_fallback_base_url: str | None = Field(default=None, pattern=r"^https?://")
+    ai_fallback_api_key: SecretStr | None = None
+    ai_fallback_model: str | None = None
+    ai_fallback_external: bool = True
+    ai_fallback_price_input_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
+    ai_fallback_price_output_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
+    ai_embedding_kind: Literal["openai"] | None = None
+    ai_embedding_base_url: str | None = Field(default=None, pattern=r"^https?://")
+    ai_embedding_api_key: SecretStr | None = None
+    ai_embedding_model: str | None = None
+    ai_embedding_external: bool = True
+    ai_embedding_price_input_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
+    ai_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
+    # Cap on one answer. Thinking models spend part of it reasoning before they answer.
+    ai_max_output_tokens: int = Field(default=4096, ge=256, le=64_000)
+    # Claude only: reasoning effort, and the API's server-side retry on another Claude model
+    # when a safety classifier declines (beta, on by default).
+    ai_anthropic_effort: Literal["low", "medium", "high"] = "medium"
+    ai_anthropic_server_fallback: bool = True
+    ai_requests_per_minute_per_user: int = Field(default=10, ge=1, le=600)
+    ai_cache_ttl_seconds: int = Field(default=7 * 24 * 3600, ge=0, le=90 * 24 * 3600)
+    # A slot that failed this many times in a row is skipped for the cooldown.
+    ai_breaker_failures: int = Field(default=3, ge=1, le=50)
+    ai_breaker_cooldown_seconds: int = Field(default=60, ge=5, le=3600)
+    # Retrieval: chunk size in characters and how many chunks reach the prompt.
+    ai_chunk_chars: int = Field(default=1200, ge=300, le=3500)
+    ai_retrieval_top_k: int = Field(default=4, ge=1, le=12)
+    # Files larger than this are not read for the index.
+    ai_index_max_file_mb: int = Field(default=20, ge=1, le=200)
+
     log_level: str = "INFO"
 
     @model_validator(mode="after")
@@ -184,6 +233,16 @@ class Settings(BaseSettings):
                 raise ValueError("SCHOOL_WEBPUSH_ALLOW_INSECURE_ENDPOINTS is for tests only")
             if self.smtp_host and self.smtp_security == "none":
                 raise ValueError("SCHOOL_SMTP_SECURITY=none is not allowed in production")
+        for slot in ("primary", "fallback", "embedding"):
+            kind = getattr(self, f"ai_{slot}_kind")
+            if kind is None:
+                continue
+            if not getattr(self, f"ai_{slot}_model"):
+                raise ValueError(f"SCHOOL_AI_{slot.upper()}_MODEL is required with its kind")
+            if kind == "openai" and not getattr(self, f"ai_{slot}_base_url"):
+                raise ValueError(f"SCHOOL_AI_{slot.upper()}_BASE_URL is required for openai")
+            if kind == "anthropic" and getattr(self, f"ai_{slot}_api_key") is None:
+                raise ValueError(f"SCHOOL_AI_{slot.upper()}_API_KEY is required for anthropic")
         if (self.livekit_api_key is None) != (self.livekit_api_secret is None):
             raise ValueError("Set both LIVEKIT_API_KEY and LIVEKIT_API_SECRET, or neither")
         return self
@@ -201,6 +260,10 @@ class Settings(BaseSettings):
         return bool(
             self.webpush_vapid_private_key and self.webpush_subject and self.data_encryption_key
         )
+
+    @property
+    def ai_configured(self) -> bool:
+        return self.ai_primary_kind is not None or self.ai_fallback_kind is not None
 
     @property
     def livekit_configured(self) -> bool:
