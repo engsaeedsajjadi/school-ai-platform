@@ -11,6 +11,14 @@ from school_api.modules.academics.models import (
     TeacherAssignment,
     Term,
 )
+from school_api.modules.adaptive.models import (
+    LearnerMastery,
+    LearnerProfile,
+    LearningRecommendation,
+    ReviewItem,
+    ReviewLog,
+    UnitPrerequisite,
+)
 from school_api.modules.ai.models import (
     AICache,
     AIConversation,
@@ -155,8 +163,11 @@ __all__ = [
     "ImportRow",
     "KnowledgeChunk",
     "KnowledgeSource",
+    "LearnerMastery",
+    "LearnerProfile",
     "LearningPath",
     "LearningPathItem",
+    "LearningRecommendation",
     "LiveHandRaise",
     "LiveMessage",
     "LiveParticipant",
@@ -182,6 +193,8 @@ __all__ = [
     "QuestionCategory",
     "QuestionImage",
     "Region",
+    "ReviewItem",
+    "ReviewLog",
     "Rubric",
     "RubricCriterion",
     "Schedule",
@@ -198,5 +211,6 @@ __all__ = [
     "TeacherProfile",
     "Tenant",
     "Term",
+    "UnitPrerequisite",
     "User",
 ]

@@ -53,6 +53,7 @@ CATEGORIES = (
     "academic_alert",
     "weekly_report",
     "guardian_link",  # a guardian's link request was decided
+    "review_due",  # spaced-repetition reviews are due today (phase 10)
 )
 CHANNELS = ("email", "sms", "push")
 DELIVERY_STATUSES = ("queued", "sending", "sent", "failed", "skipped")

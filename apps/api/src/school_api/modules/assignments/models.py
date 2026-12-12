@@ -33,6 +33,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from school_api.db.base import Base
 from school_api.modules.academics.models import SchoolOwned, _in, _parent_fk, _school_fk
 from school_api.modules.grading.models import Score
+from school_api.modules.planning.models import unit_fk
 
 ASSIGNMENT_KINDS = ("individual", "group")
 ASSIGNMENT_STATUSES = ("draft", "published", "closed")
@@ -75,6 +76,7 @@ class Assignment(SchoolOwned, Base):
             name="fk_assignments_teacher_assignment",
         ),
         _parent_fk("rubric_id", "rubrics"),
+        unit_fk(),
         UniqueConstraint("tenant_id", "school_id", "id", name="uq_assignments_scope_id"),
         CheckConstraint(_in("kind", ASSIGNMENT_KINDS), name="kind_valid"),
         CheckConstraint(_in("status", ASSIGNMENT_STATUSES), name="status_valid"),
@@ -104,6 +106,8 @@ class Assignment(SchoolOwned, Base):
     late_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     max_score: Mapped[Decimal] = mapped_column(Score, nullable=False)
     rubric_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    # The curriculum unit this work assesses (adaptive learning, phase 10).
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
