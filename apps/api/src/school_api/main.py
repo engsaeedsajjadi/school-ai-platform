@@ -9,6 +9,7 @@ from school_api.modules.adaptive.router import router as adaptive_router
 from school_api.modules.ai.router import router as ai_router
 from school_api.modules.assignments.router import router as assignments_router
 from school_api.modules.attendance.router import router as attendance_router
+from school_api.modules.clientreports.router import router as client_reports_router
 from school_api.modules.exams.router import router as exams_router
 from school_api.modules.grading.router import router as grading_router
 from school_api.modules.identity.router import router as auth_router
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
         reports_router,
         ai_router,
         adaptive_router,
+        client_reports_router,
     )
     for r in routers:
         api.include_router(r)

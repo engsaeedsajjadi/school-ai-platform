@@ -160,6 +160,8 @@ class Settings(BaseSettings):
     fcm_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     # Tests only: lets a local receiver on http://127.0.0.1 stand in for FCM and its token URL.
     fcm_allow_insecure_endpoints: bool = False
+    # Crash reports from the native apps, per client address per hour (ADR-0023).
+    client_report_max_per_hour: int = Field(default=30, ge=1, le=10000)
     # Delivery limits: past them a message is skipped (kept in-app), not queued.
     notify_max_attempts: int = Field(default=5, ge=1, le=10)
     notify_sms_max_per_user_per_day: int = Field(default=10, ge=0, le=200)

@@ -185,6 +185,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report */
+        post: operations["report_api_v1_client_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/{token}": {
         parameters: {
             query?: never;
@@ -4930,6 +4947,49 @@ export interface components {
             school_id: string;
             /** Status */
             status: string;
+        };
+        /** ClientReportIn */
+        ClientReportIn: {
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "mobile" | "desktop";
+            /** App Version */
+            app_version: string;
+            /**
+             * Fatal
+             * @default false
+             */
+            fatal?: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "js_error" | "unhandled_rejection" | "render_error" | "native_crash";
+            /** Message */
+            message: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Os Version */
+            os_version?: string | null;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "android" | "ios" | "windows" | "macos" | "linux" | "web";
+            /** Screen */
+            screen?: string | null;
+            /** Stack */
+            stack?: string | null;
+        };
+        /** ClientReportOut */
+        ClientReportOut: {
+            /** Accepted */
+            accepted: boolean;
         };
         /** ConsentDecisionIn */
         ConsentDecisionIn: {
@@ -11051,6 +11111,48 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    report_api_v1_client_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientReportOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

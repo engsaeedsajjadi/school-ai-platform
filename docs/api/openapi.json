@@ -2670,6 +2670,123 @@
         "title": "ClassroomOut",
         "type": "object"
       },
+      "ClientReportIn": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "enum": [
+              "mobile",
+              "desktop"
+            ],
+            "title": "App",
+            "type": "string"
+          },
+          "app_version": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^[\\w.+-]+$",
+            "title": "App Version",
+            "type": "string"
+          },
+          "fatal": {
+            "default": false,
+            "title": "Fatal",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "js_error",
+              "unhandled_rejection",
+              "render_error",
+              "native_crash"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "os_version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Version"
+          },
+          "platform": {
+            "enum": [
+              "android",
+              "ios",
+              "windows",
+              "macos",
+              "linux",
+              "web"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "maxLength": 16000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stack"
+          }
+        },
+        "required": [
+          "app",
+          "platform",
+          "app_version",
+          "kind",
+          "message",
+          "occurred_at"
+        ],
+        "title": "ClientReportIn",
+        "type": "object"
+      },
+      "ClientReportOut": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "ClientReportOut",
+        "type": "object"
+      },
       "ConsentDecisionIn": {
         "additionalProperties": false,
         "properties": {
@@ -17798,6 +17915,62 @@
         "summary": "Refresh",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/client-reports": {
+      "post": {
+        "operationId": "report_api_v1_client_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientReportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report",
+        "tags": [
+          "client reports"
         ]
       }
     },
