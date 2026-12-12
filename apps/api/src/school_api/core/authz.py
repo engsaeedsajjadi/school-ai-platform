@@ -77,6 +77,8 @@ class Permission(StrEnum):
     SAFEGUARDING_MANAGE = "safeguarding.manage"
     # Name, color and logo of the organization or a school (REM-010).
     BRANDING_MANAGE = "branding.manage"
+    # Ask for or accept a student's move to another school of the organization (REM-011).
+    STUDENTS_TRANSFER = "students.transfer"
     # A counselor's private notes about the students of their school (spec §4.1 Counselor).
     COUNSELING_NOTES = "counseling.notes"
 
@@ -155,6 +157,7 @@ _ORG_ADMIN = (
             Permission.TENANT_BILLING_READ,
             Permission.SAFEGUARDING_MANAGE,
             Permission.BRANDING_MANAGE,
+            Permission.STUDENTS_TRANSFER,
         }
     )
     | _ACADEMIC_ADMIN
@@ -170,6 +173,7 @@ _SCHOOL_ADMIN = (
             Permission.REPORTS_READ,
             Permission.SAFEGUARDING_MANAGE,
             Permission.BRANDING_MANAGE,
+            Permission.STUDENTS_TRANSFER,
         }
     )
     | _ACADEMIC_ADMIN
@@ -180,6 +184,7 @@ _REGIONAL_ADMIN = frozenset(
         Permission.TENANT_READ,
         Permission.TENANT_MEMBERS_READ,
         Permission.TENANT_MEMBERS_MANAGE,
+        Permission.STUDENTS_TRANSFER,
         Permission.ACADEMICS_READ,
         Permission.ROSTER_READ,
         Permission.REPORTS_READ,

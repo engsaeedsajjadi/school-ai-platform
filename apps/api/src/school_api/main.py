@@ -39,6 +39,7 @@ from school_api.modules.profiles.router import router as profiles_router
 from school_api.modules.reports.router import router as reports_router
 from school_api.modules.safeguarding.router import router as safeguarding_router
 from school_api.modules.tenancy.router import platform_router, tenant_router
+from school_api.modules.transfers.router import router as transfers_router
 
 API_PREFIX = "/api/v1"
 
@@ -74,6 +75,7 @@ def create_app() -> FastAPI:
         safeguarding_router,
         branding_router,
         branding_public_router,
+        transfers_router,
         notifications_router,
         unsubscribe_router,
         portal_router,
