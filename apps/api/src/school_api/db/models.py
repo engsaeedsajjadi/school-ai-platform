@@ -133,6 +133,7 @@ from school_api.modules.tenancy.models import (
     SupportAccessGrant,
     Tenant,
 )
+from school_api.modules.transfers.models import SchoolTransfer
 
 __all__ = [
     "AICache",
@@ -235,6 +236,7 @@ __all__ = [
     "Schedule",
     "ScheduleEntry",
     "School",
+    "SchoolTransfer",
     "StudentProfile",
     "Subject",
     "Submission",

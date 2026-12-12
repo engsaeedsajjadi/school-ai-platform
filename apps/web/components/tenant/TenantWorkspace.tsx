@@ -54,6 +54,7 @@ import { ProfilePanel } from "./ProfilePanel";
 import { ReportsSection } from "./ReportsSection";
 import { CounselingSection, SafeguardingQueueSection, SafetyReportSection } from "./SafeguardingSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
+import { TransfersSection } from "./TransfersSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
 const PAGE_SIZE = 50;
@@ -244,6 +245,18 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
         <AIAssistantSection tenantId={tenantId} schools={schoolList} canManageContent={can("lms.content.manage")} />
       ) : null}
       {can("ai.manage") ? <AIAdminSection tenantId={tenantId} /> : null}
+      {can("students.transfer") && !a.via_support_grant ? (
+        <TransfersSection
+          tenantId={tenantId}
+          schools={schoolList}
+          mySchools={brandTenantWide ? schoolList : schoolList.filter((s) => a.school_ids.includes(s.id))}
+          onMoved={() => {
+            // A move changes roles: the member list and every people picker refetch.
+            setImportsVersion((v) => v + 1);
+            setMembersVersion((v) => v + 1);
+          }}
+        />
+      ) : null}
       {can("branding.manage") && !a.via_support_grant ? (
         <BrandingSection
           tenantId={tenantId}
