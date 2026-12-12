@@ -53,6 +53,7 @@ const assignment: Assignment = {
   late_until: null,
   max_score: "20.00",
   rubric_id: "rb1",
+  unit_id: null,
   published_at: "2026-12-01T00:00:00Z",
   created_by_user_id: "teacher-1",
   attachments: [],

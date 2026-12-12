@@ -34,17 +34,19 @@ import {
 
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { AttendanceRecords } from "./AttendanceSection";
+import { ChildLearningPanel } from "./LearningSection";
 import { errorText, Loading, Table, td, useLoad, type Notice } from "./shared";
 
 const num = (n: number | string) => (activeLocale() === "fa" ? toPersianDigits(n) : String(n));
 const pct = (v: string | null) => (v === null ? "—" : `${num(Number(v).toFixed(1).replace(/\.0$/, ""))}٪`.replace("٪", activeLocale() === "fa" ? "٪" : "%"));
 const area = "min-h-24 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-base text-text";
 
-type Tab = "summary" | "grades" | "work" | "attendance" | "timetable" | "live" | "message";
+type Tab = "summary" | "grades" | "work" | "learning" | "attendance" | "timetable" | "live" | "message";
 const TABS: { id: Tab; fa: string; en: string }[] = [
   { id: "summary", fa: "خلاصه", en: "Summary" },
   { id: "grades", fa: "نمرات و کارنامه", en: "Grades and report" },
   { id: "work", fa: "تکالیف و آزمون‌ها", en: "Work and exams" },
+  { id: "learning", fa: "روند یادگیری", en: "Learning" },
   { id: "attendance", fa: "حضور و غیاب", en: "Attendance" },
   { id: "timetable", fa: "برنامه هفتگی", en: "Weekly timetable" },
   { id: "live", fa: "کلاس‌های زنده", en: "Live classes" },
@@ -80,6 +82,7 @@ export function ChildPortal({ tenantId, child }: { tenantId: string; child: Chil
         {tab === "summary" ? <Summary tenantId={tenantId} child={id} /> : null}
         {tab === "grades" ? <Grades tenantId={tenantId} child={id} /> : null}
         {tab === "work" ? <Work tenantId={tenantId} child={id} /> : null}
+        {tab === "learning" ? <ChildLearningPanel tenantId={tenantId} child={id} /> : null}
         {tab === "attendance" ? <ChildAttendance tenantId={tenantId} child={id} /> : null}
         {tab === "timetable" ? <Timetable tenantId={tenantId} child={id} /> : null}
         {tab === "live" ? <Live tenantId={tenantId} child={id} /> : null}
