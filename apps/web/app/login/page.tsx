@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -37,6 +38,12 @@ export default function LoginPage() {
       </div>
       <p className="text-xs text-text-muted">
         {tr("بازیابی رمز عبور هنوز فعال نشده است؛ در صورت فراموشی با مدیر مدرسه تماس بگیرید.", "Password recovery is not available yet; if you forget your password, contact your school admin.")}
+      </p>
+      <p className="text-sm text-text-muted">
+        {tr("مدرسه شما هنوز عضو نیست؟", "Is your school not on the platform yet?")}{" "}
+        <Link href="/welcome" className="font-semibold text-primary underline">
+          {tr("آشنایی با سامانه", "See what it offers")}
+        </Link>
       </p>
     </main>
   );
