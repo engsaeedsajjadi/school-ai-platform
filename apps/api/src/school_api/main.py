@@ -35,6 +35,7 @@ from school_api.modules.notifications.router import router as notifications_rout
 from school_api.modules.planning.router import router as planning_router
 from school_api.modules.platform.router import router as health_router
 from school_api.modules.portal.router import router as portal_router
+from school_api.modules.privacy.router import router as privacy_router
 from school_api.modules.profiles.router import router as profiles_router
 from school_api.modules.reports.router import router as reports_router
 from school_api.modules.safeguarding.router import router as safeguarding_router
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
         branding_router,
         branding_public_router,
         transfers_router,
+        privacy_router,
         notifications_router,
         unsubscribe_router,
         portal_router,

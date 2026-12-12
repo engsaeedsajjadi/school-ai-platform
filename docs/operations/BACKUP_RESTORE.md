@@ -96,5 +96,9 @@ checksum فایل رمزشده پیش از رمزگشایی بررسی می‌ش
 | پشتیبان‌ها | `BACKUP_KEEP_DAYS` | `scripts/backup-cron.sh` |
 | داده‌های Prometheus | `PROMETHEUS_RETENTION` (پیش‌فرض ۳۰ روز) | خود Prometheus |
 | لاگ کانتینرها | ۵ فایل ۲۰ مگابایتی برای هر سرویس | Docker |
+| گفت‌وگوهای معلم هوشمند (بدون فعالیت) | `SCHOOL_RETENTION_AI_CONVERSATION_DAYS` (۳۶۵) | worker روزانه (`SCHOOL_RETENTION_PURGE_INTERVAL_SECONDS`)؛ اجرای فوری با `school-api purge-retention` |
+| اعلان‌ها و تحویل آن‌ها | `SCHOOL_RETENTION_NOTIFICATION_DAYS` (۱۸۰) | همان |
+| نشست‌های منقضی یا بسته‌شده | `SCHOOL_RETENTION_AUTH_SESSION_DAYS` (۳۰) | همان |
+| پیوندهای بازیابی رمز استفاده‌شده یا منقضی | `SCHOOL_RETENTION_PASSWORD_RESET_DAYS` (۷) | همان |
 
-حذف کامل داده‌های یک مدرسه یا کاربر به درخواست خود او (مثلاً پایان قرارداد) هنوز ابزار خودکار ندارد؛ روش فعلی و محدودیت آن در [ADMIN_MANUAL.md](ADMIN_MANUAL.md) آمده است. پاک شدن داده از پایگاه داده آن را از پشتیبان‌های قدیمی‌تر پاک نمی‌کند؛ آن پشتیبان‌ها با گذشت `BACKUP_KEEP_DAYS` حذف می‌شوند.
+مقدار ۰ هر یک از قواعد `SCHOOL_RETENTION_*` را خاموش می‌کند. هر حذف در audit سازمان با `privacy.retention_purged` و شمارش‌ها ثبت می‌شود. پاک‌سازی داده یک شخص به درخواست (حق حذف) با بخش «پاک‌سازی اطلاعات فردی» انجام می‌شود ([ADMIN_MANUAL.md](ADMIN_MANUAL.md)، D-109)؛ حذف کل یک سازمان ابزار خودکار ندارد. پاک شدن داده از پایگاه داده آن را از پشتیبان‌های قدیمی‌تر پاک نمی‌کند؛ آن پشتیبان‌ها با گذشت `BACKUP_KEEP_DAYS` حذف می‌شوند.

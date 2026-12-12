@@ -62,6 +62,14 @@ class Settings(BaseSettings):
     password_reset_ttl_minutes: int = Field(default=30, ge=5, le=1440)
     password_reset_per_account_per_hour: int = Field(default=3, ge=1, le=100)
     password_reset_per_ip_per_hour: int = Field(default=20, ge=1, le=10000)
+    # Erasure on request and timed retention (REM-014 part 2, D-109). Days; 0 keeps the data.
+    data_erasure_grace_days: int = Field(default=7, ge=0, le=90)
+    retention_ai_conversation_days: int = Field(default=365, ge=0, le=3650)
+    retention_notification_days: int = Field(default=180, ge=0, le=3650)
+    retention_auth_session_days: int = Field(default=30, ge=0, le=3650)
+    retention_password_reset_days: int = Field(default=7, ge=0, le=3650)
+    # How often the worker runs the retention pass; 0 turns the timer off.
+    retention_purge_interval_seconds: int = Field(default=86400, ge=0, le=604800)
 
     # Ceiling on requests per minute for the whole API, on top of the per-feature limits.
     # A signed-in client is counted by its access token, an anonymous one by its address.

@@ -17,10 +17,10 @@
 
 | وضعیت | تعداد |
 |---|---:|
-| VERIFIED | 105 |
+| VERIFIED | 106 |
 | IMPLEMENTED (فقط در CI تأیید می‌شود) | 1 |
 | IMPLEMENTED_UNTESTED | 2 |
-| PARTIAL | 11 |
+| PARTIAL | 10 |
 | MISSING | 0 |
 | BROKEN | 0 |
 | BLOCKED | 6 |
@@ -62,7 +62,7 @@
 | RTM-023 | تخصیص دبیر به درس و کلاس، ظرفیت کلاس (۵.۴) | 3a | `academics/service.py` | `teacher_assignments`، `classrooms.capacity` | AcademicsSection | `enrollment_rules`، `entry_must_match_the_assignment…` | L | VERIFIED | — |
 | RTM-024 | پروفایل دانش‌آموز، ثبت‌نام، سوابق، تاریخچه (۵.۵) | 3 | `profiles/*`، `academics/service.py` | `student_profiles`، `enrollments` (transferred/withdrawn) | ProfilePanel | `staff_edit_and_read_profiles`، `concurrent_transfer_and_withdraw_end_one_enrollment` | L | VERIFIED | — |
 | RTM-025 | انتقال بین کلاس‌ها (۵.۵) | 3a | `academics/service.py::transfer` | `/enrollments/{id}/transfer` | AcademicsSection | `enrollment_rules`، `transfer_across_years_is_refused` | L | VERIFIED | — |
-| RTM-026 | انتقال بین مدارس با مجوز مناسب (۵.۵) | REM-011 | `transfers/` (models، service، router) | `POST /schools/{s}/transfers`، `GET /transfers`، `/transfers/{id}/accept|reject|cancel`؛ `school_transfers` (migration 0025) | TransfersSection «جابه‌جایی‌های تحصیلی» | `test_transfers.py` (۴)، `transfers.test.tsx` (۳)، `e2e/transfers.spec.ts` | L، E2E | VERIFIED | D-106. فقط درون یک Tenant. |
+| RTM-026 | انتقال بین مدارس با مجوز مناسب (۵.۵) | REM-011 | `transfers/` (models، service، router) | `POST /schools/{s}/transfers`، `GET /transfers`، `/transfers/{id}/accept`، `reject`، `cancel`؛ `school_transfers` (migration 0025) | TransfersSection «جابه‌جایی‌های تحصیلی» | `test_transfers.py` (۴)، `transfers.test.tsx` (۳)، `e2e/transfers.spec.ts` | L، E2E | VERIFIED | D-106. فقط درون یک Tenant. |
 | RTM-027 | پروفایل معلم، تخصص، دروس، برنامه، وضعیت (۵.۶) | 3b | `profiles/*` | `teacher_profiles` | ProfilePanel | `profile_scope_and_roles`، `suspended_teacher_loses_roster_access` | L | VERIFIED | — |
 | RTM-028 | ثبت والد، نوع رابطه، تأیید، چند فرزند، رضایت (۵.۷) | 3b | `tenancy/service.py` | `guardian_student_relations`، `consent_records` (append-only) | GuardiansSection | `verification_records_who_when_how_and_only_once`، `guardian_grants_and_withdraws_consent`، `consent_records_are_append_only_for_the_app_role` | L، E2E | VERIFIED | — |
 | RTM-029 | Import اکسل: mapping، preview، validation، تکراری، گزارش، پس‌زمینه، audit (۵.۸) | 3b | `imports/*`، `jobs/*` | `import_batches`، `import_rows`، `jobs` | ImportsSection | `upload_validate_commit_and_first_login`، `duplicates_are_conflicts`، `parse_rows_rejects_a_zip_bomb_before_opening_it`، E2E imports | L، E2E | VERIFIED | — |
@@ -185,7 +185,7 @@
 | RTM-111 | Tenant isolation: RLS، Query، Cache، Storage، Queue، WebSocket، AI، Report (۲۱.۳) | 2–10 | RLS در همه جدول‌ها | — | — | `every_tenant_table_has_forced_row_level_security`، `no_tenant_route_lets_another_tenants_owner_in`، `jobs_and_imports_are_tenant_isolated`، `notifications_stay_inside_their_tenant`، `room_names_carry_the_tenant_only` | L | VERIFIED | — |
 | RTM-112 | رضایت والدین، حداقل‌سازی، محدودیت تماس با ناشناس (۲۱.۴) | 3b، 8، 9 | consent، `ai/safety.py` (redaction) | — | — | `tutor_needs_a_guardians_consent_for_a_child`، `redaction_removes_contact_details_and_names` | L | VERIFIED | پیام فقط بین ولی، معلم کلاس و مدرسه است؛ دانش‌آموز با غریبه گفتگوی خصوصی ندارد. |
 | RTM-113 | امکان گزارش رفتار نامناسب و کنترل محتوای نامناسب (۲۱.۴) | ممیزی | `modules/safeguarding/*` (**جدید**) | `safety_reports` (migration 0021، RLS) | SafetyReportSection، SafeguardingQueueSection (**جدید**) | `test_safeguarding.py` (۳ تست گزارش)، `safeguarding.test.tsx` | L | VERIFIED | پیش از این ممیزی MISSING بود. |
-| RTM-114 | سیاست نگهداری و حذف اطلاعات (۲۱.۴) | 13 | retention ضبط، رمزهای موقت، پشتیبان | — | — | `the_worker_purges_recordings_past_their_retention_date`، `undownloaded_passwords_are_erased_at_expiry` | L | PARTIAL | حذف کامل داده یک کاربر یا مدرسه به درخواست ابزار خودکار ندارد (BACKUP_RESTORE.md §۶). اقدام: REM-014. |
+| RTM-114 | سیاست نگهداری و حذف اطلاعات (۲۱.۴) | 13 | retention ضبط، رمزهای موقت، پشتیبان؛ پاک‌سازی داده فردی و قواعد نگهداری (D-109) | `/tenants/{t}/privacy/*` | PrivacySection | `the_worker_purges_recordings_past_their_retention_date`، `undownloaded_passwords_are_erased_at_expiry`، `tests/test_privacy.py` (۵)، `privacy.test.tsx`، `e2e/privacy.spec.ts` | L | VERIFIED | حذف کل یک سازمان عمداً ابزار ندارد (D-109). |
 | RTM-115 | AI Safety: سن، محتوا، PII، injection، Provider Policy، redaction لاگ (۲۱.۵) | 9 | `ai/safety.py` | — | AIAdminSection | `external_provider_needs_the_policy_and_gets_redacted_text`، `safety_signals`، `policy_and_usage_are_for_organization_admins_and_show_no_text` | L | VERIFIED | — |
 
 ## ۱۰. استقرار، کارایی، CI و مستندات (بندهای ۲۲ تا ۲۷، فازهای ۱، ۱۲، ۱۳)
