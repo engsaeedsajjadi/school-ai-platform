@@ -131,9 +131,5 @@ E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD='<رمز>' pnpm --filter @s
 
 متغیر وب: `API_INTERNAL_URL` (هنگام **build**، پیش‌فرض `http://localhost:8000`).
 
-## Backup و restore (حداقلی، تا فاز I)
-```bash
-docker compose exec postgres pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > backup.dump
-docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean < backup.dump
-```
-restore را در محیط آزمایشی تمرین کنید؛ این دستورالعمل هنوز drill نشده است.
+## Backup و restore
+پشتیبان‌گیری و بازگردانی با `scripts/backup.sh` و `scripts/restore.sh` انجام می‌شود. روش کامل، زمان‌بندی و تمرین بازگردانی در [BACKUP_RESTORE.md](BACKUP_RESTORE.md) آمده است.

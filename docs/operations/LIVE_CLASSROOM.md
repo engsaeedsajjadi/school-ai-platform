@@ -83,13 +83,13 @@ redis:                    # برای چند سرور و برای Egress لازم
 - Egress فایل MP4 را مستقیم در bucket خصوصی با کلید `live/<tenant>/<school>/<session>/<recording>.mp4` می‌نویسد (بدون نام یا شناسه دانش‌آموز). کلید دسترسی storage همراه هر درخواست ضبط به Egress فرستاده می‌شود، پس در production یک کلید جدا با دسترسی فقط نوشتن روی پیشوند `live/` بدهید.
 - پخش فقط با لینک کوتاه‌عمر و فقط برای کادر مجاز (`live.recording_link_issued` در audit).
 - برداشتن رضایت معلم در میانه کلاس ضبط را فوراً متوقف می‌کند.
-- **نگهداری**: هر روز اجرا کنید (cron یا CronJob):
+- **نگهداری**: worker خودش هر `SCHOOL_LIVE_RECORDING_PURGE_INTERVAL_SECONDS` ثانیه (پیش‌فرض ۶ ساعت، اولین بار یک دقیقه پس از شروع) ضبط‌های گذشته از `retain_until` را از storage حذف و رکورد آن‌ها را «deleted» می‌کند (`live.recording_purged` در audit). با چند worker، قفل advisory فقط یکی را در هر لحظه اجرا می‌کند. برای اجرای فوری:
 
   ```sh
   school-api purge-recordings
   ```
 
-  فایل‌های گذشته از `retain_until` از storage و رکورد آن‌ها «deleted» می‌شود (`live.recording_purged`). حذف دستی هم از رابط کادر ممکن است.
+  حذف دستی هم از رابط کادر ممکن است.
 
 ## سلامت
 - `GET /api/v1/platform/health/media`: `{"status":"ok"}` وقتی Server API پاسخ می‌دهد، `{"status":"not_configured"}` بدون تنظیمات، و 503 وقتی پاسخ نمی‌دهد. عمداً جزو `/ready` نیست تا خرابی LiveKit بقیه سامانه را از دسترس خارج نکند؛ آن را جدا مانیتور کنید.

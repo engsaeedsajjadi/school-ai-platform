@@ -33,6 +33,10 @@ os.environ.setdefault("SCHOOL_REDIS_URL", "redis://localhost:6379/15")
 os.environ.setdefault("SCHOOL_JWT_SECRET", "test-only-secret-not-for-production-000000")
 os.environ.setdefault("SCHOOL_ENVIRONMENT", "test")
 os.environ.setdefault("SCHOOL_COOKIE_SECURE", "false")
+# The suite sends thousands of requests from one test client within a minute, so the
+# API-wide ceiling is off here; tests/test_api_rate_limit.py turns it on and checks it.
+os.environ.setdefault("SCHOOL_API_RATE_LIMIT_PER_MINUTE", "0")
+os.environ.setdefault("SCHOOL_API_RATE_LIMIT_ANONYMOUS_PER_MINUTE", "0")
 
 from alembic import command
 from alembic.config import Config

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "";
@@ -132,7 +132,10 @@ test("content is published, kept offline, used without network and synced back",
   await signIn(page, student, password);
   await page.getByRole("link", { name: new RegExp(`فضای ${slug}`) }).click();
   await page.getByRole("link", { name: "رفتن به یادگیری من" }).click();
-  await expect(page.getByRole("heading", { name: "یادگیری من" })).toBeVisible();
+  // The space dashboard also has "یادگیری من" and "مسیر یادگیری من" headings,
+  // so wait for the learning page itself before going on.
+  await expect(page).toHaveURL(/\/learn(\?|$)/);
+  await expect(page.getByRole("heading", { level: 1, name: "یادگیری من", exact: true })).toBeVisible();
   await serviceWorkerReady(page);
   const library = page.getByRole("region", { name: "محتوای آموزشی من" });
   await expect(library.getByRole("button", { name: "درسنامه معادله" })).toBeVisible();

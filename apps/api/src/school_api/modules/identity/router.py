@@ -41,6 +41,8 @@ from school_api.modules.identity.schemas import (
 router = APIRouter(prefix="/auth", tags=["auth"], responses=error_responses(401, 403, 429, 503))
 COOKIE_PATH = "/api/v1/auth"
 CSRF_HEADER = "X-Requested-With"
+# Sent by the web client only after a retry still met "superseded": see rotate_session.
+RECOVER_HEADER = "X-Refresh-Recover"
 
 
 def get_rate_limiter(settings: Settings = Depends(get_settings)) -> LoginRateLimiter:
@@ -168,6 +170,7 @@ def refresh(
     request: Request,
     response: Response,
     x_requested_with: str | None = Header(default=None, alias=CSRF_HEADER),
+    x_refresh_recover: str | None = Header(default=None, alias=RECOVER_HEADER),
     db: Session = Depends(get_db, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
@@ -176,7 +179,9 @@ def refresh(
     if not token:
         raise unauthorized("No refresh session")
     try:
-        issued = service.rotate_session(db, token, settings.refresh_race_grace_seconds)
+        issued = service.rotate_session(
+            db, token, settings.refresh_race_grace_seconds, recover=x_refresh_recover == "1"
+        )
     except service.RefreshError as exc:
         if exc.reason == "superseded":
             # Another tab rotated this session a moment ago; its new cookie is already set
@@ -204,6 +209,16 @@ def refresh(
         ) from None
     user = db.get(User, issued.session.user_id)
     assert user is not None  # noqa: S101  # rotate_session verified it
+    if issued.recovered:
+        audit.record(
+            db,
+            "auth.refresh",
+            "success",
+            actor_user_id=user.id,
+            target_type="auth_session",
+            target_id=issued.session.id,
+            details={"reason": "recovered_superseded"},
+        )
     _set_refresh_cookie(response, settings, issued.refresh_token)
     return _token_response(db, settings, user, issued.session)
 

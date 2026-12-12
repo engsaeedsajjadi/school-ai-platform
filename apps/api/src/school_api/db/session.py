@@ -10,12 +10,17 @@ from school_api.core.config import get_settings
 @lru_cache
 def get_engine() -> Engine:
     settings = get_settings()
+    options = "-c timezone=UTC"
+    if settings.db_statement_timeout_ms:
+        options += f" -c statement_timeout={settings.db_statement_timeout_ms}"
     return create_engine(
         settings.database_url,
         pool_pre_ping=True,
-        pool_size=10,
-        max_overflow=10,
-        connect_args={"options": "-c timezone=UTC"},
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_recycle=settings.db_pool_recycle_seconds,
+        pool_timeout=10,
+        connect_args={"options": options},
     )
 
 

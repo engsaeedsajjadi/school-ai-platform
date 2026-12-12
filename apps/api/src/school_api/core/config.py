@@ -18,6 +18,28 @@ class Settings(BaseSettings):
 
     database_url: str = Field(description="SQLAlchemy URL, e.g. postgresql+psycopg://...")
     redis_url: str = Field(description="redis://host:port/db")
+    # Connections each API or worker process keeps open, and how many more it may open under load.
+    # Size them so (processes x (pool + overflow)) stays under PostgreSQL's max_connections.
+    db_pool_size: int = Field(default=10, ge=1, le=100)
+    db_max_overflow: int = Field(default=10, ge=0, le=100)
+    # Connections older than this are replaced, so a proxy or firewall never cuts one mid-use.
+    db_pool_recycle_seconds: int = Field(default=1800, ge=60)
+    # A single SQL statement running longer than this is cancelled (0 turns the limit off). It
+    # counts only the time a statement runs, not a request waiting on an AI model.
+    db_statement_timeout_ms: int = Field(default=60_000, ge=0)
+    # API processes `school-api serve` starts (uvicorn --workers). One Python process uses one
+    # CPU core, so production runs about one per core; see docs/operations/PERFORMANCE.md.
+    api_workers: int = Field(default=1, ge=1, le=32)
+    # With more than one API process, each writes its request metrics here and GET /metrics
+    # adds them up (prometheus_client multiprocess mode). `serve` empties it at start.
+    metrics_multiproc_dir: str = "/app/run/prometheus"
+    # Bearer token Prometheus sends to GET /metrics. Unset, /metrics answers outside production
+    # only. At least 32 characters when set.
+    metrics_token: SecretStr | None = Field(default=None, min_length=32)
+    # The worker touches this file after every loop that reached the database; the container's
+    # health check (`school-api worker-health`) fails when it grows old. The image sets it to a
+    # directory only the app user can write; unset, the worker keeps no heartbeat.
+    worker_heartbeat_file: str | None = None
 
     jwt_secret: SecretStr = Field(min_length=32)
     jwt_issuer: str = "school-ai-platform"
@@ -35,6 +57,16 @@ class Settings(BaseSettings):
     login_max_failures_per_account: int = Field(default=5, ge=1)
     login_max_failures_per_ip: int = Field(default=30, ge=1)
     login_failure_window_seconds: int = Field(default=900, ge=60)
+
+    # Ceiling on requests per minute for the whole API, on top of the per-feature limits.
+    # A signed-in client is counted by its access token, an anonymous one by its address.
+    # 0 turns a limit off. Health checks, /metrics and signed provider webhooks are exempt.
+    api_rate_limit_per_minute: int = Field(default=1200, ge=0)
+    api_rate_limit_anonymous_per_minute: int = Field(default=300, ge=0)
+    # Requests one API process works on at once (0: the DB pool size plus its overflow), and
+    # how long a request waits for a place before a 503 (core/admission.py).
+    api_max_in_flight: int = Field(default=0, ge=0, le=1000)
+    api_admission_wait_seconds: float = Field(default=3.0, gt=0, le=60)
 
     # base64 of 32 random bytes (openssl rand -base64 32). Encrypts MFA secrets at rest.
     data_encryption_key: SecretStr | None = None
@@ -111,6 +143,8 @@ class Settings(BaseSettings):
     # Recording needs this, object storage, LiveKit Egress, and consent (ADR-0019).
     live_recording_enabled: bool = False
     live_recording_retention_days: int = Field(default=90, ge=1, le=3650)
+    # How often the worker deletes recordings past retention; 0 turns the timer off.
+    live_recording_purge_interval_seconds: int = Field(default=21600, ge=0, le=86400)
 
     # --- Notifications (phase 8, ADR-0020) ---------------------------------------------------
     # Absolute web address used in links inside email and SMS, e.g. https://school.example.

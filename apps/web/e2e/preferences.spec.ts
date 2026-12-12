@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "";

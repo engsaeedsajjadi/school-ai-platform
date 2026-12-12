@@ -41,6 +41,9 @@ class BackgroundJob(UUIDPk, CreatedAt, Base):
     run_after: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=text("now()")
     )
+    # The correlation id of the request (or job) that queued it, so the worker's logs and audit
+    # entries for this job join the same trace as the request that caused it.
+    correlation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     locked_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     # Exception type and a short message; handlers must not put personal data in errors.

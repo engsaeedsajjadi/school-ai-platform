@@ -1,0 +1,254 @@
+# Production overlay for one host (docs/operations/DEPLOYMENT.md):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d
+#
+# What changes from the development stack:
+# - Nothing but the edge proxy is published: the database, Valkey and the API stay inside the
+#   compose network, and the edge listens on 80/443 for every address.
+# - The application refuses to start without production settings (secure cookies, two-step
+#   login for admins, the data encryption key, real SMTP with TLS). See ENVIRONMENT.md.
+# - Containers run read-only, without extra Linux capabilities, restart on failure, and keep
+#   their logs to a bounded size.
+# - Images come from SCHOOL_API_IMAGE / SCHOOL_WEB_IMAGE (built and pushed by CI, or by
+#   `docker compose ... build`), so a rollback is a change of tag.
+# - Mailpit runs only with the "devmail" profile; Prometheus, Alertmanager and Grafana with "monitoring".
+# - Optional integrations (LiveKit, AI, SMS, push, payment gateways) are read from the file
+#   SCHOOL_APP_ENV_FILE names. It must hold only SCHOOL_*/LIVEKIT_* application settings, never
+#   the database owner's password.
+
+x-prod-env: &prod-env
+  SCHOOL_ENVIRONMENT: production
+  SCHOOL_COOKIE_SECURE: "true"
+  SCHOOL_MFA_REQUIRED_FOR_ADMINS: "true"
+  SCHOOL_PUBLIC_WEB_URL: ${SCHOOL_PUBLIC_WEB_URL:?set SCHOOL_PUBLIC_WEB_URL, e.g. https://school.example}
+  SCHOOL_SMTP_HOST: ${SCHOOL_SMTP_HOST:?set SCHOOL_SMTP_HOST to your mail relay}
+  SCHOOL_SMTP_PORT: ${SCHOOL_SMTP_PORT:-587}
+  SCHOOL_SMTP_SECURITY: ${SCHOOL_SMTP_SECURITY:-starttls}
+  SCHOOL_SMTP_USERNAME: ${SCHOOL_SMTP_USERNAME:-}
+  SCHOOL_SMTP_PASSWORD: ${SCHOOL_SMTP_PASSWORD:-}
+  SCHOOL_SMTP_FROM: ${SCHOOL_SMTP_FROM:?set SCHOOL_SMTP_FROM}
+  SCHOOL_METRICS_TOKEN: ${SCHOOL_METRICS_TOKEN:?set SCHOOL_METRICS_TOKEN (32+ random characters)}
+  SCHOOL_BILLING_MODE: ${SCHOOL_BILLING_MODE:-off}
+
+x-hardening: &hardening
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+x-app-env-file: &app-env-file
+  - path: ${SCHOOL_APP_ENV_FILE:-./deploy/env/app.env}
+    required: false
+
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+    shm_size: 256m
+    # Every API process and the worker keep a pool of SCHOOL_DB_POOL_SIZE plus
+    # SCHOOL_DB_MAX_OVERFLOW connections: (SCHOOL_API_WORKERS + 1) x (10 + 10) = 60 with the
+    # defaults. Keep max_connections above that plus room for migrations and backups
+    # (docs/operations/PERFORMANCE.md).
+    command: ["postgres", "-c", "max_connections=${POSTGRES_MAX_CONNECTIONS:-200}"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  valkey:
+    ports: !reset []
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  objectstore:
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  migrate:
+    <<: *hardening
+    image: ${SCHOOL_API_IMAGE:-school-api:local}
+    restart: "no"
+    env_file: *app-env-file
+    environment:
+      <<: *prod-env
+    tmpfs:
+      - /tmp
+
+  api:
+    <<: *hardening
+    image: ${SCHOOL_API_IMAGE:-school-api:local}
+    ports: !reset []
+    env_file: *app-env-file
+    environment:
+      <<: *prod-env
+      # Python serves one request at a time per CPU core; one process per core the host can
+      # spare (the load test: 1 process 12 req/s, 4 processes 186 req/s on 4 cores).
+      SCHOOL_API_WORKERS: ${SCHOOL_API_WORKERS:-2}
+    tmpfs:
+      - /tmp
+      - /app/run:uid=10001,gid=10001,mode=0700
+
+  worker:
+    <<: *hardening
+    image: ${SCHOOL_API_IMAGE:-school-api:local}
+    env_file: *app-env-file
+    environment:
+      <<: *prod-env
+    tmpfs:
+      - /tmp
+      - /app/run:uid=10001,gid=10001,mode=0700
+
+  web:
+    <<: *hardening
+    image: ${SCHOOL_WEB_IMAGE:-school-web:local}
+    build:
+      args:
+        API_INTERNAL_URL: http://api:8000
+        # The LiveKit server(s) the live class connects to, e.g. wss://live.school.example.
+        CSP_MEDIA_ORIGINS: ${CSP_MEDIA_ORIGINS:-}
+        API_PROXY_TIMEOUT_MS: ${API_PROXY_TIMEOUT_MS:-150000}
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  mailpit:
+    profiles: ["devmail"]
+
+  edge:
+    <<: *hardening
+    # Binding 80/443 needs this one capability; the image runs Caddy as root inside the
+    # container, with every other capability dropped.
+    cap_add:
+      - NET_BIND_SERVICE
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS to the public host name}
+    depends_on: !override
+      web:
+        condition: service_healthy
+    ports: !override
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_HTTP_PORT:-80}:80"
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_HTTPS_PORT:-443}:443"
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.8.0
+    <<: *hardening
+    # Compose writes a secret taken from the environment into the container, which a
+    # read-only root file system refuses.
+    read_only: false
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+      - --web.listen-address=:9090
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    secrets:
+      - metrics_token
+    # Only on the host, for an SSH tunnel or a local Grafana; never public.
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - api
+      - alertmanager
+
+  alertmanager:
+    profiles: ["monitoring"]
+    image: prom/alertmanager:v0.35.1
+    <<: *hardening
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+    volumes:
+      # Replace with your own file to send alerts somewhere (docs/operations/MONITORING.md).
+      - ${ALERTMANAGER_CONFIG:-./deploy/monitoring/alertmanager.yml}:/etc/alertmanager/alertmanager.yml:ro
+      - alertdata:/alertmanager
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana-oss:13.0.2
+    <<: *hardening
+    # Compose writes the admin password secret into the container (see prometheus above).
+    read_only: false
+    # Refuse to start without an admin password rather than fall back to Grafana's default.
+    entrypoint: ["sh", "-c", "test -s /run/secrets/grafana_admin_password || { echo 'grafana: set GRAFANA_ADMIN_PASSWORD' >&2; exit 1; }; exec /run.sh"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/monitoring/grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - grafanadata:/var/lib/grafana
+    secrets:
+      - grafana_admin_password
+    # Only on the host, for an SSH tunnel; never public.
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      - prometheus
+
+secrets:
+  metrics_token:
+    environment: SCHOOL_METRICS_TOKEN
+  grafana_admin_password:
+    environment: GRAFANA_ADMIN_PASSWORD
+
+volumes:
+  caddyconfig:
+  promdata:
+  alertdata:
+  grafanadata:

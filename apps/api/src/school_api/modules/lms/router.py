@@ -328,6 +328,9 @@ def sync_changes(
 # --- Files ----------------------------------------------------------------------------------
 
 
+FILE_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+
+
 def _parse_range(header: str | None, total: int) -> tuple[int, int] | None:
     """One "bytes=" range as an inclusive (start, end) within total; None = whole file."""
     if not header:
@@ -384,8 +387,10 @@ def serve_file(
         "Cross-Origin-Resource-Policy": "same-origin",
     }
     if version.mime_type != "application/pdf":
-        # Nothing served here may run script on our origin (PDF keeps the browser viewer).
-        headers["Content-Security-Policy"] = "sandbox; default-src 'none'"
+        # Nothing served here may run script on our origin (PDF keeps the browser viewer). The
+        # browser's own image and media viewers style the page inline, so inline style is allowed;
+        # the sandbox still blocks every script.
+        headers["Content-Security-Policy"] = FILE_CSP
     if stream.content_range:
         headers["Content-Range"] = stream.content_range
 

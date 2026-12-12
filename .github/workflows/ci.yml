@@ -246,6 +246,8 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           API_INTERNAL_URL: http://localhost:8000
+          # The page's Content-Security-Policy lets the live class reach this LiveKit server.
+          CSP_MEDIA_ORIGINS: ws://127.0.0.1:7880
       - run: pnpm --filter @school/web exec playwright install --with-deps chromium
       - run: pnpm --filter @school/web test:e2e
       - name: Service logs
@@ -304,3 +306,36 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tgz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
           /tmp/gitleaks git --no-banner --redact -v .
+
+  production:
+    name: Production images and stack (build, scan, smoke, backup and restore)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the API and web images
+        run: |
+          docker build -t school-api:local apps/api
+          # The LiveKit origin CI's live-class E2E uses; production passes its own.
+          docker build -t school-web:local -f apps/web/Dockerfile \
+            --build-arg CSP_MEDIA_ORIGINS=ws://127.0.0.1:7880 .
+      - name: Scan the images (fixed HIGH and CRITICAL vulnerabilities fail the job)
+        run: |
+          for image in school-api:local school-web:local; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.77.0 image --quiet --skip-version-check --scanners vuln \
+              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done
+      - name: Operations scripts (shellcheck)
+        run: |
+          docker run --rm -v "$PWD/scripts:/s:ro" koalaman/shellcheck:v0.12.0 \
+            /s/backup.sh /s/backup-cron.sh /s/restore.sh /s/deploy.sh /s/rollback.sh /s/verify-stack.sh /s/prod-smoke.sh
+      - name: Alert rules and routing (promtool, amtool)
+        run: |
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
+            prom/prometheus:v3.8.0 check rules /m/alerts.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool \
+            prom/prometheus:v3.8.0 test rules /m/alerts.test.yml
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint amtool \
+            prom/alertmanager:v0.35.1 check-config /m/alertmanager.yml
+      - name: Production stack, then backup, wipe and restore
+        run: scripts/prod-smoke.sh

@@ -7,6 +7,8 @@ import logging
 import os
 import re
 import sys
+import time
+from pathlib import Path
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select, text
@@ -98,6 +100,45 @@ def seed_dev() -> int:
         return 0
 
 
+def seed_load(args: argparse.Namespace) -> int:
+    """Create the bulk load-test tenant (development and test only)."""
+
+    from school_api.core.config import get_settings
+    from school_api.dev_seed import SEED_PASSWORD_ENV
+    from school_api.load_seed import LoadShape
+    from school_api.load_seed import seed_load as run
+
+    settings = get_settings()
+    if settings.environment not in ("development", "test"):
+        print("seed-load refuses to run outside development/test.")
+        return 1
+    password = _read_password(SEED_PASSWORD_ENV)
+    shape = LoadShape(
+        schools=args.schools,
+        classes_per_school=args.classes,
+        students_per_class=args.students,
+        attendance_days=args.days,
+        notifications_per_student=args.notifications,
+        assignments_per_teaching=args.assignments,
+    )
+    out = Path(args.fixture)
+    if out.exists():
+        print(f"{out} already exists; refusing to overwrite it.")
+        return 1
+    with get_sessionmaker()() as db:
+        try:
+            fixture = run(db, settings, password, shape)
+        except (RuntimeError, ValueError) as exc:
+            print(str(exc))
+            return 1
+        db.commit()
+    out.write_text(json.dumps(fixture.as_dict(), ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Seeded tenant load-test ({fixture.tenant_id}); fixture written to {out}.")
+    for name, n in fixture.counts.items():
+        print(f"  {name}: {n}")
+    return 0
+
+
 ROLE_NAME_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
@@ -138,12 +179,60 @@ def openapi_document() -> str:
     return json.dumps(create_app().openapi(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
+def serve(host: str, port: int, workers: int | None) -> int:
+    """Run the API with uvicorn, as the production image does (one process per CPU core).
+
+    With more than one process, request metrics go to files in the multiprocess directory
+    (emptied here, so counters from an earlier run are not added in) and GET /metrics adds
+    them up. Replaces this process with uvicorn, so signals reach it directly.
+    """
+    import shutil
+
+    from school_api.core.config import get_settings
+
+    settings = get_settings()
+    n = workers if workers is not None else settings.api_workers
+    if n < 1:
+        print("--workers must be 1 or more.")
+        return 1
+    if n > 1:
+        mp = Path(settings.metrics_multiproc_dir)
+        try:
+            if mp.exists():
+                shutil.rmtree(mp)
+            mp.mkdir(parents=True, mode=0o700)
+        except OSError as exc:
+            print(f"Cannot prepare the metrics directory {mp}: {exc.strerror}")
+            return 1
+        os.environ["PROMETHEUS_MULTIPROC_DIR"] = str(mp)
+    argv = [
+        "uvicorn",
+        "school_api.asgi:app",
+        "--host",
+        host,
+        "--port",
+        str(port),
+        # FORWARDED_ALLOW_IPS must list only the edge / web tier, or client IPs can be spoofed.
+        "--proxy-headers",
+        # The app logs each request itself, by route template (core/middleware.py).
+        "--no-access-log",
+        "--timeout-graceful-shutdown",
+        "20",
+        "--workers",
+        str(n),
+    ]
+    sys.stdout.flush()
+    os.execvp(argv[0], argv)  # noqa: S606  # fixed program, arguments built above
+    return 1  # pragma: no cover  # execvp does not return
+
+
 def run_worker(once: bool = False) -> int:
     """Runs as the application role, like the API: RLS applies to every job's work."""
     import signal
     import threading
 
     from school_api.core.config import get_settings
+    from school_api.core.logging import configure_logging
     from school_api.modules.adaptive import service as _adaptive  # noqa: F401  # registers handlers
     from school_api.modules.ai import rag as _rag  # noqa: F401  # registers handlers
     from school_api.modules.ai import service as _ai  # noqa: F401  # registers handlers
@@ -153,6 +242,8 @@ def run_worker(once: bool = False) -> int:
     from school_api.modules.notifications import broadcasts as _broadcasts  # noqa: F401
     from school_api.modules.notifications import events
 
+    # The worker logs the same JSON lines as the API, so one log pipeline reads both.
+    configure_logging(get_settings().log_level)
     make_session = get_sessionmaker()
     if once:
         print(f"Ran {jobs.run_pending(make_session)} job(s).")
@@ -185,39 +276,131 @@ def run_worker(once: bool = False) -> int:
 
     if settings.billing_mode == "saas" and settings.billing_sweep_interval_seconds > 0:
         threading.Thread(target=billing_sweeper, name="billing-sweep", daemon=True).start()
-    jobs.run_forever(make_session, stop)
+
+    def recording_purger() -> None:
+        # Class recordings past their retention date (privacy): first pass a minute after start.
+        from school_api.modules.live import service as live
+
+        wait = min(60, settings.live_recording_purge_interval_seconds)
+        while not stop.wait(wait):
+            wait = settings.live_recording_purge_interval_seconds
+            try:
+                live.purge_all(make_session, settings)
+            except Exception:
+                logging.getLogger("school_api.live").exception("recording_purge_loop_error")
+
+    if settings.live_recording_purge_interval_seconds > 0:
+        threading.Thread(target=recording_purger, name="recording-purge", daemon=True).start()
+    beat = Path(settings.worker_heartbeat_file) if settings.worker_heartbeat_file else None
+    jobs.run_forever(make_session, stop, heartbeat=beat)
     return 0
 
 
-def storage_init() -> int:
-    """Create the content bucket if it does not exist (idempotent; run at deploy time)."""
+def worker_health(max_age_seconds: int) -> int:
+    """Exit 0 when this container's worker reached the database within max_age_seconds."""
     from school_api.core.config import get_settings
-    from school_api.core.storage import StorageUnavailableError, get_store
 
+    path = get_settings().worker_heartbeat_file
+    if not path:
+        print("worker: SCHOOL_WORKER_HEARTBEAT_FILE is not set", file=sys.stderr)
+        return 1
+    beat = Path(path)
     try:
-        store = get_store(get_settings())
-        store.ensure_bucket()
-    except StorageUnavailableError:
+        age = time.time() - beat.stat().st_mtime
+    except OSError:
+        print("worker: no heartbeat yet", file=sys.stderr)
+        return 1
+    if age > max_age_seconds:
+        print(f"worker: last heartbeat {int(age)} s ago", file=sys.stderr)
+        return 1
+    return 0
+
+
+def storage_init(wait_seconds: float = 60.0) -> int:
+    """Create the content bucket if it does not exist (idempotent; run at deploy time).
+
+    A store that has just started can answer on its S3 port before it can create a bucket
+    (SeaweedFS registers its filer a few seconds later), so a failed attempt is retried for up
+    to ``wait_seconds``. Storage that is not configured at all fails at once.
+    """
+    from school_api.core.config import get_settings
+    from school_api.core.storage import StorageUnavailableError, get_store, storage_configured
+
+    settings = get_settings()
+    if not storage_configured(settings):
         print("Object storage is not configured or not reachable.", file=sys.stderr)
         return 1
+    store = get_store(settings)
+    deadline = time.monotonic() + max(wait_seconds, 0.0)
+    delay = 1.0
+    while True:
+        try:
+            store.ensure_bucket()
+            break
+        except StorageUnavailableError as exc:
+            if time.monotonic() + delay > deadline:
+                # The kind of failure, not its text: that can carry the endpoint and key id.
+                cause = type(exc.__cause__).__name__ if exc.__cause__ else "unknown"
+                print(
+                    f"Object storage is not configured or not reachable ({cause}).",
+                    file=sys.stderr,
+                )
+                return 1
+            time.sleep(delay)
+            delay = min(delay * 2, 5.0)
     print(f"Bucket {store.bucket} is ready.")
     return 0
 
 
-def purge_recordings() -> int:
-    """Delete class recordings past their retention date, tenant by tenant (run daily)."""
+def storage_backup(out: str) -> int:
+    """Copy every object of the content bucket under ``out`` with a checksum manifest."""
     from school_api.core.config import get_settings
-    from school_api.modules.live.service import purge_expired_recordings
-    from school_api.modules.tenancy.models import Tenant
+    from school_api.core.storage import StorageUnavailableError, get_store
+    from school_api.core.storage_backup import BackupError, backup_bucket
 
-    settings = get_settings()
-    total = 0
-    make_session = get_sessionmaker()
-    with make_session() as db:
-        tenant_ids = list(db.scalars(select(Tenant.id)))
-    for tenant_id in tenant_ids:
-        with make_session() as db, db.begin():
-            total += purge_expired_recordings(db, settings, tenant_id)
+    try:
+        summary = backup_bucket(get_store(get_settings()), Path(out))
+    except StorageUnavailableError:
+        print("Object storage is not configured or not reachable.", file=sys.stderr)
+        return 1
+    except BackupError as exc:
+        print(f"Backup refused: {exc}", file=sys.stderr)
+        return 1
+    print(f"Copied {summary.objects} object(s), {summary.bytes} bytes.")
+    return 0
+
+
+def storage_restore(src: str, verify_only: bool) -> int:
+    """Check a copy against its manifest and, unless asked only to check, upload it."""
+    from school_api.core.config import get_settings
+    from school_api.core.storage import StorageUnavailableError, get_store
+    from school_api.core.storage_backup import BackupError, restore_bucket, verify_backup
+
+    try:
+        if verify_only:
+            summary = verify_backup(Path(src))
+        else:
+            summary = restore_bucket(get_store(get_settings()), Path(src))
+    except StorageUnavailableError:
+        print("Object storage is not configured or not reachable.", file=sys.stderr)
+        return 1
+    except BackupError as exc:
+        print(f"Restore refused: {exc}", file=sys.stderr)
+        return 1
+    verb = "Checked" if verify_only else "Restored"
+    print(f"{verb} {summary.objects} object(s), {summary.bytes} bytes.")
+    return 0
+
+
+def purge_recordings() -> int:
+    """Delete class recordings past their retention date (the worker also runs it on a timer)."""
+    from school_api.core.config import get_settings
+    from school_api.modules.live.service import purge_all
+
+    total = purge_all(get_sessionmaker(), get_settings())
+    if total is None:
+        print("Another worker is purging recordings now.")
+        return 0
     print(f"Purged {total} recording(s).")
     return 0
 
@@ -269,22 +452,52 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("grant-app-role", help="Grant the runtime DB role access (run as owner)")
     g.add_argument("--role", required=True)
     sub.add_parser("seed-dev", help="Create fake demo data (development/test only)")
-    sub.add_parser("storage-init", help="Create the content bucket if it is missing")
+    sl = sub.add_parser("seed-load", help="Create bulk fake data for load tests (dev/test only)")
+    sl.add_argument("--fixture", required=True, help="New JSON file for ids and emails")
+    sl.add_argument("--schools", type=int, default=2)
+    sl.add_argument("--classes", type=int, default=10, help="Classes per school")
+    sl.add_argument("--students", type=int, default=30, help="Students per class")
+    sl.add_argument("--days", type=int, default=40, help="School days of attendance")
+    sl.add_argument("--notifications", type=int, default=20, help="Per student")
+    sl.add_argument("--assignments", type=int, default=5, help="Per class and subject")
+    si = sub.add_parser("storage-init", help="Create the content bucket if it is missing")
+    si.add_argument(
+        "--wait", type=float, default=60.0, help="Seconds to wait for a store that is starting"
+    )
+    sb = sub.add_parser("storage-backup", help="Copy the content bucket to a directory")
+    sb.add_argument("--out", required=True, help="Empty directory to write the copy to")
+    sr = sub.add_parser("storage-restore", help="Upload a copy made by storage-backup")
+    sr.add_argument("--from", dest="src", required=True, help="Directory of the copy")
+    sr.add_argument("--verify-only", action="store_true", help="Only check the checksums")
     sub.add_parser("purge-recordings", help="Delete class recordings past their retention")
     sub.add_parser("notifications-sweep", help="Queue the timed notifications once")
     sub.add_parser("billing-sweep", help="Renew, mark past due and suspend subscriptions once")
     sub.add_parser("vapid-keygen", help="Print a new Web Push (VAPID) private key in PEM")
+    sv = sub.add_parser("serve", help="Run the API with uvicorn (production entry point)")
+    sv.add_argument("--host", default="0.0.0.0")  # noqa: S104  # inside its container
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--workers", type=int, default=None, help="Default: SCHOOL_API_WORKERS")
     w = sub.add_parser("worker", help="Run background jobs and timed notifications until stopped")
     w.add_argument("--once", action="store_true", help="Run what is pending, then exit")
+    wh = sub.add_parser("worker-health", help="Exit 0 if this container's worker is alive")
+    wh.add_argument("--max-age", type=int, default=300, help="Seconds since the last heartbeat")
     args = parser.parse_args(argv)
+    if args.command == "serve":
+        return serve(args.host, args.port, args.workers)
     if args.command == "worker":
         return run_worker(once=args.once)
+    if args.command == "worker-health":
+        return worker_health(args.max_age)
     if args.command == "bootstrap-admin":
         return bootstrap_admin(args.email, args.display_name)
     if args.command == "grant-app-role":
         return grant_app_role(args.role)
     if args.command == "storage-init":
-        return storage_init()
+        return storage_init(args.wait)
+    if args.command == "storage-backup":
+        return storage_backup(args.out)
+    if args.command == "storage-restore":
+        return storage_restore(args.src, args.verify_only)
     if args.command == "purge-recordings":
         return purge_recordings()
     if args.command == "notifications-sweep":
@@ -293,6 +506,8 @@ def main(argv: list[str] | None = None) -> int:
         return billing_sweep()
     if args.command == "seed-dev":
         return seed_dev()
+    if args.command == "seed-load":
+        return seed_load(args)
     if args.command == "vapid-keygen":
         sys.stdout.write(vapid_keygen())
         return 0

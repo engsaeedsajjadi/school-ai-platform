@@ -1,0 +1,68 @@
+# Alert rules for School AI Platform (docs/operations/MONITORING.md explains each one and what
+# to do). Thresholds are starting points from the phase-13 load test on one small server; tune
+# them to your own traffic.
+groups:
+  - name: school-api
+    rules:
+      - alert: SchoolApiDown
+        expr: up{job="school-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "The API has not answered a metrics scrape for 2 minutes"
+          runbook: "docs/operations/INCIDENT_RUNBOOK.md#api-down"
+
+      - alert: SchoolApiHighErrorRate
+        expr: |
+          sum(rate(school_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(school_http_requests_total[5m])), 1e-9) > 0.05
+          and sum(rate(school_http_requests_total[5m])) > 0.1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "More than 5% of API requests fail with a server error"
+          runbook: "docs/operations/INCIDENT_RUNBOOK.md#errors"
+
+      - alert: SchoolApiSlow
+        # AI answers wait on a model and are left out; they have their own timeout.
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(school_http_request_duration_seconds_bucket{route!~"/api/v1/tenants/\\{tenant_id\\}/ai/.*"}[10m]))
+          ) > 2
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "95% of API requests take longer than 2 seconds"
+          runbook: "docs/operations/INCIDENT_RUNBOOK.md#slow"
+
+      - alert: SchoolQueueMetricsUnavailable
+        expr: school_queue_metrics_up == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "The API cannot read the job queue: the database is probably unreachable"
+          runbook: "docs/operations/INCIDENT_RUNBOOK.md#database"
+
+      - alert: SchoolJobsBacklog
+        expr: school_jobs_oldest_due_seconds > 600
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "A due background job has waited more than 10 minutes: is the worker running?"
+          runbook: "docs/operations/INCIDENT_RUNBOOK.md#worker"
+
+      - alert: SchoolJobsFailing
+        expr: school_jobs_failed_1h > 10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 10 background jobs failed for good in the last hour"
+          runbook: "docs/operations/INCIDENT_RUNBOOK.md#worker"
+
+      - alert: SchoolDeliveriesFailing
+        expr: school_deliveries_failed_1h > 20
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 20 notification deliveries failed in the last hour"
+          runbook: "docs/operations/INCIDENT_RUNBOOK.md#notifications"

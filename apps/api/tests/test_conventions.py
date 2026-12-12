@@ -16,3 +16,22 @@ def test_every_get_db_dependency_is_function_scoped() -> None:
         if re.search(r"Depends\(get_db\)", line)
     ]
     assert bad == [], f'use Depends(get_db, scope="function") in: {bad}'
+
+
+def test_foreign_key_index_rule() -> None:
+    from school_api.db.fk_indexes import covers, index_name
+
+    # The scope columns may lead; the key's own column must be among the leading columns.
+    assert covers(["session_id"], ["tenant_id", "school_id", "session_id"])
+    assert covers(
+        ["tenant_id", "session_id", "created_at"], ["tenant_id", "school_id", "session_id"]
+    )
+    assert not covers(
+        ["tenant_id", "created_at", "session_id"], ["tenant_id", "school_id", "session_id"]
+    )
+    assert not covers(["created_at", "session_id"], ["session_id"])
+    # A key made only of scope columns needs all of them in front.
+    assert covers(["tenant_id", "school_id"], ["tenant_id", "school_id"])
+    assert not covers(["tenant_id"], ["tenant_id", "school_id"])
+    long = index_name("a" * 40, ["b" * 30])
+    assert len(long) == 63 and long != index_name("a" * 40, ["c" * 30])

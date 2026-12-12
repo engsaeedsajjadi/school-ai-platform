@@ -33,6 +33,13 @@ def configure_logging(level: str) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+    for name in ("uvicorn", "uvicorn.error"):
         logging.getLogger(name).handlers = []
         logging.getLogger(name).propagate = True
+    # The application writes its own access log (core/middleware.py) with the route template
+    # instead of the path, because paths carry signed file tokens. uvicorn's own access log
+    # writes the raw path, so it stays off even when uvicorn runs without --no-access-log:
+    # uvicorn logs access lines only while that logger has a handler, its own or the root's.
+    access = logging.getLogger("uvicorn.access")
+    access.handlers = []
+    access.propagate = False
