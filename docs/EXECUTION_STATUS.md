@@ -1,8 +1,22 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
-Branch فاز جاری: `feat/phase-13-production-hardening` (روی `feat/phase-12-saas-commercialization`، PR #14، روی `feat/phase-11-mobile-desktop`، PR #13، روی `feat/phase-10-adaptive-learning`، PR #12، روی `feat/phase-9-ai-engine`، PR #11، روی `feat/phase-8-notifications-parent-portal`، PR #10، روی `feat/phase-7-live-classroom`، PR #9، روی `feat/phase-6b-exams`، PR #8؛ همه باز). PRهای #1 تا #7 (فازهای 0 تا 6a) در `main` ادغام شده‌اند.
+Branch یکپارچه‌سازی انتشار: `integration/complete-platform-release` (PR #16 به `main`) = `main` + فاز 13 (که فازهای 7 تا 12 را دارد) + اصلاحات ممیزی انتشار. پیش از آن: PRهای #1 تا #8 (فازهای 0 تا 6b) در `main` ادغام شده‌اند؛ PRهای #9 تا #15 روی هم چیده و باز (پیش‌نویس) هستند و با #16 جایگزین می‌شوند.
 فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز 12 VERIFIED در PR #14؛ فاز 13 (سخت‌سازی Production) VERIFIED در PR #15. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## ممیزی و یکپارچه‌سازی انتشار (2026-12-12)
+
+**وضعیت: REVIEW** — کد یکپارچه در PR #16؛ انتشار production تأیید نشده تا مسدودکننده‌های [audit/RELEASE_READINESS.md](audit/RELEASE_READINESS.md) بسته شوند.
+
+| مورد | نتیجه |
+|---|---|
+| شاخه‌ها و PRها | ۱۶ شاخه و ۱۵ PR بررسی شد؛ فاز 13 همه 7 تا 12 را دارد؛ ادغام بدون تعارض؛ هیچ کاری از دست نرفت ([GIT_BRANCH_INVENTORY](audit/GIT_BRANCH_INVENTORY.md)، [PULL_REQUEST_AUDIT](audit/PULL_REQUEST_AUDIT.md)) |
+| Migration | ۰۰۰۱ تا ۰۰۲۰ خطی؛ ارتقا از نسخه قبلی با داده، برگشت و ارتقای دوباره PASS |
+| امنیت | ۰ Critical، ۰ High؛ ۳ اصلاح با تست regression: سقف حجم بدنه درخواست، `school-api reset-credentials`، 503 در قطع پایگاه داده ([SECURITY_AUDIT](audit/SECURITY_AUDIT.md)) |
+| آزمون‌ها | pytest ۴۷۹ پاس (این محیط) و ۴۸۰ پاس (CI با LiveKit و Ollama)؛ وب ۱۳۶؛ موبایل ۲۵؛ E2E، build بومی و job production در CI ([FINAL_TEST_REPORT](audit/FINAL_TEST_REPORT.md)) |
+| استقرار | stack production در CI: build، Trivy ۰، SBOM، HTTPS، backup → wipe → restore، deploy → rollback PASS؛ روی سرور واقعی مستقر نشده ([PRODUCTION_DEPLOYMENT_AUDIT](audit/PRODUCTION_DEPLOYMENT_AUDIT.md)) |
+| کارایی | ۱۰۰ کاربر: ۱۹۸ rps، p95 ۱۱۳ ms، ۰٪ خطا؛ اشباع ~۲۴۵ rps روی ۴ vCPU ([PERFORMANCE_RELIABILITY_AUDIT](audit/PERFORMANCE_RELIABILITY_AUDIT.md)) |
+| باقی‌مانده | بازبینی انسانی و branch protection، استقرار واقعی با TLS، backup رمزشده بیرون از سرور، حساب‌های سرویس بیرونی، آزمون نفوذ |
 
 ## فاز 13 — سخت‌سازی Production (Production Hardening)
 
