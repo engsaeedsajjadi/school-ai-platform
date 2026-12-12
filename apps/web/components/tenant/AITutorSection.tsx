@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { ApiError } from "@/lib/api";
 import { ai, TUTOR_MODES, type AIStatus, type Conversation, type ConversationDetail, type Message, type StatusReason, type TutorMode } from "@/lib/ai";
 import { formatJalaliDateTime } from "@/lib/date";
 import { tr } from "@/lib/i18n";
@@ -59,7 +60,7 @@ export function AITutorSection({ tenantId }: { tenantId: string }) {
       <Loading state={status}>
         {(s) =>
           s.tutor_available ? (
-            <Tutor tenantId={tenantId} />
+            <Tutor tenantId={tenantId} streaming={s.streaming === true} />
           ) : (
             <p className="text-sm text-text-muted">{s.reason ? reasonText(s.reason) : tr("معلم هوشمند در دسترس نیست.", "The AI tutor isn't available.")}</p>
           )
@@ -69,7 +70,7 @@ export function AITutorSection({ tenantId }: { tenantId: string }) {
   );
 }
 
-function Tutor({ tenantId }: { tenantId: string }) {
+function Tutor({ tenantId, streaming }: { tenantId: string; streaming: boolean }) {
   const [list, reloadList] = useLoad<Conversation[]>(useCallback(() => ai.conversations(tenantId), [tenantId]));
   const [open, setOpen] = useState<string | null>(null);
   return (
@@ -101,6 +102,7 @@ function Tutor({ tenantId }: { tenantId: string }) {
       <Thread
         key={open ?? "new"}
         tenantId={tenantId}
+        streaming={streaming}
         conversationId={open}
         onStarted={(id) => {
           setOpen(id);
@@ -117,11 +119,13 @@ function Tutor({ tenantId }: { tenantId: string }) {
 
 function Thread({
   tenantId,
+  streaming,
   conversationId,
   onStarted,
   onDeleted,
 }: {
   tenantId: string;
+  streaming: boolean;
   conversationId: string | null;
   onStarted: (id: string) => void;
   onDeleted: () => void;
@@ -133,6 +137,9 @@ function Thread({
   const [mode, setMode] = useState<TutorMode>("explain");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  // While a streamed answer arrives: the question asked and the answer shown so far.
+  const [pending, setPending] = useState<{ question: string; mode: TutorMode; answer: string } | null>(null);
+  const [canStream, setCanStream] = useState(streaming);
   const media = useMediaStatus(tenantId);
   const addText = (t: string) => setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n${t}` : t).slice(0, 2000));
   const mediaError = (msg: string) => setNotice({ tone: "danger", text: msg });
@@ -161,14 +168,29 @@ function Thread({
     }
     setBusy(true);
     setNotice(null);
+    const body = { message, mode, conversation_id: conversationId };
     try {
-      const r = await ai.ask(tenantId, { message, mode, conversation_id: conversationId });
+      let r;
+      if (canStream) {
+        setPending({ question: message, mode, answer: "" });
+        try {
+          r = await ai.askStream(tenantId, body, (answer) => setPending({ question: message, mode, answer }));
+        } catch (err) {
+          // Streaming turned off on the server since the page loaded: ask the usual way.
+          if (!(err instanceof ApiError && err.status === 404 && err.code === "not_found")) throw err;
+          setCanStream(false);
+          r = await ai.ask(tenantId, body);
+        }
+      } else {
+        r = await ai.ask(tenantId, body);
+      }
       setMessages((m) => [...m, r.question, r.answer]);
       setText("");
       if (conversationId === null) onStarted(r.conversation_id);
     } catch (err) {
       setNotice({ tone: "danger", text: errorText(err) });
     } finally {
+      setPending(null);
       setBusy(false);
     }
   }
@@ -204,7 +226,7 @@ function Thread({
           "Answers are written by AI and can be wrong; ask your teacher about anything important. Don't write personal details.",
         )}
       </p>
-      {messages.length === 0 ? null : (
+      {messages.length === 0 && pending === null ? null : (
         <ol aria-live="polite" className="flex flex-col gap-3">
           {messages.map((m) => (
             <li
@@ -241,6 +263,21 @@ function Thread({
               ) : null}
             </li>
           ))}
+          {pending ? (
+            <>
+              <li className="rounded-[var(--radius-md)] border border-border bg-surface-muted p-3 text-sm">
+                <p className="mb-1 text-xs text-text-muted">{`${tr("شما", "You")} · ${modeLabel(pending.mode)}`}</p>
+                <p className="whitespace-pre-wrap">{pending.question}</p>
+              </li>
+              {/* Not announced piece by piece: the finished answer replaces this item. */}
+              <li aria-busy="true" aria-live="off" className="rounded-[var(--radius-md)] border border-border p-3 text-sm">
+                <p className="mb-1 text-xs text-text-muted">{tr("معلم هوشمند", "AI tutor")}</p>
+                <p className="whitespace-pre-wrap" data-testid="tutor-streaming">
+                  {pending.answer || tr("در حال نوشتن پاسخ…", "Writing the answer…")}
+                </p>
+              </li>
+            </>
+          ) : null}
         </ol>
       )}
       <form onSubmit={ask} noValidate className="flex flex-col gap-3" aria-label={tr("پرسش از معلم هوشمند", "Ask the AI tutor")}>

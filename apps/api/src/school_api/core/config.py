@@ -285,6 +285,8 @@ class Settings(BaseSettings):
     ai_tts_external: bool = True
     ai_media_max_mb: int = Field(default=10, ge=1, le=100)
     ai_tts_max_chars: int = Field(default=1500, ge=100, le=10_000)
+    # The tutor's answer as server-sent events while it is written (REM-012).
+    ai_stream_enabled: bool = True
 
     # --- Branding (REM-010) -------------------------------------------------------------
     branding_logo_max_kb: int = Field(default=512, ge=16, le=5120)

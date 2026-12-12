@@ -6,15 +6,18 @@ school, where the assessment permissions are scoped. The policy and the usage re
 `ai.manage`; usage never contains a prompt or an answer.
 """
 
+import json
 import uuid
+from collections.abc import Iterator
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from school_api.core.authz import Permission
 from school_api.core.config import Settings, get_settings
-from school_api.core.errors import error_responses
+from school_api.core.errors import AppError, error_responses
 from school_api.db.session import get_db
 from school_api.modules.ai import gateway, media_service, service
 from school_api.modules.ai.schemas import (
@@ -106,6 +109,44 @@ def tutor_ask(
     settings: Settings = SETTINGS,
 ) -> TutorReply:
     return service.ask(db, settings, access, body)
+
+
+@router.post(
+    "/ai/tutor/stream",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {"text/event-stream": {}},
+            "description": "Server-sent events: start, delta..., then done, withheld or error",
+        },
+        **error_responses(503),
+    },
+)
+def tutor_stream(
+    body: TutorAsk,
+    access: TenantAccess = Depends(TENANT_READ),
+    db: Session = DB,
+    settings: Settings = SETTINGS,
+) -> StreamingResponse:
+    """The tutor's answer while it is written (REM-012). Same rules as `POST /ai/tutor`."""
+    if not settings.ai_stream_enabled:
+        raise AppError(404, "not_found", "Streaming answers are turned off on this server")
+    events = service.ask_stream(db, settings, access, body)
+
+    def sse() -> Iterator[bytes]:
+        for e in events:
+            name = e.pop("event")
+            data = json.dumps(e, ensure_ascii=False, separators=(",", ":"))
+            yield f"event: {name}\ndata: {data}\n\n".encode()
+
+    return StreamingResponse(
+        sse(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-store, no-transform",
+            "X-Accel-Buffering": "no",  # proxies must pass each event on at once
+        },
+    )
 
 
 @router.get("/ai/conversations", response_model=list[ConversationOut])

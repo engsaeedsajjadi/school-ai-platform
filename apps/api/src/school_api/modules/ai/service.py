@@ -12,10 +12,11 @@ happens to the answer:
   grade until the teacher accepts it (D-44).
 """
 
+import itertools
 import json
 import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -27,6 +28,7 @@ from sqlalchemy.orm import Session
 from school_api.core.authz import Permission
 from school_api.core.config import Settings, get_settings
 from school_api.core.errors import AppError, forbidden, not_found
+from school_api.db.context import set_tenant, set_user
 from school_api.modules.academics.models import (
     Classroom,
     Enrollment,
@@ -42,7 +44,7 @@ from school_api.modules.ai.models import (
     AIRequest,
     KnowledgeSource,
 )
-from school_api.modules.ai.providers import ChatMessage
+from school_api.modules.ai.providers import ChatMessage, ProviderError
 from school_api.modules.ai.schemas import (
     AcceptQuestionsIn,
     Citation,
@@ -279,6 +281,7 @@ def status(db: Session, access: TenantAccess, settings: Settings) -> StatusOut:
         tutor_available=reason is None,
         reason=reason,
         assistant_available=rule.enabled and configured and staff,
+        streaming=settings.ai_stream_enabled,
     )
 
 
@@ -350,7 +353,25 @@ def _material(sources: Sequence[rag.Source]) -> str:
     return prompts.wrap("material", "\n\n".join(blocks))
 
 
-def ask(db: Session, settings: Settings, access: TenantAccess, body: TutorAsk) -> TutorReply:
+@dataclass
+class _Turn:
+    """A tutor question ready for the model: everything `ask` and `ask_stream` share."""
+
+    conv: AIConversation
+    caller: gateway.Caller
+    body: TutorAsk
+    system: str
+    messages: list[ChatMessage]
+    sources: Sequence[rag.Source]
+    flags: list[str]
+    first: bool  # no earlier messages: the answer may come from the cache
+    max_tokens: int
+
+
+def _prepare(
+    db: Session, settings: Settings, access: TenantAccess, body: TutorAsk
+) -> _Turn | TutorReply:
+    """Checks, the conversation and the prompt; a TutorReply when no model is asked."""
     rule = gateway.policy(db, access.tenant.id)
     reason, who = _tutor_reason(db, settings, access, rule)
     if reason is not None or who is None:
@@ -423,20 +444,22 @@ def ask(db: Session, settings: Settings, access: TenantAccess, body: TutorAsk) -
     msgs.append(
         ChatMessage("user", _material(sources) + "\n\n" + prompts.wrap("learner", body.message))
     )
-    answer = gateway.complete(
-        db,
-        settings,
-        caller,
-        "tutor",
-        body.mode,
-        prompts.TUTOR_VERSION,
-        prompts.tutor_system(body.mode, who.grade),
-        msgs,
-        max_tokens=min(settings.ai_max_output_tokens, 1500),
-        cache=not history,
+    return _Turn(
+        conv=conv,
+        caller=caller,
+        body=body,
+        system=prompts.tutor_system(body.mode, who.grade),
+        messages=msgs,
+        sources=sources,
         flags=flags,
-        keep=lambda t: safety.withheld_output(t) is None,
+        first=not history,
+        max_tokens=min(settings.ai_max_output_tokens, 1500),
     )
+
+
+def _finish(db: Session, turn: _Turn, answer: gateway.Answer) -> TutorReply:
+    """Check the whole answer, keep both messages, and mark a withheld answer in the ledger."""
+    tid, body = turn.caller.tenant_id, turn.body
     text = answer.text.strip()
     withheld = "provider_refusal" if answer.finish == "refusal" or not text else None
     withheld = withheld or safety.withheld_output(text)
@@ -448,10 +471,10 @@ def ask(db: Session, settings: Settings, access: TenantAccess, body: TutorAsk) -
             ledger.error_code = withheld
         text = safety.WITHHELD_REPLY
     else:
-        citations = _citations(text, sources)
+        citations = _citations(text, turn.sources)
     q = AIMessage(
         tenant_id=tid,
-        conversation_id=conv.id,
+        conversation_id=turn.conv.id,
         role="user",
         mode=body.mode,
         content=body.message,
@@ -459,7 +482,7 @@ def ask(db: Session, settings: Settings, access: TenantAccess, body: TutorAsk) -
     )
     a = AIMessage(
         tenant_id=tid,
-        conversation_id=conv.id,
+        conversation_id=turn.conv.id,
         role="assistant",
         mode=body.mode,
         content=text[:20_000],
@@ -470,9 +493,118 @@ def ask(db: Session, settings: Settings, access: TenantAccess, body: TutorAsk) -
     db.add(q)
     db.flush()
     db.add(a)
-    conv.updated_at = _now()
+    conv = db.get(AIConversation, turn.conv.id)
+    if conv is not None:
+        conv.updated_at = _now()
     db.flush()
-    return TutorReply(conversation_id=conv.id, question=message_out(q), answer=message_out(a))
+    return TutorReply(conversation_id=turn.conv.id, question=message_out(q), answer=message_out(a))
+
+
+def ask(db: Session, settings: Settings, access: TenantAccess, body: TutorAsk) -> TutorReply:
+    turn = _prepare(db, settings, access, body)
+    if isinstance(turn, TutorReply):
+        return turn
+    answer = gateway.complete(
+        db,
+        settings,
+        turn.caller,
+        "tutor",
+        body.mode,
+        prompts.TUTOR_VERSION,
+        turn.system,
+        turn.messages,
+        max_tokens=turn.max_tokens,
+        cache=turn.first,
+        flags=turn.flags,
+        keep=lambda t: safety.withheld_output(t) is None,
+    )
+    return _finish(db, turn, answer)
+
+
+# Characters held back while an answer streams, so that a phrase the output check refuses is
+# caught before the learner sees it whole (D-107). Longer than any pattern and the canary.
+STREAM_HOLDBACK = max(80, len(prompts.CANARY) + 16)
+
+
+def ask_stream(
+    db: Session, settings: Settings, access: TenantAccess, body: TutorAsk
+) -> Iterator[dict[str, Any]]:
+    """The tutor's answer as events: `start`, `delta`..., then `done` (or `withheld`/`error`).
+
+    The same checks as `ask` run first (an HTTP error, nothing streamed). While the answer
+    streams, the output check runs on everything received, and the last STREAM_HOLDBACK
+    characters are held back; an answer the check refuses is replaced, as in `ask`. The
+    question and answer are saved together at the end, in a session of the stream's own.
+    """
+    turn = _prepare(db, settings, access, body)
+    if isinstance(turn, TutorReply):
+        reply = turn
+        return iter(
+            [
+                {"event": "start", "conversation_id": str(reply.conversation_id)},
+                {"event": "done", "reply": reply.model_dump(mode="json")},
+            ]
+        )
+    pieces = gateway.stream(
+        db,
+        settings,
+        turn.caller,
+        "tutor",
+        body.mode,
+        prompts.TUTOR_VERSION,
+        turn.system,
+        turn.messages,
+        max_tokens=turn.max_tokens,
+        cache=turn.first,
+        flags=turn.flags,
+        keep=lambda t: safety.withheld_output(t) is None,
+    )
+    # Pull the first piece now: a model that is down for every slot is a plain 503.
+    try:
+        first = next(pieces)
+    except ProviderError:
+        raise AppError(
+            503, "ai_unavailable", "The AI assistant is not reachable right now; try again shortly"
+        ) from None
+    conv_id = turn.conv.id
+    tenant_id, user_id = turn.caller.tenant_id, turn.caller.user_id
+
+    def events() -> Iterator[dict[str, Any]]:
+        yield {"event": "start", "conversation_id": str(conv_id)}
+        received, shown = "", 0
+        answer: gateway.Answer | None = None
+        try:
+            for item in itertools.chain([first], pieces):
+                if isinstance(item, gateway.Answer):
+                    answer = item
+                    break
+                received += item.text
+                if safety.withheld_output(received) is not None:
+                    continue  # nothing more is shown; the final check replaces the answer
+                safe_end = max(shown, len(received) - STREAM_HOLDBACK)
+                if safe_end > shown:
+                    yield {"event": "delta", "text": received[shown:safe_end]}
+                    shown = safe_end
+        except ProviderError:
+            yield {"event": "error", "code": "ai_unavailable"}
+            return
+        if answer is None:
+            yield {"event": "error", "code": "ai_unavailable"}
+            return
+        from school_api.db.session import get_sessionmaker
+
+        with get_sessionmaker()() as s:
+            set_tenant(s, tenant_id)
+            if user_id is not None:
+                set_user(s, user_id)
+            reply = _finish(s, turn, answer)
+            s.commit()
+        withheld = reply.answer.content == safety.WITHHELD_REPLY
+        if not withheld and len(reply.answer.content) > shown:
+            yield {"event": "delta", "text": reply.answer.content[shown:]}
+        yield {"event": "withheld" if withheld else "done", "reply": reply.model_dump(mode="json")}
+
+    return events()
 
 
 def conversations(db: Session, access: TenantAccess) -> list[ConversationOut]:

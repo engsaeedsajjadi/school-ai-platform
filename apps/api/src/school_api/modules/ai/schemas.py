@@ -77,6 +77,8 @@ class StatusOut(BaseModel):
         | None
     )
     assistant_available: bool
+    # POST /ai/tutor/stream is on (REM-012); otherwise use POST /ai/tutor.
+    streaming: bool = False
 
 
 # --- Tutor ------------------------------------------------------------------------------------

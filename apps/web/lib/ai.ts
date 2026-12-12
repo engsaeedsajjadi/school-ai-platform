@@ -2,7 +2,7 @@
 // the organization's AI policy and usage, and the school's knowledge index. The API decides
 // who may use what and redacts what leaves the server; the page only shows the answers.
 
-import { request, requestFile } from "./api";
+import { ApiError, request, requestFile, requestStream } from "./api";
 
 export type TutorMode = "explain" | "hint" | "solve_steps" | "check_mistake" | "practice";
 export const TUTOR_MODES: TutorMode[] = ["explain", "hint", "solve_steps", "check_mistake", "practice"];
@@ -43,6 +43,8 @@ export type AIStatus = {
   tutor_available: boolean;
   reason: StatusReason | null;
   assistant_available: boolean;
+  /** The server can send the tutor's answer while it is written (REM-012). */
+  streaming?: boolean;
 };
 
 export type Policy = {
@@ -149,6 +151,74 @@ export type KnowledgeRow = {
 export type MediaStatus = { ocr: boolean; stt: boolean; tts: boolean; max_mb: number; tts_max_chars: number };
 export type MediaText = { text: string; request_id: string; provider: string };
 
+/** One server-sent event of `POST /ai/tutor/stream`. */
+export type StreamEvent =
+  | { event: "start"; conversation_id: string }
+  | { event: "delta"; text: string }
+  | { event: "done" | "withheld"; reply: TutorReply }
+  | { event: "error"; code: string };
+
+/** Split a server-sent event stream into events; keeps an unfinished event for the next chunk. */
+export function parseEvents(buffer: string): { events: StreamEvent[]; rest: string } {
+  const blocks = buffer.replace(/\r\n/g, "\n").split("\n\n");
+  const rest = blocks.pop() ?? "";
+  const events: StreamEvent[] = [];
+  for (const block of blocks) {
+    let name = "";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) name = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+    }
+    if (!name || data.length === 0) continue;
+    try {
+      events.push({ event: name, ...(JSON.parse(data.join("\n")) as object) } as StreamEvent);
+    } catch {
+      // A broken event is skipped; the stream's last event decides the outcome.
+    }
+  }
+  return { events, rest };
+}
+
+/**
+ * Ask the tutor and receive the answer while it is written. `onText` gets everything shown so
+ * far. Resolves with the saved reply (the shown text is replaced by it); rejects with an
+ * ApiError when the stream fails or ends early, so the page can show a normal error.
+ */
+async function askStream(tid: string, body: TutorAsk, onText: (text: string) => void, signal?: AbortSignal): Promise<TutorReply> {
+  const res = await requestStream(`${T(tid)}/ai/tutor/stream`, { method: "POST", body: JSON.stringify(body), signal });
+  const reader = res.body?.getReader();
+  if (!reader) throw new ApiError(0, "network_error", "No stream", null);
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let shown = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const { events, rest } = parseEvents(done ? `${buffer}\n\n` : buffer);
+      buffer = rest;
+      for (const e of events) {
+        if (e.event === "delta") {
+          shown += e.text;
+          onText(shown);
+        } else if (e.event === "done" || e.event === "withheld") {
+          return e.reply;
+        } else if (e.event === "error") {
+          throw new ApiError(503, e.code, "The answer stopped before it was finished", null);
+        }
+      }
+      if (done) break;
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(0, "network_error", "Network error", null);
+  } finally {
+    reader.releaseLock();
+  }
+  throw new ApiError(503, "ai_unavailable", "The answer stopped before it was finished", null);
+}
+
 const enc = encodeURIComponent;
 const T = (tid: string) => `/tenants/${enc(tid)}`;
 const S = (tid: string, sid: string) => `${T(tid)}/schools/${enc(sid)}`;
@@ -165,6 +235,7 @@ export const ai = {
   usage: (tid: string, days = 30) => request<Usage>(`${T(tid)}/ai/usage?days=${days}`),
 
   ask: (tid: string, body: TutorAsk) => send<TutorReply>(`${T(tid)}/ai/tutor`, "POST", body),
+  askStream,
   conversations: (tid: string) => request<Conversation[]>(`${T(tid)}/ai/conversations`),
   conversation: (tid: string, id: string) => request<ConversationDetail>(`${T(tid)}/ai/conversations/${enc(id)}`),
   deleteConversation: (tid: string, id: string) => send<void>(`${T(tid)}/ai/conversations/${enc(id)}`, "DELETE"),
