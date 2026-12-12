@@ -1,12 +1,27 @@
 # وضعیت اجرا (Execution Status)
 
 آخرین به‌روزرسانی: 2026-12-12 (UTC)
-Branch یکپارچه‌سازی انتشار: `integration/complete-platform-release` (PR #16 به `main`) = `main` + فاز 13 (که فازهای 7 تا 12 را دارد) + اصلاحات ممیزی انتشار. پیش از آن: PRهای #1 تا #8 (فازهای 0 تا 6b) در `main` ادغام شده‌اند؛ PRهای #9 تا #15 روی هم چیده و باز (پیش‌نویس) هستند و با #16 جایگزین می‌شوند.
+Branch فعلی ممیزی تکمیلی: `integration/release-audit-v2` (PR #17 به `main`). PR #16 (`integration/complete-platform-release` = `main` + فاز 13 که فازهای 7 تا 12 را دارد + اصلاحات ممیزی) با merge commit `c3383e6` در `main` ادغام شد؛ PRهای #1 تا #8 پیش‌تر ادغام شده بودند.
 فاز 7 VERIFIED در PR #9؛ فاز 8 VERIFIED در PR #10؛ فاز 9 VERIFIED در PR #11؛ فاز 10 VERIFIED در PR #12؛ فاز 11 VERIFIED در PR #13؛ فاز 12 VERIFIED در PR #14؛ فاز 13 (سخت‌سازی Production) VERIFIED در PR #15. وضعیت فازهای 7 تا 13 و نقشه راه در بخش ۶ و تصمیم‌ها در [DECISION_LOG](DECISION_LOG.md).
+
+## ممیزی تکمیلی انتشار v2 (2026-12-12)
+
+**وضعیت: REVIEW** — PR #17. تصمیم: **READY WITH DOCUMENTED LIMITATIONS** (فقط برای پایلوت کنترل‌شده پس از چک‌لیست مالک؛ هیچ Deployment واقعی انجام نشده).
+
+| سند | محتوا |
+|---|---|
+| [requirements-traceability-matrix.md](audit/requirements-traceability-matrix.md) | 125 الزام از مشخصات v2: VERIFIED 96، IMPLEMENTED_UNTESTED 2، PARTIAL 13، MISSING 8، BLOCKED 6 |
+| [security-audit.md](audit/security-audit.md) | Critical 0، High 0، Medium 5 |
+| [deployment-readiness.md](audit/deployment-readiness.md) | نصب تمیز محلی و Backup/Restore رمزگذاری‌شده با شواهد |
+| [test-results.md](audit/test-results.md) | نتایج واقعی تست‌ها، محلی و CI |
+| [remediation-plan.md](audit/remediation-plan.md) | REM-001 تا REM-004 اصلاح شد؛ REM-005 تا REM-020 باز |
+| [final-release-readiness.md](audit/final-release-readiness.md) | 15 مورد و تصمیم نهایی |
+
+اصلاحات این PR: Backup رمزگذاری‌شده با age (`BACKUP_AGE_RECIPIENTS`/`BACKUP_AGE_IDENTITY`)، ماژول گزارش ایمنی و یادداشت مشاوره (migration 0021)، محدودیت حافظه و پردازه برای همه سرویس‌های production.
 
 ## ممیزی و یکپارچه‌سازی انتشار (2026-12-12)
 
-**وضعیت: REVIEW** — کد یکپارچه در PR #16؛ انتشار production تأیید نشده تا مسدودکننده‌های [audit/RELEASE_READINESS.md](audit/RELEASE_READINESS.md) بسته شوند.
+**وضعیت: MERGED** (`c3383e6`) — کد یکپارچه در PR #16؛ انتشار production تأیید نشده تا مسدودکننده‌های [audit/RELEASE_READINESS.md](audit/RELEASE_READINESS.md) بسته شوند.
 
 | مورد | نتیجه |
 |---|---|

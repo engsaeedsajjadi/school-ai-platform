@@ -77,6 +77,11 @@ wait_healthy
 [ "$("${dc[@]}" ps -a --format '{{.Service}} {{.ExitCode}}' | awk '$1 == "migrate" {print $2}')" = 0 ] ||
   fail "migrations did not finish cleanly"
 
+echo "prod-smoke: resource limits"
+for svc in api worker web postgres valkey objectstore edge; do
+  limits="$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.PidsLimit}}' "$("${dc[@]}" ps -q "$svc")")"
+  case "$limits" in "0 "* | *" 0" | *"<nil>"*) fail "$svc runs without a memory or process limit ($limits)" ;; esac
+done
 echo "prod-smoke: health and edge"
 [ "$(code https://localhost:9443/api/v1/platform/health/live)" = 200 ] || fail "live"
 grep -q '"database":"ok","redis":"ok"' <<<"$(edge https://localhost:9443/api/v1/platform/health/ready)" ||
