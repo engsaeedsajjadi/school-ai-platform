@@ -222,3 +222,20 @@ def test_an_exhausted_connection_pool_is_a_503_not_a_500() -> None:
     assert r.status_code == 503
     assert r.headers["retry-after"] == "5"
     assert r.json()["error"]["code"] == "service_busy"
+
+
+def test_every_setting_is_documented() -> None:
+    from pydantic import AliasChoices
+
+    from school_api.core.config import Settings
+
+    def env_name(name: str, alias: object) -> str:
+        # A field with alias choices is read under its first choice, not SCHOOL_<field>.
+        if isinstance(alias, AliasChoices):
+            return str(alias.choices[0])
+        return f"SCHOOL_{name.upper()}"
+
+    doc = (Path(__file__).parents[3] / "docs/operations/ENVIRONMENT.md").read_text()
+    names = [env_name(n, f.validation_alias) for n, f in Settings.model_fields.items()]
+    missing = [n for n in names if f"`{n}`" not in doc]
+    assert not missing, f"add to docs/operations/ENVIRONMENT.md: {missing}"
