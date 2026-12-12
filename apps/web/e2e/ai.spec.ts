@@ -146,7 +146,7 @@ test("owner sets the AI policy and gets a draft, a student asks the tutor, usage
   if (process.env.E2E_MEDIA === "1") {
     // REM-007 with real engines on the server: Tesseract reads a photographed page into the
     // question, and eSpeak NG reads the answer aloud.
-    await tutor.getByTestId("ocr-input").setInputFiles(path.join(__dirname, "fixtures", "ocr-page.png"));
+    await tutor.getByTestId("ocr-input").setInputFiles(path.join(import.meta.dirname, "fixtures", "ocr-page.png"));
     await expect(tutor.getByLabel("پرسش شما")).toHaveValue(/کتاب ریاضی مدرسه/, { timeout: 60_000 });
     const spoken = page.waitForResponse((r) => r.url().endsWith("/ai/speech") && r.request().method() === "POST");
     await answer.getByRole("button", { name: "شنیدن" }).click();
