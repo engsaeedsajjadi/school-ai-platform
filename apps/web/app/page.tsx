@@ -37,13 +37,16 @@ export default function HomePage() {
               <ul className="flex flex-col gap-2">
                 {groupByTenant(user.memberships).map((g) => (
                   <li key={g.tenantId}>
-                    <Link
+                    {/* A full page load, not <Link>: the workspace page allows the microphone for voice
+                        questions in its Permissions-Policy header, and a client-side navigation would
+                        keep this document's policy, which closes it. */}
+                    <a
                       href={`/t/${g.tenantId}`}
                       className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-surface-muted px-3 py-2 text-sm hover:bg-border"
                     >
                       <span className="font-medium">{g.tenantName}</span>
                       <span className="text-text-muted">{g.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", "))}</span>
-                    </Link>
+                    </a>
                   </li>
                 ))}
               </ul>

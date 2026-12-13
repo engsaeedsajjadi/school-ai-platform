@@ -28,6 +28,12 @@ async function signOut(page: Page) {
 async function openTenant(page: Page, name: string) {
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
+  // The tutor takes voice questions: coming from sign-in, the page must have the workspace's own
+  // Permissions-Policy, not the closed one of the page before it.
+  const mic = await page.evaluate(() =>
+    (document as unknown as { featurePolicy: { allowsFeature(f: string): boolean } }).featurePolicy.allowsFeature("microphone"),
+  );
+  expect(mic).toBe(true);
 }
 
 test("owner sets the AI policy and gets a draft, a student asks the tutor, usage counts both", async ({ page }, info) => {

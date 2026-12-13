@@ -293,6 +293,19 @@ def test_nothing_is_offered_until_an_engine_is_set(client: TestClient, setup: Se
         media.override_engines(None)
 
 
+def test_a_browser_recording_is_accepted_as_audio(
+    client: TestClient, setup: Setup, eng: Engines
+) -> None:
+    # MediaRecorder: Chrome, Edge and Firefox send WebM, Safari sends fragmented MP4.
+    s = setup
+    webm = b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\x82\x84webm" + b"\x00" * 48
+    mp4 = b"\x00\x00\x00\x1cftypiso5\x00\x00\x00\x01iso5hlsf" + b"\x00" * 36
+    for data in (webm, mp4):
+        r = _stt(client, s, s.hw.teacher, data)
+        assert r.status_code == 200, r.text
+    assert [c[1] for c in eng.stt.calls] == ["audio/webm", "audio/mp4"]
+
+
 def test_staff_read_images_transcribe_and_listen_and_the_ledger_keeps_no_content(
     client: TestClient, setup: Setup, db: Session, eng: Engines
 ) -> None:

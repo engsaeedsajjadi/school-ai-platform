@@ -437,6 +437,8 @@ def join(
         raise not_found("live room")
     sources = sources_of(s, g)
     try:
+        # As for members: the server may have dropped the room while the class was empty.
+        provider.ensure_room(room.room_name, max_participants=s.max_participants)
         lk_token, expires = provider.issue_token(
             room=room.room_name,
             identity=identity(g.id),

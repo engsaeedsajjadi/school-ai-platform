@@ -1057,8 +1057,9 @@ def join(
     if room is None:
         raise not_found("live room")
     try:
-        if s.status != "live" or room.kind == "breakout":
-            provider.ensure_room(room.room_name, max_participants=s.max_participants)
+        # Also while live: the server drops a room a minute after the last person leaves, and
+        # nobody could come back to a class that is still running. Creating it again is a no-op.
+        provider.ensure_room(room.room_name, max_participants=s.max_participants)
         sources = sources_of(s, p)
         token, expires = provider.issue_token(
             room=room.room_name,

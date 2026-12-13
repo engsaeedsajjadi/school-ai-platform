@@ -281,6 +281,18 @@ def test_join_tokens_carry_role_limited_grants(
     )
 
 
+def test_a_live_class_can_be_rejoined_after_everyone_left(
+    client: TestClient, hw: Hw, lkp: FakeProvider
+) -> None:
+    # The media server drops a room a minute after the last person leaves; while the class is
+    # still running, whoever comes back first needs it again.
+    s = live(client, hw)
+    before = len(lkp.named("ensure_room"))
+    r = join(client, hw, s["id"], hw.teacher)
+    assert r.status_code == 200, r.text
+    assert lkp.named("ensure_room")[before:] == [("ensure_room", r.json()["room_name"])]
+
+
 def test_join_refusals(client: TestClient, hw: Hw, lkp: FakeProvider, db: Session) -> None:
     s = create(client, hw, scheduled_start_at=_at(60), scheduled_end_at=_at(120)).json()
     # Not started: students wait; the teacher is too early for the 15-minute window.
@@ -547,7 +559,7 @@ def test_breakout_rooms_move_students(client: TestClient, hw: Hw, lkp: FakeProvi
     # The teacher can enter any room; the main room is the default.
     assert join(client, hw, sid, hw.teacher).json()["room_kind"] == "main"
     # Rooms are created on the media server when first used: main at start, one breakout.
-    assert len(lkp.named("ensure_room")) == 2
+    assert {c[1] for c in lkp.named("ensure_room")} == {a["room_name"], ja["room_name"]}
     r = client.delete(hw.t(f"/live-sessions/{sid}/breakouts"), headers=hw.teacher)
     assert r.status_code == 200, r.text
     back = join(client, hw, sid, hw.student).json()

@@ -159,9 +159,11 @@ def transcribe(
     ctx = _context(db, access)
     engine: SttProvider = _ready(engines(settings).stt, ctx)
     data, mime = _read_upload(f, settings)
+    if mime is not None:
+        # First: a browser's recording is WebM or MP4, which by its first bytes is "video".
+        mime = filetypes.audio_or_video("audio", mime)
     if mime is None or not filetypes.accepted("audio", mime):
         raise AppError(415, "unsupported_file_type", "Send WAV, MP3, OGG, WebM or M4A audio")
-    mime = filetypes.audio_or_video("audio", mime)
     _limits(db, settings, ctx, "stt")
     text, rid = _call(ctx, "stt", engine, lambda: engine.transcribe(data, mime, language))
     return MediaText(text=text, request_id=rid, provider=engine.name)

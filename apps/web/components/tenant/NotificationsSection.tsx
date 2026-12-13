@@ -45,14 +45,9 @@ export function NotificationBell({ tenantId, version }: { tenantId: string; vers
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [tenantId, version]);
-  const label =
-    count && count > 0
-      ? tr(`اعلان‌ها ${num(count > 99 ? 99 : count)}: ${num(count)} اعلان خوانده‌نشده`, `Notifications ${count > 99 ? 99 : count}: ${count} unread notifications`)
-      : tr("اعلان‌ها", "Notifications");
   return (
     <a
       href="#inbox"
-      aria-label={label}
       className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-md)] border border-border px-3 text-sm font-semibold hover:bg-surface-muted"
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
@@ -61,7 +56,10 @@ export function NotificationBell({ tenantId, version }: { tenantId: string; vers
       </svg>
       {tr("اعلان‌ها", "Notifications")}
       {count && count > 0 ? (
-        <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-on-primary">{num(count > 99 ? 99 : count)}</span>
+        <>
+          <span aria-hidden className="rounded-full bg-primary px-2 py-0.5 text-xs text-on-primary">{num(count > 99 ? 99 : count)}</span>
+          <span className="sr-only">{tr(`: ${num(count)} اعلان خوانده‌نشده`, `: ${count} unread notifications`)}</span>
+        </>
       ) : null}
     </a>
   );
@@ -126,8 +124,9 @@ export function InboxSection({ tenantId, onChanged }: { tenantId: string; onChan
           {tr("فقط خوانده‌نشده‌ها", "Unread only")}
         </label>
         {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
-        {items === null ? (
-          <p className="text-sm text-text-muted">{tr("در حال بارگذاری…", "Loading…")}</p>
+        {items === null && notice ? null : items === null ? (
+          // Room for the list that is about to arrive, so the sections below do not jump.
+          <p className="min-h-96 text-sm text-text-muted">{tr("در حال بارگذاری…", "Loading…")}</p>
         ) : items.length === 0 ? (
           <p className="text-sm text-text-muted">{tr("اعلانی ندارید.", "You have no notifications.")}</p>
         ) : (
