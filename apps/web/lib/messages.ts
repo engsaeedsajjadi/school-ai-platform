@@ -26,6 +26,8 @@ const byCode = localized({
   storage_unavailable: "فضای ذخیره فایل در دسترس نیست. با مدیر سامانه تماس بگیرید.",
   download_not_allowed: "این محتوا برای استفاده آفلاین قابل ذخیره نیست.",
   download_failed: "دریافت فایل انجام نشد.",
+  download_incomplete:
+    "فایل کامل دریافت نشد و ذخیره نشد. اگر برنامه مدیریت دانلود (مثل IDM) دارید، آن را برای این سایت غیرفعال کنید و دوباره امتحان کنید.",
   bank_in_use: "این بانک سؤال دارد؛ به‌جای حذف، آن را بایگانی کنید.",
   exam_published: "این آزمون منتشر شده است؛ سؤال‌ها و زمان‌بندی آن دیگر تغییر نمی‌کند و پایان آن فقط دیرتر می‌شود.",
   exam_in_progress: "دانش‌آموزان این آزمون را شروع کرده‌اند؛ به‌جای حذف، آن را ببندید.",
@@ -133,6 +135,8 @@ const byCode = localized({
   storage_unavailable: "File storage is not available. Contact your system administrator.",
   download_not_allowed: "This item cannot be kept for offline use.",
   download_failed: "The file could not be downloaded.",
+  download_incomplete:
+    "The file did not arrive complete, so it was not kept. If you use a download manager (such as IDM), turn it off for this site and try again.",
   bank_in_use: "This bank has questions; archive it instead of deleting it.",
   exam_published: "This exam is published; its questions and timing can no longer change, and its end can only move later.",
   exam_in_progress: "Students have started this exam; close it instead of deleting it.",

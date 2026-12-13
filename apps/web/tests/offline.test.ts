@@ -1,7 +1,7 @@
 // @vitest-environment node
 import "fake-indexeddb/auto";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, type Changes, type LearnerContent, type Note, type SyncOp, type SyncResult } from "@/lib/api";
 import { mergeProgress, emptyProgress, SyncEngine, type SyncApi } from "@/lib/offline/engine";
@@ -82,7 +82,7 @@ class FakeServer implements SyncApi {
 
   changes = async (_tid: string, cursor: string | null) => this.feed(cursor);
 
-  download = async () => {
+  download = async (): Promise<Awaited<ReturnType<SyncApi["download"]>>> => {
     throw new Error("not used");
   };
 }
@@ -250,5 +250,54 @@ describe("sync engine", () => {
     await offline!.store.setOwner(owner, Date.now() - 1);
     offline!.close();
     expect(await SyncEngine.resume(server)).toBeNull();
+  });
+
+  describe("keeping a file", () => {
+    const pdf = new Blob(["%PDF-1.7 test"], { type: "application/pdf" });
+    const kept = new Map<string, Response>();
+
+    const start = async (answer: () => Response) => {
+      const server = new FakeServer();
+      server.feed = () => changes({ contents: [content("a")], content_ids: ["a"] });
+      server.download = async () =>
+        ({
+          url: "/api/v1/files/token",
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+          offline_expires_at: new Date(Date.now() + 60_000).toISOString(),
+          version: { id: "v1", file_name: "a.pdf", mime_type: "application/pdf", size_bytes: pdf.size },
+        }) as Awaited<ReturnType<SyncApi["download"]>>;
+      vi.stubGlobal("fetch", async () => answer());
+      vi.stubGlobal("caches", {
+        open: async () => ({ put: async (url: string, res: Response) => void kept.set(url, res) }),
+        delete: async () => kept.clear(),
+      });
+      const engine = await SyncEngine.start(owner, server);
+      await engine.sync();
+      return engine;
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      kept.clear();
+    });
+
+    it("keeps a file that arrived whole", async () => {
+      const engine = await start(() => new Response(pdf));
+      await engine.saveFile(content("a"));
+      expect((await kept.get("/offline-files/v1")!.blob()).size).toBe(pdf.size);
+      expect((await engine.snapshot()).files.a).toBeDefined();
+      engine.close();
+    });
+
+    it.each([
+      ["an empty 204 from a download manager", () => new Response(null, { status: 204 })],
+      ["a truncated body", () => new Response(pdf.slice(0, 4))],
+    ])("does not claim to have kept %s", async (_name, answer) => {
+      const engine = await start(answer);
+      await expect(engine.saveFile(content("a"))).rejects.toMatchObject({ code: "download_incomplete" });
+      expect(kept.size).toBe(0);
+      expect((await engine.snapshot()).files.a).toBeUndefined();
+      engine.close();
+    });
   });
 });
