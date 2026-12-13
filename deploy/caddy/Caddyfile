@@ -12,7 +12,8 @@
 #
 # Strict-Transport-Security tells browsers to use HTTPS only for a year. Browsers ignore it on
 # plain HTTP, so local use is unaffected. The web tier sets the Content-Security-Policy and the
-# other security headers itself (apps/web/next.config.ts); the API sets its own.
+# other security headers itself (apps/web/proxy.ts with a per-request nonce, next.config.ts); the API
+# sets its own.
 
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
