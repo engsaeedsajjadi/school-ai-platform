@@ -34,6 +34,7 @@ from school_api.modules.ai.media import (
     TesseractOcr,
 )
 from school_api.modules.ai.providers import ProviderError
+from tests import ocr_quality
 from tests.test_ai import Setup, _consent, _ledger, chat, hw  # noqa: F401 - fixtures
 from tests.test_ai import setup as _setup  # noqa: F401 - fixture
 from tests.test_assignments import hw as _hw  # noqa: F401 - fixture under test_ai's hw
@@ -171,6 +172,22 @@ def test_tesseract_reads_persian_and_english_from_a_page() -> None:
     assert "کتاب ریاضی مدرسه" in text
     assert "School library 2026" in text
     assert "‎" not in text and "‏" not in text
+
+
+def test_persian_pages_are_read_well_enough() -> None:
+    """Whole pages, some as if photographed; see tests/ocr_quality.py."""
+    _need("tesseract")
+    scores = ocr_quality.measure(Path(__file__).parent / "data" / "ocr")
+    assert not ocr_quality.problems(scores), scores
+
+
+def test_tesseract_is_the_version_the_production_image_ships() -> None:
+    _need("tesseract")
+    if not REQUIRE:
+        pytest.skip("only CI and the production image promise the version")
+    assert ocr_quality.version() == ocr_quality.VERSION
+    dockerfile = (Path(__file__).parents[1] / "Dockerfile").read_text("utf-8")
+    assert f"tesseract-ocr={ocr_quality.VERSION}*" in dockerfile
 
 
 def test_tesseract_failure_is_an_engine_error() -> None:

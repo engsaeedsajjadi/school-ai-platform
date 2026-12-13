@@ -19,6 +19,7 @@ passed on.
 """
 
 import json
+import os
 import secrets
 import subprocess
 import urllib.error
@@ -56,10 +57,15 @@ class TtsProvider(Protocol):
         ...
 
 
-def _run(cmd: list[str], data: bytes, timeout: float) -> bytes:
+def _run(cmd: list[str], data: bytes, timeout: float, env: dict[str, str] | None = None) -> bytes:
     try:
         done = subprocess.run(  # noqa: S603 - fixed argv from operator configuration, no shell
-            cmd, input=data, capture_output=True, timeout=timeout, check=False
+            cmd,
+            input=data,
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+            env={**os.environ, **env} if env else None,
         )
     except FileNotFoundError:
         raise ProviderError("engine_missing", transient=False) from None
@@ -79,16 +85,43 @@ class TesseractOcr:
     external: bool = False
 
     def read(self, data: bytes) -> str:
-        # Page segmentation 3 (automatic) suits a photographed page or worksheet.
+        # Neither way of telling ink from paper is right for every page: the global threshold
+        # (0) loses whole lines under a shadow or uneven light, and the local one (2, Sauvola)
+        # now and then misreads a word of a clean page. Read with both and keep the reading
+        # Tesseract is surer of (tests/ocr_quality.py measures the result).
+        return max((self._read(data, method) for method in ("0", "2")), key=lambda r: r[0])[1]
+
+    def _read(self, data: bytes, threshold: str) -> tuple[float, str]:
+        """The words found, weighed by Tesseract's confidence in each, and the text."""
+        # Page segmentation 3 (automatic) suits a photographed page or worksheet. One thread:
+        # on a busy server Tesseract's own threads wait for each other, and a page that takes
+        # a second takes minutes.
         out = _run(
-            [self.command, "stdin", "stdout", "-l", self.model, "--psm", "3"],
+            [
+                *(self.command, "stdin", "stdout", "-l", self.model, "--psm", "3"),
+                *("-c", f"thresholding_method={threshold}", "tsv"),
+            ],
             data,
             self.timeout,
+            {"OMP_THREAD_LIMIT": "1"},
         )
-        # Tesseract wraps mixed-direction lines in LRM/RLM marks; the text needs none of them
-        # (the Persian half-space, ZWNJ, stays).
-        text = out.decode("utf-8", errors="replace")
-        return text.replace("\u200e", "").replace("\u200f", "").strip()
+        # One row for each word: level, page, block, paragraph, line, word, a box of four,
+        # confidence, text. Tesseract wraps mixed-direction words in LRM/RLM marks; the text
+        # needs none of them (the Persian half-space, ZWNJ, stays).
+        sure = 0.0
+        paragraphs: dict[tuple[str, ...], dict[str, list[str]]] = {}
+        for row in out.decode("utf-8", errors="replace").splitlines()[1:]:
+            cells = row.split("\t")
+            word = cells[-1].replace("\u200e", "").replace("\u200f", "").strip()
+            if len(cells) != 12 or cells[0] != "5" or not word:
+                continue
+            sure += float(cells[10]) * len(word)
+            lines = paragraphs.setdefault(tuple(cells[1:4]), {})
+            lines.setdefault(cells[4], []).append(word)
+        text = "\n\n".join(
+            "\n".join(" ".join(words) for words in lines.values()) for lines in paragraphs.values()
+        )
+        return sure, text
 
 
 @dataclass

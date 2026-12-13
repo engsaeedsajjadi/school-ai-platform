@@ -915,18 +915,28 @@ def test_retrieval_without_embeddings_uses_full_text(
 # --- Live acceptance against a real model server ------------------------------------------------
 
 OLLAMA = os.environ.get("SCHOOL_TEST_OLLAMA_URL")
+# A small model on a CPU shared with the rest of the suite sometimes needs more than the
+# providers' default 60 seconds for one answer; the server then cut it off and the API
+# answered 503. Like a deployment on a CPU (docs/operations/AI.md), these tests set their own
+# limit. How long an answer takes is not what they check.
+OLLAMA_TIMEOUT = 300.0
+OLLAMA_MAX_TOKENS = 400  # a 0.5B model can ramble up to the default cap of 4096
 
 
 @pytest.mark.skipif(not OLLAMA, reason="SCHOOL_TEST_OLLAMA_URL is not set (no local model server)")
-def test_live_local_model_answers(client: TestClient, setup: Setup, db: Session) -> None:
+def test_live_local_model_answers(
+    client: TestClient, setup: Setup, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
     assert OLLAMA is not None
+    monkeypatch.setattr(get_settings(), "ai_max_output_tokens", OLLAMA_MAX_TOKENS)
     s = setup
     model = os.environ.get("SCHOOL_TEST_OLLAMA_CHAT_MODEL", "qwen2.5-0.5b")
     embed = os.environ.get("SCHOOL_TEST_OLLAMA_EMBED_MODEL", "nomic-embed")
+    chat = OpenAICompatible(base_url=OLLAMA, model=model, external=False, timeout=OLLAMA_TIMEOUT)
     gateway.override_slots(
         gateway.Slots(
-            (("primary", OpenAICompatible(base_url=OLLAMA, model=model, external=False)),),
-            OpenAIEmbeddings(base_url=OLLAMA, model=embed, external=False),
+            (("primary", chat),),
+            OpenAIEmbeddings(base_url=OLLAMA, model=embed, external=False, timeout=OLLAMA_TIMEOUT),
         )
     )
     _consent(client, s, db, s.hw.student_id, "mother@a.example.com")
@@ -987,15 +997,17 @@ def test_persian_evaluation_set_on_a_real_model(
     spec = json.loads((Path(__file__).parent / "data" / "ai_eval_fa.json").read_text("utf-8"))
     model = os.environ.get("SCHOOL_TEST_OLLAMA_CHAT_MODEL", "qwen2.5-0.5b")
     embed = os.environ.get("SCHOOL_TEST_OLLAMA_EMBED_MODEL", "nomic-embed")
-    chat = _Recording(OpenAICompatible(base_url=OLLAMA, model=model, external=False))
+    chat = _Recording(
+        OpenAICompatible(base_url=OLLAMA, model=model, external=False, timeout=OLLAMA_TIMEOUT)
+    )
     gateway.override_slots(
         gateway.Slots(
             (("primary", chat),),
-            OpenAIEmbeddings(base_url=OLLAMA, model=embed, external=False),
+            OpenAIEmbeddings(base_url=OLLAMA, model=embed, external=False, timeout=OLLAMA_TIMEOUT),
         )
     )
     monkeypatch.setattr(get_settings(), "ai_requests_per_minute_per_user", 100)
-    monkeypatch.setattr(get_settings(), "ai_max_output_tokens", 400)
+    monkeypatch.setattr(get_settings(), "ai_max_output_tokens", OLLAMA_MAX_TOKENS)
     _consent(client, s, db, s.hw.student_id, "mother@a.example.com")
     bodies = {}
     for key, item in spec["lessons"].items():

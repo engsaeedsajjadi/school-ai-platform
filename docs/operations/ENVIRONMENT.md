@@ -120,6 +120,7 @@
 | `SCHOOL_LIVE_GUEST_REQUESTS_PER_HOUR` | `20` | | سقف درخواست ورود مهمان از هر IP در ساعت. |
 | `SCHOOL_LIVE_RECORDING_ENABLED` | `false` | | ضبط پیش‌فرض خاموش است و رضایت می‌خواهد. |
 | `SCHOOL_LIVE_RECORDING_RETENTION_DAYS` | `90` | | |
+| `SCHOOL_LIVE_RECORDING_SYNC_INTERVAL_SECONDS` | `60` | | worker هر این‌قدر ثانیه وضعیت ضبط‌های باز را از LiveKit می‌پرسد تا webhook گمشده ضبطی را باز نگذارد؛ `0` خاموش. |
 | `SCHOOL_LIVE_RECORDING_PURGE_INTERVAL_SECONDS` | `21600` | | worker هر این‌قدر ثانیه ضبط‌های گذشته از مهلت نگهداری را حذف می‌کند (اولین بار یک دقیقه پس از شروع)؛ `0` خاموش. |
 
 ## ۷. اعلان‌ها (NOTIFICATIONS.md)
@@ -168,7 +169,7 @@
 | `SCHOOL_AI_STREAM_ENABLED` | `true` | پاسخ جریانی دستیار (`POST /ai/tutor/stream`، REM-012)؛ با `false` آن مسیر ۴۰۴ می‌دهد و وب از `POST /ai/tutor` استفاده می‌کند |
 | `SCHOOL_AI_BREAKER_FAILURES`، `SCHOOL_AI_BREAKER_COOLDOWN_SECONDS` | `3`، `60` | قطع موقت provider ناسالم و رفتن به fallback. |
 | `SCHOOL_AI_CHUNK_CHARS`، `SCHOOL_AI_RETRIEVAL_TOP_K`، `SCHOOL_AI_INDEX_MAX_FILE_MB` | `1200`، `4`، `20` | RAG. |
-| `SCHOOL_AI_OCR_KIND` | — | `tesseract` برای خواندن متن تصویر روی همین سرور (REM-007). خالی یعنی خاموش. |
+| `SCHOOL_AI_OCR_KIND` | — | `tesseract` برای خواندن متن تصویر روی همین سرور (REM-007). خالی یعنی خاموش. **آزمایشی**: متن چاپی را می‌خواند، نه دست‌خط؛ کاربر باید متن را پیش از فرستادن بازبینی کند. |
 | `SCHOOL_AI_OCR_COMMAND`، `SCHOOL_AI_OCR_LANGUAGES` | `tesseract`، `fas+eng` | فرمان Tesseract و زبان‌ها (بسته‌های `tesseract-ocr-fas` و `tesseract-ocr-eng`). |
 | `SCHOOL_AI_STT_KIND` | — | `openai`: سرور سازگار با `/audio/transcriptions` (Whisper محلی مثل Speaches یا whisper.cpp، یا API بیرونی). |
 | `SCHOOL_AI_STT_BASE_URL`، `SCHOOL_AI_STT_MODEL`، `SCHOOL_AI_STT_EXTERNAL` | —، —، `true` | آدرس (با `/v1`)، مدل و بیرونی بودن. صدای دانش‌آموز هرگز به موتور بیرونی نمی‌رود. |
