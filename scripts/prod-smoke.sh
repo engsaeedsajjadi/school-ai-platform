@@ -18,6 +18,7 @@ POSTGRES_PASSWORD=$(rand)
 POSTGRES_DB=school
 SCHOOL_APP_DB_USER=school_app
 SCHOOL_APP_DB_PASSWORD=$(rand)
+VALKEY_PASSWORD=$(rand 40)
 SCHOOL_JWT_SECRET=$(rand 48)
 SCHOOL_DATA_ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64)
 SCHOOL_STORAGE_ACCESS_KEY=$(rand 20)
@@ -82,6 +83,30 @@ for svc in api worker web postgres valkey objectstore edge; do
   limits="$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.PidsLimit}}' "$("${dc[@]}" ps -q "$svc")")"
   case "$limits" in "0 "* | *" 0" | *"<nil>"*) fail "$svc runs without a memory or process limit ($limits)" ;; esac
 done
+echo "prod-smoke: valkey asks for a password"
+# Inside the compose network, a client without the password must be refused (SEC-14).
+grep -q NOAUTH <<<"$("${dc[@]}" exec -T valkey valkey-cli ping 2>&1)" ||
+  fail "valkey answers without a password"
+cmdlines="$("${dc[@]}" exec -T valkey sh -c 'cat /proc/[0-9]*/cmdline 2>/dev/null' | tr '\0' ' ')"
+! grep -qF "$(grep '^VALKEY_PASSWORD=' "$work/prod.env" | cut -d= -f2)" <<<"$cmdlines" ||
+  fail "the valkey password is on a command line"
+echo "prod-smoke: networks and trusted proxy"
+# The data services sit only on the internal backend network; the API trusts X-Forwarded-For
+# only from the web container's fixed address (SEC-09, REM-018).
+backend_net=school-prod-smoke_backend
+[ "$(docker network inspect -f '{{.Internal}}' "$backend_net")" = true ] ||
+  fail "$backend_net is not internal"
+for svc in postgres valkey objectstore; do
+  nets="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$("${dc[@]}" ps -q "$svc")")"
+  [ "$nets" = "$backend_net " ] || fail "$svc is on networks: $nets"
+done
+web_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$("${dc[@]}" ps -q web)")"
+trusted="$("${dc[@]}" exec -T api printenv FORWARDED_ALLOW_IPS)"
+[ -n "$web_ip" ] && [ "$trusted" = "$web_ip" ] ||
+  fail "the API trusts X-Forwarded-For from '$trusted', web is at '$web_ip'"
+# Any HTTP status line (the object store answers 403 to an anonymous request) means it is reachable.
+! grep -q 'HTTP/' <<<"$("${dc[@]}" exec -T edge wget -S -T 3 -O /dev/null http://objectstore:8333/ 2>&1 || true)" ||
+  fail "the edge reaches the object store"
 echo "prod-smoke: health and edge"
 [ "$(code https://localhost:9443/api/v1/platform/health/live)" = 200 ] || fail "live"
 grep -q '"database":"ok","redis":"ok"' <<<"$(edge https://localhost:9443/api/v1/platform/health/ready)" ||

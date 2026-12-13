@@ -3,6 +3,7 @@
 from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -336,6 +337,10 @@ class Settings(BaseSettings):
                 raise ValueError("SCHOOL_MFA_REQUIRED_FOR_ADMINS must be true in production")
             if self.data_encryption_key is None:
                 raise ValueError("SCHOOL_DATA_ENCRYPTION_KEY is required in production")
+            if not urlsplit(self.redis_url).password:
+                # Valkey without a password lets anything on the network read rate-limit and
+                # lock state and flush it (SEC-14).
+                raise ValueError("SCHOOL_REDIS_URL must carry a password in production")
             if (
                 self.livekit_api_secret is not None
                 and len(self.livekit_api_secret.get_secret_value()) < 32

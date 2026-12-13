@@ -37,6 +37,7 @@ docker build -t school-web:1.0.0 -f apps/web/Dockerfile \
    ```
    این‌ها را پر کنید (فهرست کامل در [ENVIRONMENT.md](ENVIRONMENT.md)):
    - `POSTGRES_USER`، `POSTGRES_PASSWORD`، `POSTGRES_DB` (مالک پایگاه داده) و `SCHOOL_APP_DB_PASSWORD` (نقش اجرای برنامه).
+   - `VALKEY_PASSWORD` (`openssl rand -hex 32`؛ فقط حرف و رقم).
    - `SCHOOL_JWT_SECRET`، `SCHOOL_DATA_ENCRYPTION_KEY`، `SCHOOL_METRICS_TOKEN`، `SCHOOL_STORAGE_ACCESS_KEY`، `SCHOOL_STORAGE_SECRET_KEY`.
    - `SITE_ADDRESS` (مثلاً `school.example.ir`)، `SCHOOL_PUBLIC_WEB_URL` (مثلاً `https://school.example.ir`).
    - `SCHOOL_SMTP_HOST`، `SCHOOL_SMTP_FROM` و در صورت نیاز نام کاربری و رمز SMTP.

@@ -26,7 +26,7 @@
 | Critical | 0 | 0 | 0 | 0 |
 | High | 0 | 0 | 0 | 0 |
 | Medium | 5 | 3 (SEC-01، SEC-02، SEC-06) | 1 (SEC-05) | 1 (SEC-04، اقدام مالک) |
-| Low | 7 | 2 (SEC-03، SEC-07) | 1 (SEC-10) | 4 (SEC-08، SEC-09، SEC-14، SEC-16) |
+| Low | 7 | 5 (SEC-03، SEC-07، SEC-09، SEC-14، SEC-16) | 1 (SEC-10) | 1 (SEC-08) |
 | Informational | 4 | 1 (SEC-12) | 0 | 3 (SEC-11، SEC-13، SEC-15) |
 
 هیچ یافته Critical یا High باز نیست.
@@ -43,21 +43,22 @@
 | SEC-06 | Medium | پشتیبان رمز نمی‌شد | `scripts/backup.sh` | **FIXED در این PR** (`514d8c5`) |
 | SEC-07 | Low | سقف حافظه و پردازه کانتینرها نبود | `docker-compose.prod.yml` | **FIXED در این PR** |
 | SEC-08 | Low | image پایه با tag سنجاق شده، نه digest | Dockerfileها | OPEN |
-| SEC-09 | Low | `FORWARDED_ALLOW_IPS` به کل بازه شبکه Docker اعتماد می‌کند | compose | OPEN |
+| SEC-09 | Low | `FORWARDED_ALLOW_IPS` به کل بازه شبکه Docker اعتماد می‌کرد | compose | **رفع شد** در شاخه `feat/sec-trusted-proxy-network`: API فقط به نشانی ثابت web اعتماد می‌کند؛ پایگاه داده، Valkey و ذخیره‌ساز در شبکه داخلی `backend` |
 | SEC-10 | Low | ۵ آسیب‌پذیری moderate در ابزار توسعه موبایل | `apps/mobile` | ACCEPTED (در runtime نیست) |
 | SEC-11 | Info | `prometheus-client` تنها وابستگی بازه‌دار است (lock دقیق است) | `pyproject.toml` | OPEN |
 | SEC-12 | Info | بازیابی رمز با ایمیل و حذف خودکار داده (حق حذف) نیست | — | **رفع شد**: بازیابی رمز در شاخه `feat/password-reset-email` (D-108)؛ پاک‌سازی داده فردی و قواعد نگهداری در شاخه `feat/data-erasure-retention` (D-109). حذف کل یک سازمان عمداً ابزار ندارد. |
 | SEC-13 | Info | آزمون نفوذ انسانی، WAF و محافظت DDoS بیرون از مخزن است | — | OPEN |
-| SEC-14 | Low | **جدید:** Valkey در production رمز ندارد | `docker-compose.yml` | OPEN |
+| SEC-14 | Low | **جدید:** Valkey در production رمز ندارد | `docker-compose.yml` | **FIXED** (شاخه `feat/sec-valkey-auth`) |
 | SEC-15 | Info | **جدید:** ترافیک داخلی کانتینرها (PostgreSQL، Valkey، S3) روی شبکه bridge خصوصی رمز نمی‌شود | compose | OPEN، پذیرفته برای میزبان واحد |
 | SEC-16 | Low | **جدید:** پیش از این PR راهی برای گزارش رفتار نامناسب نبود (بند ۲۱.۴) | `modules/safeguarding` | **FIXED در این PR** (`bd8f0ed`) |
 
-### SEC-14 — Valkey بدون رمز (Low، OPEN)
+### SEC-14 — Valkey بدون رمز (Low، FIXED)
 
 - **شواهد:** در `docker-compose.yml` فرمان `valkey-server --save 60 1 --appendonly yes` است و `--requirepass` ندارد. در `docker-compose.prod.yml` هم `ports: !reset []` آمده، یعنی پورتی منتشر نمی‌شود.
 - **سناریوی سوءاستفاده:** مهاجم باید اول در یکی از کانتینرهای همان شبکه Docker اجرای کد بگیرد. بعد می‌تواند کلیدهای محدودیت نرخ را پاک کند، یعنی محدودیت ورود را دور بزند، یا cache پاسخ tutor را بخواند.
 - **اثر:** کم. Valkey نشست یا رمز نگه نمی‌دارد و توکن خام هرگز به آن نمی‌رسد (تست `the_token_itself_never_reaches_valkey`).
 - **راهکار:** `--requirepass` از secret و `SCHOOL_REDIS_URL` با رمز. چون ارتقای سرورهای موجود نیاز به تغییر env دارد، برای نسخه بعد برنامه‌ریزی شد (REM-016).
+- **اصلاح:** Valkey با `requirepass` از `VALKEY_PASSWORD` اجرا می‌شود. رمز از ورودی استاندارد به Valkey می‌رسد و روی خط فرمان نیست. healthcheck با رمز است. `SCHOOL_REDIS_URL` همه سرویس‌ها رمز دارد. تنظیمات production بدون رمز اجرا نمی‌شود (`tests/test_valkey_auth.py`). `scripts/prod-smoke.sh` بررسی می‌کند که کلاینت بدون رمز `NOAUTH` بگیرد و رمز روی خط فرمان هیچ پردازه‌ای نباشد.
 
 ### SEC-15 — ترافیک داخلی بدون TLS (Info)
 

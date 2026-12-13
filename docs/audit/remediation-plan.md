@@ -36,9 +36,9 @@
 | REM-013 | Low | Prompt Registry با rollback و محیط آزمایشی | RTM-094 | جدول نسخه prompt با فعال‌سازی و مقایسه روی dataset ارزیابی. | توسعه |
 | REM-014 | Low | حذف داده به درخواست (حق حذف) و بازیابی رمز با ایمیل | RTM-114، SEC-12 | **پیاده‌سازی شد.** بخش ۱ در شاخه `feat/password-reset-email` (migration 0026، D-108): پیوند یک‌بارمصرف ایمیل، صفحه‌های `/forgot-password` و `/reset-password`. بخش ۲ در شاخه `feat/data-erasure-retention` (migration 0027، D-109): پاک‌سازی و ناشناس‌سازی یک شخص در یک سازمان با مهلت لغو و گزارش، و حذف زمان‌بندی‌شده با قواعد نگهداری (`school-api purge-retention`). حذف کل یک سازمان عمداً ابزار ندارد. | توسعه |
 | REM-015 | Low | RPO پانزده‌دقیقه‌ای | بند ۲۳ | WAL archiving (pgBackRest یا wal-g) به ذخیره‌ساز بیرونی. | عملیات |
-| REM-016 | Low | Valkey با رمز، شبکه backend جدا | SEC-14، DEP-02 | `--requirepass` از secret و شبکه `internal: true`. | توسعه + عملیات |
+| REM-016 | Low | Valkey با رمز، شبکه backend جدا | SEC-14، DEP-02 | **پیاده‌سازی شد.** رمز در شاخه `feat/sec-valkey-auth`؛ شبکه `backend` با `internal: true` در شاخه `feat/sec-trusted-proxy-network`. | توسعه + عملیات |
 | REM-017 | Low | image با digest و Trivy برای imageهای شخص ثالث | SEC-08، DEP-04 | Renovate یا Dependabot برای digest، و Trivy روی postgres، valkey، seaweedfs و caddy. | توسعه |
-| REM-018 | Low | `FORWARDED_ALLOW_IPS` دقیق | SEC-09 | IP ثابت edge در شبکه compose. | عملیات |
+| REM-018 | Low | `FORWARDED_ALLOW_IPS` دقیق | SEC-09 | **پیاده‌سازی شد** در شاخه `feat/sec-trusted-proxy-network`: نشانی ثابت `WEB_IPV4` برای web در شبکه compose و بررسی آن در `scripts/prod-smoke.sh`. | عملیات |
 | REM-019 | Low | تست مستقل کیفیت ارتباط کلاس زنده و Background Sync | RTM-039، RTM-058 | تست webhook کیفیت، و E2E با شبیه‌سازی offline. | توسعه |
 | REM-020 | Info | آزمون نفوذ انسانی، WAF و DDoS | SEC-13 | پیش از انتشار عمومی، با شرکت مستقل. | مالک |
 
