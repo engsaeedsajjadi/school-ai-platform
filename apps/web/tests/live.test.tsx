@@ -228,6 +228,39 @@ describe("teacher live classes", () => {
     expect(await screen.findByText("کلاس «مرور فصل ۲» برنامه‌ریزی شد.")).toBeTruthy();
   });
 
+  it("follows a recording to its end without a refresh and explains a failed one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const rec = { id: "rec1", started_at: soon, ended_at: null, size_bytes: null, duration_seconds: null, retain_until: later, started_by_user_id: "teacher-1" };
+    let status = "active";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/recording-readiness")) return json(200, { can_start: true, reasons: [], students_without_consent: 0 });
+      if (path.endsWith("/recordings")) return json(200, [{ ...rec, status }]);
+      if (path.endsWith("/live-sessions")) return json(200, [{ ...session, status: "live", recording_allowed: true }]);
+      if (path.endsWith("/attendance")) return json(200, { session_id: "ls1", status: "live", started_at: soon, ended_at: null, class_seconds: 0, rows: [] });
+      return json(200, []);
+    });
+    try {
+      render(<LiveSection tenantId="t1" schools={[school]} canManage={false} />);
+      fireEvent.click(await screen.findByRole("button", { name: "کلاس فتوسنتز" }));
+      expect(await screen.findByRole("button", { name: "توقف ضبط" })).toBeTruthy();
+      // Ending: a new recording cannot be started over the one being saved.
+      status = "ending";
+      await act(() => vi.advanceTimersByTimeAsync(5_100));
+      expect(((await screen.findByRole("button", { name: "شروع ضبط" })) as HTMLButtonElement).disabled).toBe(true);
+      status = "failed";
+      await act(() => vi.advanceTimersByTimeAsync(5_100));
+      expect(await screen.findByText(/آخرین ضبط ناموفق بود/)).toBeTruthy();
+      expect((screen.getByRole("button", { name: "شروع ضبط" }) as HTMLButtonElement).disabled).toBe(false);
+      // Settled: the page stops asking.
+      const calls = vi.mocked(globalThis.fetch).mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("lists a student's classes with the way in", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const path = new URL(String(input), "http://localhost").pathname;

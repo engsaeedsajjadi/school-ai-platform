@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { academics, type Enrollment, type School, type TeacherAssignment } from "@/lib/api";
@@ -483,6 +483,9 @@ export function AttendancePanel({ tenantId, schoolId, sessionId }: { tenantId: s
   );
 }
 
+/** How often the page asks for a recording's status while it is starting, running or ending. */
+const RECORDING_POLL_MS = 5000;
+
 function RecordingPanel({ tenantId, schoolId, session }: { tenantId: string; schoolId: string; session: LiveSession }) {
   const [ready, reloadReady] = useLoad<RecordingReadiness>(useCallback(() => live.recordingReadiness(tenantId, schoolId, session.id), [tenantId, schoolId, session.id]));
   const [recs, reloadRecs] = useLoad<Recording[]>(useCallback(() => live.recordings(tenantId, schoolId, session.id), [tenantId, schoolId, session.id]));
@@ -490,7 +493,15 @@ function RecordingPanel({ tenantId, schoolId, session }: { tenantId: string; sch
   const refresh = async () => {
     await Promise.all([reloadReady(), reloadRecs()]);
   };
-  const running = (recs.kind === "ok" ? recs.data : []).find((r) => r.status === "starting" || r.status === "active");
+  const rows = recs.kind === "ok" ? recs.data : [];
+  const running = rows.find((r) => r.status === "starting" || r.status === "active");
+  const ending = rows.some((r) => r.status === "ending");
+  const open = Boolean(running) || ending;
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setInterval(() => void reloadRecs(), RECORDING_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [open, reloadRecs]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -514,11 +525,11 @@ function RecordingPanel({ tenantId, schoolId, session }: { tenantId: string; sch
       </Loading>
       <div className="flex flex-wrap gap-2">
         {running ? (
-          <Button busy={busy} onClick={() => void run(async () => (await live.stopRecording(tenantId, schoolId, session.id, running.id), await refresh(), tr("ضبط متوقف شد.", "Recording stopped.")))}>
+          <Button busy={busy} onClick={() => void run(async () => (await live.stopRecording(tenantId, schoolId, session.id, running.id), await refresh(), tr("ضبط در حال پایان است؛ فایل تا چند لحظه دیگر آماده می‌شود.", "The recording is ending; its file will be ready in a moment.")))}>
             {tr("توقف ضبط", "Stop recording")}
           </Button>
         ) : (
-          <Button busy={busy} disabled={!(ready.kind === "ok" && ready.data.can_start)} onClick={() => void run(async () => (await live.startRecording(tenantId, schoolId, session.id), await refresh(), tr("ضبط شروع شد.", "Recording started.")))}>
+          <Button busy={busy} disabled={ending || !(ready.kind === "ok" && ready.data.can_start)} onClick={() => void run(async () => (await live.startRecording(tenantId, schoolId, session.id), await refresh(), tr("درخواست ضبط فرستاده شد؛ وقتی وضعیت «در حال ضبط» شود، ضبط شروع شده است.", "Recording was requested; it has begun once the status is \"Recording\".")))}>
             {tr("شروع ضبط", "Start recording")}
           </Button>
         )}
@@ -526,6 +537,9 @@ function RecordingPanel({ tenantId, schoolId, session }: { tenantId: string; sch
           {tr("به‌روزرسانی", "Refresh")}
         </Button>
       </div>
+      {rows.at(-1)?.status === "failed" ? (
+        <Alert>{tr("آخرین ضبط ناموفق بود و فایلی ندارد. می‌توانید دوباره ضبط را شروع کنید.", "The last recording failed and has no file. You can start recording again.")}</Alert>
+      ) : null}
       <Loading state={recs} empty={(d) => d.length === 0}>
         {(rows) => (
           <Table caption={tr("فایل‌های ضبط", "Recordings")} head={[tr("وضعیت", "Status"), tr("شروع", "Started"), tr("مدت", "Length"), tr("نگهداری تا", "Kept until"), tr("اقدام", "Action")]}>

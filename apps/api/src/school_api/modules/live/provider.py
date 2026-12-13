@@ -86,6 +86,16 @@ class ProviderEvent:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class RecordingState:
+    """What the recorder itself says about one recording (asked, not sent)."""
+
+    status: str  # starting / active / ending / complete / failed
+    size_bytes: int | None
+    duration_seconds: int | None
+    error: str | None
+
+
 class LiveProvider(Protocol):
     name: str
 
@@ -112,6 +122,8 @@ class LiveProvider(Protocol):
     def start_recording(self, room: str, *, storage_key: str) -> str: ...
 
     def stop_recording(self, egress_id: str) -> None: ...
+
+    def recording_state(self, egress_id: str) -> RecordingState | None: ...
 
     def health(self) -> bool: ...
 
@@ -341,6 +353,15 @@ class LiveKitProvider:
         req = lk.StopEgressRequest(egress_id=egress_id)
         self._call("stop_egress", lambda c: c.egress.stop_egress(req), missing_ok=True)
 
+    def recording_state(self, egress_id: str) -> RecordingState | None:
+        """None when the media server no longer knows this recording."""
+        req = lk.ListEgressRequest(egress_id=egress_id)
+        found = self._call("list_egress", lambda c: c.egress.list_egress(req), missing_ok=True)
+        for info in found.items if found is not None else ():
+            if info.egress_id == egress_id:
+                return _recording_state(info)
+        return None
+
     def health(self) -> bool:
         try:
             self._call("list_rooms", lambda c: c.room.list_rooms(lk.ListRoomsRequest(names=[])))
@@ -360,6 +381,20 @@ _EGRESS_STATUS = {
 }
 
 
+def _recording_state(info: Any) -> RecordingState:
+    size = None
+    duration = None
+    for f in info.file_results:
+        size = int(f.size) or size
+        duration = int(f.duration // 1_000_000_000) or duration
+    return RecordingState(
+        status=_EGRESS_STATUS.get(info.status, "active"),
+        size_bytes=size,
+        duration_seconds=duration,
+        error=info.error[:300] or None,
+    )
+
+
 def _event_of(e: Any) -> ProviderEvent:
     if not e.id or not e.event:
         raise WebhookRejectedError("missing id")  # without an id an event cannot be deduplicated
@@ -376,18 +411,13 @@ def _event_of(e: Any) -> ProviderEvent:
     occurred = datetime.fromtimestamp(e.created_at, UTC) if e.created_at else datetime.now(UTC)
     egress: dict[str, Any] = {}
     if e.HasField("egress_info"):
-        info = e.egress_info
-        size = None
-        duration = None
-        for f in info.file_results:
-            size = int(f.size) or size
-            duration = int(f.duration // 1_000_000_000) or duration
+        state = _recording_state(e.egress_info)
         egress = {
-            "egress_id": info.egress_id,
-            "egress_status": _EGRESS_STATUS.get(info.status, "active"),
-            "egress_size": size,
-            "egress_duration_seconds": duration,
-            "egress_error": (info.error or None) and info.error[:300],
+            "egress_id": e.egress_info.egress_id,
+            "egress_status": state.status,
+            "egress_size": state.size_bytes,
+            "egress_duration_seconds": state.duration_seconds,
+            "egress_error": state.error,
         }
     return ProviderEvent(
         id=e.id,

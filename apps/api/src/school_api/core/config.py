@@ -168,6 +168,9 @@ class Settings(BaseSettings):
     live_recording_retention_days: int = Field(default=90, ge=1, le=3650)
     # How often the worker deletes recordings past retention; 0 turns the timer off.
     live_recording_purge_interval_seconds: int = Field(default=21600, ge=0, le=86400)
+    # How often the worker compares running recordings with the media server (a webhook may be
+    # lost, a stop may fail); 0 turns the timer off.
+    live_recording_sync_interval_seconds: int = Field(default=60, ge=0, le=3600)
 
     # --- Notifications (phase 8, ADR-0020) ---------------------------------------------------
     # Absolute web address used in links inside email and SMS, e.g. https://school.example.
