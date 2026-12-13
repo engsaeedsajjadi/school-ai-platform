@@ -37,7 +37,7 @@ import { Alert, Badge, Button, Card, Field, Select } from "../ui";
 import { Section, useSubmit } from "./AcademicsSection";
 import { PrerequisitesEditor } from "./LearningSection";
 import { parseWholeNumber, validateEntry, validateHoliday, type DatedForm, type EntryForm, type Errors } from "./forms";
-import { Loading, Table, td, useLoad, type Load } from "./shared";
+import { Loading, ScrollX, Table, td, useLoad, type Load } from "./shared";
 
 /** Academic planning of one school at a time: weekly schedules, holidays, calendar, courses. */
 export function PlanningSection({ tenantId, schools, canManage }: { tenantId: string; schools: School[]; canManage: boolean }) {
@@ -501,13 +501,13 @@ function HolidaysPanel({ tenantId, schoolId, canManage }: { tenantId: string; sc
 // --- Calendar -------------------------------------------------------------------------------
 
 /** A Jalali month of the school's calendar: weekends, holidays and days outside any term. */
-export function SchoolCalendar({ tenantId, schoolId }: { tenantId: string; schoolId: string }) {
+export function SchoolCalendar({ tenantId, schoolId, heading }: { tenantId: string; schoolId: string; heading?: string }) {
   const [month, setMonth] = useState(() => jalaliMonthOf());
   const { from, to } = jalaliMonthRange(month.year, month.month);
   const [days] = useLoad<CalendarDay[]>(useCallback(() => planning.calendar(tenantId, schoolId, from, to), [tenantId, schoolId, from, to]));
   const title = formatJalaliMonth(month.year, month.month);
   return (
-    <Section title={tr("تقویم مدرسه", "School calendar")}>
+    <Section title={heading ?? tr("تقویم مدرسه", "School calendar")}>
       <div className="flex items-center gap-3">
         <Button variant="ghost" onClick={() => setMonth(shiftJalaliMonth(month, -1))} aria-label={tr("ماه قبل", "Previous month")}>
           {tr("قبلی", "Previous")}
@@ -530,7 +530,7 @@ function MonthGrid({ days, title }: { days: CalendarDay[]; title: string }) {
   while (cells.length % 7) cells.push(null);
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   return (
-    <div className="overflow-x-auto">
+    <ScrollX label={title}>
       <table className="w-full table-fixed text-sm">
         <caption className="sr-only">{title}</caption>
         <thead className="text-text-muted">
@@ -554,7 +554,7 @@ function MonthGrid({ days, title }: { days: CalendarDay[]; title: string }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -805,7 +805,7 @@ export function MyTimetableSection({ tenantId, schools }: { tenantId: string; sc
             )
           }
         </Loading>
-        {calendarSchool ? <SchoolCalendar tenantId={tenantId} schoolId={calendarSchool.id} /> : null}
+        {calendarSchool ? <SchoolCalendar tenantId={tenantId} schoolId={calendarSchool.id} heading={tr("روزهای تعطیل و درسی", "School days and holidays")} /> : null}
       </div>
     </Card>
   );

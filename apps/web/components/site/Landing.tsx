@@ -66,6 +66,7 @@ function roles() {
 export function Landing() {
   return (
     <SiteShell>
+      <main>
       <section className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-14 sm:py-20">
           <p className="text-sm font-semibold text-accent">{tr("سامانه یکپارچه آموزش هوشمند", "One platform for smart schooling")}</p>
@@ -136,6 +137,7 @@ export function Landing() {
           <PlanGrid />
         </div>
       </section>
+      </main>
     </SiteShell>
   );
 }

@@ -16,11 +16,11 @@ const area = "min-h-24 w-full rounded-[var(--radius-md)] border border-border bg
  * Tenant-wide notification settings for academic admins: the wording of each message and
  * the deliveries that failed after every retry. Needs notifications.manage; the API checks.
  */
-export function NotificationAdminSection({ tenantId }: { tenantId: string }) {
+export function NotificationAdminSection({ tenantId, tenantWide }: { tenantId: string; tenantWide: boolean }) {
   return (
     <Card id="notification-admin" title={tr("مدیریت اعلان‌ها", "Notification settings")}>
       <div className="flex flex-col gap-6">
-        <Templates tenantId={tenantId} />
+        {tenantWide ? <Templates tenantId={tenantId} /> : null}
         <Failed tenantId={tenantId} />
       </div>
     </Card>

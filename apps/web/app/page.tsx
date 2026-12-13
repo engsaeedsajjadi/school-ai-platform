@@ -19,7 +19,7 @@ export default function HomePage() {
   return (
     <AppShell>
       {(user) => (
-      <main className="mx-auto grid max-w-5xl gap-5 px-4 py-6 lg:grid-cols-[1fr_20rem]">
+      <main className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-5 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-5">
           <h1 className="text-xl font-extrabold">{tr("پیشخوان", "Dashboard")}</h1>
           <Card title={tr("حساب من", "My account")}>

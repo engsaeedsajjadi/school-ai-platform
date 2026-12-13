@@ -16,12 +16,12 @@ function usePlans() {
   return useLoad<PublicPlan[]>(fetchPlans)[0];
 }
 
-export function PlanCards({ plans }: { plans: PublicPlan[] }) {
+export function PlanCards({ plans, heading: Heading = "h3" }: { plans: PublicPlan[]; heading?: "h2" | "h3" }) {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {plans.map((p) => (
         <li key={p.code} className="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]">
-          <h3 className="text-lg font-bold">{planName(p)}</h3>
+          <Heading className="text-lg font-bold">{planName(p)}</Heading>
           <p className="text-xl font-extrabold">{priceText(p)}</p>
           {p.trial_days ? (
             <p className="text-sm text-success">{tr(`${toPersianDigits(p.trial_days)} روز آزمایش رایگان`, `${p.trial_days}-day free trial`)}</p>
@@ -73,10 +73,10 @@ export function Pricing() {
         <Loading state={plans} empty={(d) => d.length === 0}>
           {(list) => (
             <>
-              <PlanCards plans={list} />
+              <PlanCards plans={list} heading="h2" />
               <section aria-labelledby="compare-title" className="flex flex-col gap-3">
                 <h2 id="compare-title" className="text-xl font-extrabold">{tr("مقایسه پلن‌ها", "Compare plans")}</h2>
-                <Table caption={tr("مقایسه سقف‌ها و امکانات پلن‌ها", "Plan limits and features")} head={["", ...list.map((p) => planName(p))]}>
+                <Table caption={tr("مقایسه سقف‌ها و امکانات پلن‌ها", "Plan limits and features")} head={[tr("ویژگی", "Feature"), ...list.map((p) => planName(p))]}>
                   {LIMIT_KEYS.map((k) => (
                     <tr key={k}>
                       <th scope="row" className={`${td} text-start font-medium`}>{limitLabels[k]}</th>

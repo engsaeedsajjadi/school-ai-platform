@@ -17,6 +17,7 @@ import {
   type Settings,
 } from "@/lib/billing";
 import { formatJalaliDateTime } from "@/lib/date";
+import { toPersianDigits } from "@/lib/date";
 import { tr } from "@/lib/i18n";
 
 import { paymentStatusLabels, planName, providerLabels, subscriptionStatusLabels } from "../billing/labels";
@@ -94,7 +95,7 @@ function ReportsView() {
                 <Table caption={tr("درآمد ماهانه", "Revenue by month")} head={[tr("ماه", "Month"), tr("درآمد", "Revenue"), tr("هزینه", "Cost"), tr("حاشیه", "Margin")]}>
                   {mergeMonths(r).map((m) => (
                     <tr key={`${m.month}-${m.currency}`}>
-                      <td className={td} dir="ltr">{m.month.slice(0, 7)}</td>
+                      <td className={td} dir="ltr">{toPersianDigits(m.month.slice(0, 7))}</td>
                       <td className={td}>{formatMoney(m.revenue, m.currency)}</td>
                       <td className={td}>{m.cost === null ? "—" : formatMoney(m.cost, m.currency)}</td>
                       <td className={td}>{m.cost === null ? "—" : formatMoney(m.revenue - m.cost, m.currency)}</td>
@@ -108,7 +109,7 @@ function ReportsView() {
                 <ul className="flex flex-wrap gap-3 text-sm">
                   {r.revenue_by_year.map((y) => (
                     <li key={`${String(y.year)}-${str(y.currency)}`}>
-                      {n(y.year)}: {formatMoney(num(y.amount_minor), str(y.currency))}
+                      {toPersianDigits(num(y.year))}: {formatMoney(num(y.amount_minor), str(y.currency))}
                     </li>
                   ))}
                 </ul>
@@ -147,7 +148,7 @@ function ReportsView() {
                       <td className={td}>{str(u.tenant)}</td>
                       <td className={td}>{n(u.ai_requests)}</td>
                       <td className={td}>{n(u.ai_tokens)}</td>
-                      <td className={td} dir="ltr">{str(u.ai_cost_usd)}</td>
+                      <td className={td} dir="ltr">{toPersianDigits(str(u.ai_cost_usd))}</td>
                       <td className={td}>{n(u.live_sessions)}</td>
                     </tr>
                   ))}

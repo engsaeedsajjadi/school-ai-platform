@@ -47,7 +47,7 @@ export function NotificationBell({ tenantId, version }: { tenantId: string; vers
   }, [tenantId, version]);
   const label =
     count && count > 0
-      ? tr(`${num(count)} اعلان خوانده‌نشده`, `${count} unread notifications`)
+      ? tr(`اعلان‌ها ${num(count > 99 ? 99 : count)}: ${num(count)} اعلان خوانده‌نشده`, `Notifications ${count > 99 ? 99 : count}: ${count} unread notifications`)
       : tr("اعلان‌ها", "Notifications");
   return (
     <a

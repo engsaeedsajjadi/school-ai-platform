@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api";
 import { tr } from "@/lib/i18n";
@@ -37,9 +37,31 @@ export function Loading<T>({ state, empty, children }: { state: Load<T>; empty?:
   return <>{children(state.data)}</>;
 }
 
+/**
+ * A box that scrolls sideways when its table is wider than the screen. Only then does it take
+ * the keyboard focus, so arrow keys can scroll it without adding a tab stop to every table.
+ */
+export function ScrollX({ label, children }: { label: string; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setScrolls(el.scrollWidth > el.clientWidth));
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="overflow-x-auto" {...(scrolls ? { role: "group", tabIndex: 0, "aria-label": label } : {})}>
+      {children}
+    </div>
+  );
+}
+
 export function Table({ caption, head, children }: { caption: string; head: string[]; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <ScrollX label={caption}>
       <table className="w-full text-start text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="text-text-muted">
@@ -53,7 +75,7 @@ export function Table({ caption, head, children }: { caption: string; head: stri
         </thead>
         <tbody>{children}</tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 
