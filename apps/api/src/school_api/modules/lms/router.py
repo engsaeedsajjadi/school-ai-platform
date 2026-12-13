@@ -329,6 +329,12 @@ def sync_changes(
 
 
 FILE_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+# A recording or video opened in its own tab: the browser's player loads the file's URL once
+# more, and from a sandbox without an origin that load is refused, so nothing plays. Keeping
+# the origin gives the document nothing else: without allow-scripts no script runs.
+MEDIA_CSP = (
+    "sandbox allow-same-origin; default-src 'none'; media-src 'self'; style-src 'unsafe-inline'"
+)
 
 
 def _parse_range(header: str | None, total: int) -> tuple[int, int] | None:
@@ -390,7 +396,8 @@ def serve_file(
         # Nothing served here may run script on our origin (PDF keeps the browser viewer). The
         # browser's own image and media viewers style the page inline, so inline style is allowed;
         # the sandbox still blocks every script.
-        headers["Content-Security-Policy"] = FILE_CSP
+        media = version.mime_type.startswith(("video/", "audio/"))
+        headers["Content-Security-Policy"] = MEDIA_CSP if media else FILE_CSP
     if stream.content_range:
         headers["Content-Range"] = stream.content_range
 
