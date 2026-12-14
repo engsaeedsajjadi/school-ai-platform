@@ -2,10 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import { api, type ImportBatch, type ImportBatchDetail, type ImportKind, type School } from "@/lib/api";
+import { api, SETUP_SHEETS, type ImportBatch, type ImportBatchDetail, type ImportKind, type ImportRow, type School } from "@/lib/api";
 import { formatJalaliDateTime, toPersianDigits } from "@/lib/date";
 import { tr } from "@/lib/i18n";
-import { importIssueLabels, importKindLabels, importRowStatusLabels, importStatusLabels } from "@/lib/messages";
+import {
+  importIssueLabels,
+  importIssueText,
+  importKindLabels,
+  importRowStatusLabels,
+  importStatusLabels,
+  setupRowStatusLabels,
+  setupSheetLabels,
+} from "@/lib/messages";
 
 import { Alert, Badge, Button, Card, Select } from "../ui";
 import { errorText, Loading, Table, td, useLoad, type Notice } from "./shared";
@@ -83,9 +91,17 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
     }
   }
 
-  async function template() {
+  async function template(sample = false) {
+    const name =
+      kind === "school_setup"
+        ? sample
+          ? "school-setup-sample.xlsx"
+          : "school-setup-template.xlsx"
+        : kind === "students"
+          ? "students-template.xlsx"
+          : "teachers-template.xlsx";
     try {
-      save(await api.importTemplate(tenantId, kind), kind === "students" ? "students-template.xlsx" : "teachers-template.xlsx");
+      save(await api.importTemplate(tenantId, kind, sample), name);
     } catch (err) {
       setNotice({ tone: "danger", text: errorText(err) });
     }
@@ -96,10 +112,15 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
   return (
     <Card title={tr("ورود گروهی از اکسل", "Bulk import from Excel")}>
       <p className="mb-4 text-sm text-text-muted">
-        {tr(
-          "فایل اکسل با ستون‌های «نام و نام خانوادگی»، «ایمیل» و (اختیاری) «تلفن همراه». ابتدا همه ردیف‌ها بررسی می‌شود و پس از تأیید شما حساب‌ها ساخته می‌شوند. برای حساب‌های جدید رمز موقت ساخته می‌شود که فقط یک بار و تا ۲۴ ساعت قابل دریافت است و در اولین ورود باید عوض شود.",
-          "An Excel file with the columns \"Full name\", \"Email\" and (optional) \"Mobile phone\". Every row is checked first; accounts are created only after you confirm. New accounts get a temporary password that can be downloaded once, within 24 hours, and must be changed at first sign-in.",
-        )}
+        {kind === "school_setup"
+          ? tr(
+              "یک فایل اکسل با یک برگه برای هر نوع اطلاعات: سال‌های تحصیلی، پایه‌ها، رشته‌ها، درس‌ها، کلاس‌ها، دوره‌ها، معلمان، دانش‌آموزان (با کلاس)، اولیا (با فرزند)، تخصیص معلم، برنامه هفتگی و تعطیلات. تاریخ‌ها شمسی‌اند. ابتدا کل فایل به‌صورت آزمایشی اجرا و پیش‌نمایش هر ردیف نشان داده می‌شود؛ تا «ثبت» را نزنید چیزی تغییر نمی‌کند. چیزی که از قبل هست تغییر نمی‌کند. راهنمای کامل در برگه اول قالب است.",
+              "One Excel file with a sheet for each kind of data: academic years, grade levels, fields, subjects, classes, courses, teachers, students (with their class), guardians (with their child), teacher assignments, the weekly timetable and holidays. Dates are Jalali. The whole file is first run as a trial and every row is previewed; nothing changes until you commit. Existing data is left unchanged. The template's first sheet is a full guide.",
+            )
+          : tr(
+              "فایل اکسل با ستون‌های «نام و نام خانوادگی»، «ایمیل» و (اختیاری) «تلفن همراه». ابتدا همه ردیف‌ها بررسی می‌شود و پس از تأیید شما حساب‌ها ساخته می‌شوند. برای حساب‌های جدید رمز موقت ساخته می‌شود که فقط یک بار و تا ۲۴ ساعت قابل دریافت است و در اولین ورود باید عوض شود.",
+              "An Excel file with the columns \"Full name\", \"Email\" and (optional) \"Mobile phone\". Every row is checked first; accounts are created only after you confirm. New accounts get a temporary password that can be downloaded once, within 24 hours, and must be changed at first sign-in.",
+            )}
       </p>
       <form onSubmit={upload} noValidate aria-label={tr("بارگذاری فایل اکسل", "Upload Excel file")} className="grid gap-4 sm:grid-cols-3">
         {notice ? (
@@ -148,6 +169,11 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
           <Button type="button" variant="ghost" onClick={() => void template()}>
             {tr("دریافت فایل نمونه", "Download template")}
           </Button>
+          {kind === "school_setup" ? (
+            <Button type="button" variant="ghost" onClick={() => void template(true)}>
+              {tr("دریافت مثال پرشده", "Download a filled example")}
+            </Button>
+          ) : null}
         </div>
       </form>
 
@@ -187,7 +213,11 @@ export function ImportsSection({ tenantId, schools, onImported }: { tenantId: st
   );
 }
 
-function ImportDetail({ tenantId, batch, onChanged }: { tenantId: string; batch: ImportBatch; onChanged: () => Promise<void> }) {
+function ImportDetail(props: { tenantId: string; batch: ImportBatch; onChanged: () => Promise<void> }) {
+  return props.batch.kind === "school_setup" ? <SetupDetail {...props} /> : <PeopleDetail {...props} />;
+}
+
+function PeopleDetail({ tenantId, batch, onChanged }: { tenantId: string; batch: ImportBatch; onChanged: () => Promise<void> }) {
   // Refetch the rows whenever the batch moves on (the list above polls the status).
   const fetchDetail = useCallback(
     () => api.getImport(tenantId, batch.id),
@@ -278,6 +308,146 @@ function ImportDetail({ tenantId, batch, onChanged }: { tenantId: string; batch:
                     </Badge>
                   </td>
                   <td className={td}>{r.issues.map((i) => importIssueLabels[i] ?? i).join(tr("، ", ", ")) || "—"}</td>
+                </tr>
+              ))}
+            </Table>
+          );
+        }}
+      </Loading>
+    </section>
+  );
+}
+
+/** Commit and temporary-password actions shared by both kinds of import. */
+function useBatchActions(tenantId: string, batch: ImportBatch, onChanged: () => Promise<void>) {
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+
+  async function run(action: () => Promise<string | null>) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const text = await action();
+      if (text) setNotice({ tone: "success", text });
+      await onChanged();
+    } catch (err) {
+      setNotice({ tone: "danger", text: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return {
+    busy,
+    notice,
+    commit: () => run(async () => (await api.commitImport(tenantId, batch.id), null)),
+    credentials: () =>
+      run(async () => {
+        save(await api.takeImportCredentials(tenantId, batch.id), "temporary-passwords.csv");
+        return tr("فایل رمزهای موقت دریافت شد. آن را امن نگه دارید؛ دوباره قابل دریافت نیست.", "Temporary passwords downloaded. Keep the file safe; it cannot be downloaded again.");
+      }),
+  };
+}
+
+const SUMMARY_COLUMNS = {
+  validation: ["valid", "skipped", "invalid"],
+  commit: ["created", "linked", "skipped", "invalid"],
+} as const;
+
+/** Preview and result of a school setup workbook: counts per sheet, then the rows. */
+function SetupDetail({ tenantId, batch, onChanged }: { tenantId: string; batch: ImportBatch; onChanged: () => Promise<void> }) {
+  const fetchDetail = useCallback(
+    () => api.getImport(tenantId, batch.id),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tenantId, batch.id, batch.status, batch.credentials_available],
+  );
+  const [detail] = useLoad<ImportBatchDetail>(fetchDetail);
+  const { busy, notice, commit, credentials } = useBatchActions(tenantId, batch, onChanged);
+  const [onlyProblems, setOnlyProblems] = useState(true);
+  const [sheet, setSheet] = useState("");
+  const n = (v: number) => toPersianDigits(v);
+  const phase = batch.status === "committed" ? "commit" : "validation";
+  const counts = batch.summary?.[phase] ?? {};
+  const sheets = SETUP_SHEETS.filter((k) => counts[k]);
+  const statusTone = (status: ImportRow["status"]) => (status === "invalid" ? "danger" : status === "skipped" ? "neutral" : "success");
+
+  return (
+    <section aria-label={tr(`جزئیات ${batch.file_name}`, `Details of ${batch.file_name}`)} className="mt-3 flex flex-col gap-3">
+      {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
+      {batch.error ? <Alert>{importIssueLabels[batch.error] ?? batch.error}</Alert> : null}
+      <p>
+        {batch.status === "committed"
+          ? tr(
+              `ثبت انجام شد. ${n(batch.created_accounts)} حساب جدید ساخته شد.`,
+              `Committed. ${batch.created_accounts} new accounts were created.`,
+            )
+          : tr(
+              `پیش‌نمایش: ${n(batch.total_rows)} ردیف؛ ${n(batch.valid_rows)} ردیف ثبت می‌شود و ${n(batch.invalid_rows)} ردیف خطا دارد. تا «ثبت» را نزنید چیزی تغییر نکرده است.`,
+              `Preview: ${batch.total_rows} rows; ${batch.valid_rows} will be added and ${batch.invalid_rows} have errors. Nothing has changed until you commit.`,
+            )}
+      </p>
+      {sheets.length > 0 ? (
+        <Table
+          caption={tr("خلاصه هر برگه", "Summary per sheet")}
+          head={[tr("برگه", "Sheet"), ...SUMMARY_COLUMNS[phase].map((k) => setupRowStatusLabels[k] ?? k)]}
+        >
+          {sheets.map((k) => (
+            <tr key={k}>
+              <td className={td}>{setupSheetLabels[k]}</td>
+              {SUMMARY_COLUMNS[phase].map((status) => (
+                <td key={status} className={td}>
+                  {n(counts[k]?.[status] ?? 0)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </Table>
+      ) : null}
+      <div className="flex flex-wrap items-end gap-3">
+        {batch.status === "validated" ? (
+          <Button busy={busy} onClick={() => void commit()}>
+            {tr(`ثبت ${n(batch.valid_rows)} ردیف`, `Commit ${batch.valid_rows} rows`)}
+          </Button>
+        ) : null}
+        {batch.credentials_available ? (
+          <Button busy={busy} onClick={() => void credentials()}>
+            {tr("دریافت رمزهای موقت (یک‌بار)", "Download temporary passwords (once)")}
+          </Button>
+        ) : null}
+        <div className="w-48">
+          <Select id={`imp-sheet-${batch.id}`} label={tr("برگه", "Sheet")} value={sheet} onChange={(e) => setSheet(e.target.value)}>
+            <option value="">{tr("همه برگه‌ها", "All sheets")}</option>
+            {sheets.map((k) => (
+              <option key={k} value={k}>
+                {setupSheetLabels[k]}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} />
+          {tr("فقط ردیف‌های دارای خطا", "Only rows with errors")}
+        </label>
+      </div>
+      <Loading state={detail}>
+        {(d) => {
+          const rows = d.rows.filter((r) => (!sheet || r.sheet === sheet) && (!onlyProblems || r.status === "invalid"));
+          return rows.length === 0 ? (
+            <p className="text-text-muted">{tr("ردیفی برای نمایش نیست.", "No rows to show.")}</p>
+          ) : (
+            <Table
+              caption={tr(`ردیف‌های ${batch.file_name}`, `Rows of ${batch.file_name}`)}
+              head={[tr("برگه", "Sheet"), tr("ردیف", "Row"), tr("شرح", "Item"), tr("نتیجه", "Result"), tr("توضیح", "Notes")]}
+            >
+              {rows.map((r) => (
+                <tr key={`${r.sheet}-${r.row_number}`}>
+                  <td className={td}>{r.sheet ? setupSheetLabels[r.sheet] : "—"}</td>
+                  <td className={td}>{n(r.row_number)}</td>
+                  <td className={td}>{r.display_name ?? "—"}</td>
+                  <td className={td}>
+                    <Badge tone={statusTone(r.status)}>{setupRowStatusLabels[r.status]}</Badge>
+                  </td>
+                  <td className={td}>{r.issues.map(importIssueText).join(tr("؛ ", "; ")) || "—"}</td>
                 </tr>
               ))}
             </Table>
