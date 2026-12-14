@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { JalaliDateTimeField } from "@/components/JalaliDate";
 import { useAuth } from "@/components/AuthProvider";
 import { academics, type Enrollment, type School, type TeacherAssignment } from "@/lib/api";
 import { formatJalaliDateTime } from "@/lib/date";
@@ -213,7 +214,7 @@ function CreateForm({
             ))}
           </Select>
           <Field id="lv-title" label={tr("عنوان", "Title")} value={d.title} error={errors.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} />
-          <Field id="lv-start" type="datetime-local" label={tr("زمان شروع", "Starts")} value={d.start} error={errors.start} onChange={(e) => set({ start: e.target.value })} />
+          <JalaliDateTimeField id="lv-start" label={tr("زمان شروع", "Starts")} value={d.start} error={errors.start} onChange={(v) => set({ start: v })} />
           <Field id="lv-minutes" inputMode="numeric" label={tr("مدت (دقیقه)", "Length (minutes)")} value={d.minutes} error={errors.minutes} onChange={(e) => set({ minutes: e.target.value })} />
           <Field id="lv-desc" label={tr("توضیح (اختیاری)", "Description (optional)")} value={d.description} maxLength={5000} onChange={(e) => set({ description: e.target.value })} />
           <fieldset className="flex flex-col gap-1 sm:col-span-2">

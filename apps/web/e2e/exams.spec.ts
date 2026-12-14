@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { fillJalaliDateTime } from "./jalali";
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "";
@@ -151,8 +152,8 @@ test("exam cycle: bank, build, publish, take with autosave, finish, grade an ess
   const examForm = card.getByRole("form", { name: "آزمون جدید", exact: true });
   await examForm.getByLabel("کلاس و درس").selectOption({ label: "دهم ۱ — علوم" });
   await examForm.getByLabel("عنوان آزمون").fill("آزمون فصل یک");
-  await examForm.getByLabel("شروع").fill(inDays(-1 / 144));
-  await examForm.getByLabel("پایان").fill(inDays(2));
+  await fillJalaliDateTime(examForm, "شروع", inDays(-1 / 144));
+  await fillJalaliDateTime(examForm, "پایان", inDays(2));
   await examForm.getByLabel("نمایش نتیجه به دانش‌آموز").selectOption("after_submit");
   await examForm.getByRole("button", { name: "ساخت آزمون" }).click();
   const detail = card.getByRole("region", { name: "آزمون: آزمون فصل یک" });

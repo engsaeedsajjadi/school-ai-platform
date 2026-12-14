@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { fillJalaliDateTime } from "./jalali";
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "";
@@ -135,7 +136,7 @@ test("adaptive learning: a weak unit becomes a suggestion, the teacher corrects 
   await form.getByLabel("کلاس و درس").selectOption({ label: "دهم ۱ — علوم" });
   await form.getByLabel("عنوان تکلیف").fill("تمرین چگالی");
   await form.getByLabel("شرح تکلیف").fill("چگالی سه جسم را حساب کنید.");
-  await form.getByLabel("مهلت تحویل").fill(inDays(2));
+  await fillJalaliDateTime(form, "مهلت تحویل", inDays(2));
   await form.getByLabel("سرفصل (برای یادگیری تطبیقی)").selectOption({ label: "علوم دهم · چگالی" });
   await form.getByRole("button", { name: "ساخت تکلیف" }).click();
   const detail = hw.getByRole("region", { name: "جزئیات «تمرین چگالی»" });

@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateTimeField } from "@/components/JalaliDate";
 import {
   exams,
   type AnswerReview,
@@ -195,8 +196,8 @@ function ExamSettings({ tenantId, schoolId, exam, reload }: { tenantId: string; 
   return (
     <form onSubmit={save} noValidate className="grid gap-3 sm:grid-cols-3" aria-label={tr("تنظیمات آزمون", "Exam settings")}>
       <Field id="exs-title" label={tr("عنوان", "Title")} value={title} error={errors.title} onChange={(e) => setTitle(e.target.value)} />
-      {isDraft ? <Field id="exs-opens" type="datetime-local" label={tr("شروع", "Opens")} value={opens} onChange={(e) => setOpens(e.target.value)} /> : null}
-      <Field id="exs-closes" type="datetime-local" label={tr("پایان", "Closes")} value={closes} error={errors.closes} onChange={(e) => setCloses(e.target.value)} />
+      {isDraft ? <JalaliDateTimeField id="exs-opens" label={tr("شروع", "Opens")} value={opens} onChange={(v) => setOpens(v)} /> : null}
+      <JalaliDateTimeField id="exs-closes" label={tr("پایان", "Closes")} value={closes} error={errors.closes} onChange={(v) => setCloses(v)} />
       {isDraft ? (
         <>
           <Field id="exs-duration" inputMode="numeric" label={tr("مدت (دقیقه)", "Minutes")} value={duration} error={errors.duration} onChange={(e) => setDuration(e.target.value)} />
