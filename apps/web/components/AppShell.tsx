@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Building2, LayoutDashboard, Loader2, ShieldCheck } from "lucide-react";
 
@@ -80,7 +80,12 @@ function Frame({ user, children }: { user: User; children: (user: User) => React
   const [leaving, setLeaving] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
-  const global = useMemo(() => globalNav(user), [user]);
+  const pathname = usePathname();
+  const all = useMemo(() => globalNav(user), [user]);
+  // The dashboard itself lists the organizations and platform admin as its content, so its
+  // sidebar does not repeat those links (two links to one place with one name confuse a screen
+  // reader's link list). Quick access still offers every page.
+  const global = useMemo(() => (pathname === "/" ? all.filter((i) => i.key === "home") : all), [all, pathname]);
   const groups = useMemo(() => chrome.groups ?? [], [chrome.groups]);
   const closeDrawer = useCallback(() => setDrawer(false), []);
   const closePalette = useCallback(() => setPalette(false), []);
@@ -137,7 +142,7 @@ function Frame({ user, children }: { user: User; children: (user: User) => React
             </div>
             <SidebarNav global={global} groups={groups} context={chrome.context} onNavigate={closeDrawer} />
           </Drawer>
-          <CommandPalette open={palette} onClose={closePalette} global={global} groups={groups} />
+          <CommandPalette open={palette} onClose={closePalette} global={all} groups={groups} />
         </>
       )}
     </div>

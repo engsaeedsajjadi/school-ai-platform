@@ -25,6 +25,7 @@ import {
   HeartHandshake,
   History,
   Inbox,
+  LayoutDashboard,
   Library,
   LifeBuoy,
   Link2,
@@ -100,6 +101,7 @@ import { ReportsSection } from "./ReportsSection";
 import { CounselingSection, SafeguardingQueueSection, SafetyReportSection } from "./SafeguardingSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
 import { PrivacySection } from "./PrivacySection";
+import { RoleOverview } from "./RoleOverview";
 import { SectionIndex } from "./SectionIndex";
 import { TransfersSection } from "./TransfersSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
@@ -323,6 +325,17 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
     { key: "support", group: "governance", show: can("tenant.support.grant"), icon: <LifeBuoy />, label: tr("دسترسی موقت پشتیبانی", "Temporary support access"),
       node: <SupportSection tenantId={tenantId} /> },
   ];
+  // The day's figures for this person's roles go first; they link only to sections shown below.
+  const shownKeys = new Set(sections.filter((x) => x.show).map((x) => x.key));
+  const readOnly = a.roles.length > 0 && a.roles.every((r) => r === "auditor");
+  sections.unshift({
+    key: "today",
+    group: "overview",
+    show: can("reports.read") || can("guardian.children.read") || teachOrLearn || readOnly,
+    icon: <LayoutDashboard />,
+    label: tr("خلاصه امروز", "Today at a glance"),
+    node: <RoleOverview tenantId={tenantId} roles={a.roles} can={can} visible={shownKeys} />,
+  });
   const visible = sections.filter((x) => x.show);
   const grouped = SECTION_GROUPS.map((g) => ({ ...g, items: visible.filter((x) => x.group === g.key) })).filter((g) => g.items.length);
 

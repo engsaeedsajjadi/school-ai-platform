@@ -4,8 +4,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Bot, Inbox } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const nav = vi.hoisted(() => ({ path: "/t/t1" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/t/t1",
+  usePathname: () => nav.path,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -32,7 +33,10 @@ import { SidebarNav } from "@/components/shell/Sidebar";
 import { SectionIndex } from "@/components/tenant/SectionIndex";
 import type { User } from "@/lib/api";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  nav.path = "/t/t1";
+});
 
 const user = (over: Partial<User> = {}): User => ({
   id: "u1",
@@ -166,6 +170,24 @@ describe("app frame", () => {
     render(<AppShell>{() => <SectionsPage />}</AppShell>);
     expect(screen.queryByRole("navigation", { name: "ناوبری اصلی" })).toBeNull();
     expect(screen.queryByRole("button", { name: /بار/ })).toBeNull();
+  });
+});
+
+describe("home page sidebar", () => {
+  it("keeps organization and admin links on the page itself, not twice in the sidebar", () => {
+    nav.path = "/";
+    const admin = user({ permissions: ["platform.billing.read"] });
+    auth.value = { status: "authenticated", user: admin, retry: vi.fn(), signOut: vi.fn(), updateUser: vi.fn() };
+    render(<AppShell>{() => <p>home</p>}</AppShell>);
+    const [sidebar] = screen.getAllByRole("navigation", { name: "ناوبری اصلی" });
+    if (!sidebar) throw new Error("no sidebar");
+    expect(sidebar.textContent).toContain("پیشخوان");
+    expect(sidebar.textContent).not.toContain("مدرسه نمونه");
+    expect(sidebar.textContent).not.toContain("مدیریت پلتفرم");
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const box = screen.getByRole("combobox", { name: "جست‌وجوی صفحه یا بخش" });
+    fireEvent.change(box, { target: { value: "مدیریت" } });
+    expect(screen.getByRole("option", { name: /مدیریت پلتفرم/ })).toBeTruthy();
   });
 });
 
