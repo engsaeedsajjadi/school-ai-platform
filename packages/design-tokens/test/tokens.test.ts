@@ -65,6 +65,8 @@ describe("text stays readable (WCAG AA)", () => {
       [p.info, p.infoBg],
       [p.primary, p.primarySoft],
       [p.text, p.primarySoft],
+      [p.textMuted, p.primarySoft], // the person's own chat bubble and unread notifications
+      [p.primaryStrong, p.primarySoft],
       [p.onDanger, p.danger],
     ] as [string, string][])
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
