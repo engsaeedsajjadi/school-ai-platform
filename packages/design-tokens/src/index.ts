@@ -34,7 +34,7 @@ export const light: Palette = {
   primary: "#0f5f58",
   primaryStrong: "#0a4540",
   onPrimary: "#ffffff",
-  accent: "#b4532a",
+  accent: "#a84b25",
   success: "#1f7a43",
   danger: "#b3261e",
   dangerBg: "#fbeceb",
