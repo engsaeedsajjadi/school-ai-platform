@@ -364,3 +364,36 @@ describe("live room", () => {
     expect(log.filter((l) => l.path.endsWith("/join"))).toHaveLength(2);
   });
 });
+
+describe("video tiles", () => {
+  it("shows the picture again after a camera is turned off and on", async () => {
+    const { Stage } = await import("@/components/live/LiveRoom");
+    const attached = new Set<Element>();
+    const track = { attach: (el: Element) => void attached.add(el), detach: (el: Element) => void attached.delete(el) };
+    const camera = { track, isMuted: false };
+    const person = (identity: string, isLocal: boolean, pub?: typeof camera) => ({
+      identity,
+      isLocal,
+      isSpeaking: false,
+      getTrackPublication: (source: string) => (source === "camera" ? pub : undefined),
+    });
+    const room = {
+      localParticipant: person("p-me", true),
+      remoteParticipants: new Map([["p-student", person("p-student", false, camera)]]),
+    } as unknown as Parameters<typeof Stage>[0]["room"];
+    const names = new Map([["p-student", { display_name: "Student" }]]);
+    const { container, rerender } = render(<Stage room={room} names={names} />);
+    const shown = () => container.querySelector("video");
+    expect(attached.has(shown()!)).toBe(true);
+
+    camera.isMuted = true;
+    rerender(<Stage room={room} names={names} />);
+    expect(shown()).toBeNull();
+    expect(attached.size).toBe(0);
+
+    camera.isMuted = false;
+    rerender(<Stage room={room} names={names} />);
+    expect(shown()).not.toBeNull();
+    expect(attached.has(shown()!)).toBe(true);
+  });
+});

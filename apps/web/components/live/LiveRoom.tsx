@@ -672,6 +672,7 @@ function VideoTile({ participant, source, label, large = false }: { participant:
   const track = participant.getTrackPublication(source)?.track;
   const muted = participant.getTrackPublication(source)?.isMuted ?? true;
   const micOn = !!participant.getTrackPublication(Track.Source.Microphone)?.track && !participant.getTrackPublication(Track.Source.Microphone)?.isMuted;
+  // Muting unmounts the <video>; unmuting mounts a new one for the same track, which needs attaching too.
   useEffect(() => {
     const el = ref.current;
     if (!track || !el) return;
@@ -679,7 +680,7 @@ function VideoTile({ participant, source, label, large = false }: { participant:
     return () => {
       track.detach(el);
     };
-  }, [track]);
+  }, [track, muted]);
   return (
     <figure
       className={`relative overflow-hidden rounded-[var(--radius-md)] border bg-black ${participant.isSpeaking ? "border-accent" : "border-border"} ${large ? "aspect-video w-full" : "aspect-video"}`}

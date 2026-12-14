@@ -171,6 +171,14 @@ test("live class: schedule, start, two people connected over LiveKit, interact, 
     .toBeGreaterThan(0);
   await expect(teacherTile.getByLabel("میکروفون روشن")).toBeVisible();
   await expect(page.getByRole("figure").filter({ hasText: "دانش‌آموز آزمایشی" })).toBeVisible({ timeout: 30_000 });
+  // The teacher turns the camera off and on again: the student gets the picture back.
+  await page.getByRole("button", { name: "خاموش کردن دوربین" }).click();
+  await expect(teacherTile.getByText("بدون تصویر")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "روشن کردن دوربین" }).click();
+  await expect(teacherTile.locator("video")).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(async () => teacherTile.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 30_000 })
+    .toBeGreaterThan(0);
   // The student has the microphone but not screen sharing (the teacher did not allow it).
   await expect(s.getByRole("button", { name: "اشتراک صفحه" })).toBeDisabled();
   await s.getByRole("button", { name: "روشن کردن میکروفون" }).click();
