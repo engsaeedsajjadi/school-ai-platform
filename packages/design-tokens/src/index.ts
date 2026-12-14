@@ -10,59 +10,105 @@ export type ColorName =
   | "bg"
   | "surface"
   | "surfaceMuted"
+  | "surfaceElevated"
   | "border"
+  | "borderStrong"
   | "text"
   | "textMuted"
   | "primary"
   | "primaryStrong"
+  | "primarySoft"
   | "onPrimary"
+  | "brand"
   | "accent"
   | "success"
+  | "successBg"
+  | "warning"
+  | "warningBg"
   | "danger"
   | "dangerBg"
-  | "focus";
+  | "onDanger"
+  | "info"
+  | "infoBg"
+  | "focus"
+  | "sidebar"
+  | "sidebarText"
+  | "sidebarMuted"
+  | "sidebarActive"
+  | "overlay";
 
 export type Palette = Record<ColorName, string>;
 
+/** Premium Enterprise palette: navy and indigo brand, teal accent, status colors tuned for AA. */
 export const light: Palette = {
-  bg: "#f6f5f1",
+  bg: "#f8fafc",
   surface: "#ffffff",
-  surfaceMuted: "#efede6",
-  border: "#dcd8cc",
-  text: "#1d2422",
-  textMuted: "#56605c",
-  primary: "#0f5f58",
-  primaryStrong: "#0a4540",
+  surfaceMuted: "#f1f5f9",
+  surfaceElevated: "#ffffff",
+  border: "#e2e8f0",
+  borderStrong: "#74839a",
+  text: "#0f172a",
+  textMuted: "#475569",
+  primary: "#4f46e5",
+  primaryStrong: "#4338ca",
+  primarySoft: "#eef2ff",
   onPrimary: "#ffffff",
-  accent: "#b4532a",
-  success: "#1f7a43",
-  danger: "#b3261e",
-  dangerBg: "#fbeceb",
-  focus: "#2f6fdf",
+  brand: "#172554",
+  accent: "#0f766e",
+  success: "#15803d",
+  successBg: "#f0fdf4",
+  warning: "#b45309",
+  warningBg: "#fffbeb",
+  danger: "#b91c1c",
+  dangerBg: "#fef2f2",
+  onDanger: "#ffffff",
+  info: "#1d4ed8",
+  infoBg: "#eff6ff",
+  focus: "#2563eb",
+  sidebar: "#172554",
+  sidebarText: "#e2e8f0",
+  sidebarMuted: "#a5b4cf",
+  sidebarActive: "#2a3a75",
+  overlay: "#0f172a99",
 };
 
 export const dark: Palette = {
-  bg: "#111614",
-  surface: "#1a211f",
-  surfaceMuted: "#222b28",
-  border: "#33403c",
-  text: "#e8ece9",
-  textMuted: "#a3aeaa",
-  primary: "#5cc0b4",
-  primaryStrong: "#82d6cb",
-  onPrimary: "#08211e",
-  accent: "#e5895f",
-  success: "#6fcf97",
-  danger: "#f2a19b",
-  dangerBg: "#3a1d1b",
-  focus: "#8ab4ff",
+  bg: "#0b1220",
+  surface: "#111c2e",
+  surfaceMuted: "#17243a",
+  surfaceElevated: "#1c2b45",
+  border: "#263449",
+  borderStrong: "#6b7f9e",
+  text: "#e2e8f0",
+  textMuted: "#9aa8bd",
+  primary: "#818cf8",
+  primaryStrong: "#a5b4fc",
+  primarySoft: "#1e2250",
+  onPrimary: "#0b1220",
+  brand: "#c7d2fe",
+  accent: "#2dd4bf",
+  success: "#4ade80",
+  successBg: "#0f2a1c",
+  warning: "#fbbf24",
+  warningBg: "#2d2208",
+  danger: "#f87171",
+  dangerBg: "#3a1517",
+  onDanger: "#0b1220",
+  info: "#60a5fa",
+  infoBg: "#10223f",
+  focus: "#93c5fd",
+  sidebar: "#0e1830",
+  sidebarText: "#e2e8f0",
+  sidebarMuted: "#9aa8bd",
+  sidebarActive: "#1e2d52",
+  overlay: "#000000b3",
 };
 
-export const radius = { sm: 6, md: 10, lg: 16 } as const;
+export const radius = { sm: 6, md: 10, lg: 16, xl: 20 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 /** Minimum touch target (WCAG 2.5.5 / platform guidelines). */
 export const touchTarget = 44;
-export const motion = { fastMs: 120 } as const;
+export const motion = { fastMs: 120, baseMs: 200, slowMs: 320 } as const;
 
 /** Vazirmatn: a Persian typeface with Latin and Persian digits (SIL OFL 1.1). */
 export const font = {

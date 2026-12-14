@@ -1,68 +1,132 @@
 @import "tailwindcss";
 @import "@fontsource-variable/vazirmatn";
 
-/* Design tokens. Components use these names only, never raw colors. */
+/* Design tokens (docs/ui-redesign/design-system.md). Components use these names only, never raw
+   colors. packages/design-tokens mirrors every --color-* value and its test fails on drift and
+   checks WCAG AA contrast for each pair that carries text. */
 :root {
-  --color-bg: #f6f5f1;
+  --color-bg: #f8fafc;
   --color-surface: #ffffff;
-  --color-surface-muted: #efede6;
-  --color-border: #dcd8cc;
-  --color-text: #1d2422;
-  --color-text-muted: #56605c;
-  --color-primary: #0f5f58;
-  --color-primary-strong: #0a4540;
+  --color-surface-muted: #f1f5f9;
+  --color-surface-elevated: #ffffff;
+  --color-border: #e2e8f0;
+  --color-border-strong: #74839a;
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-primary: #4f46e5;
+  --color-primary-strong: #4338ca;
+  --color-primary-soft: #eef2ff;
   --color-on-primary: #ffffff;
-  --color-accent: #a84b25;
-  --color-success: #1f7a43;
-  --color-danger: #b3261e;
-  --color-danger-bg: #fbeceb;
-  --color-focus: #2f6fdf;
+  --color-brand: #172554;
+  --color-accent: #0f766e;
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-warning: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-on-danger: #ffffff;
+  --color-info: #1d4ed8;
+  --color-info-bg: #eff6ff;
+  --color-focus: #2563eb;
+  --color-sidebar: #172554;
+  --color-sidebar-text: #e2e8f0;
+  --color-sidebar-muted: #a5b4cf;
+  --color-sidebar-active: #2a3a75;
+  --color-overlay: #0f172a99;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
-  --shadow-card: 0 1px 2px rgb(20 30 28 / 6%), 0 4px 16px rgb(20 30 28 / 6%);
+  --radius-xl: 20px;
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 5%);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 5%), 0 1px 3px rgb(15 23 42 / 6%);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 8%), 0 1px 3px rgb(15 23 42 / 6%);
+  --shadow-lg: 0 16px 40px rgb(15 23 42 / 14%), 0 4px 12px rgb(15 23 42 / 8%);
   --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1.15);
+  --sidebar-width: 17rem;
+  --sidebar-width-collapsed: 4.5rem;
+  --header-height: 4rem;
 }
 
 /* Dark tokens: chosen in the account menu, or following the system when no choice is made.
    Listed twice: once for an explicit choice, once for following the system. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #111614;
-  --color-surface: #1a211f;
-  --color-surface-muted: #222b28;
-  --color-border: #33403c;
-  --color-text: #e8ece9;
-  --color-text-muted: #a3aeaa;
-  --color-primary: #5cc0b4;
-  --color-primary-strong: #82d6cb;
-  --color-on-primary: #08211e;
-  --color-accent: #e5895f;
-  --color-success: #6fcf97;
-  --color-danger: #f2a19b;
-  --color-danger-bg: #3a1d1b;
-  --color-focus: #8ab4ff;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
+  --color-bg: #0b1220;
+  --color-surface: #111c2e;
+  --color-surface-muted: #17243a;
+  --color-surface-elevated: #1c2b45;
+  --color-border: #263449;
+  --color-border-strong: #6b7f9e;
+  --color-text: #e2e8f0;
+  --color-text-muted: #9aa8bd;
+  --color-primary: #818cf8;
+  --color-primary-strong: #a5b4fc;
+  --color-primary-soft: #1e2250;
+  --color-on-primary: #0b1220;
+  --color-brand: #c7d2fe;
+  --color-accent: #2dd4bf;
+  --color-success: #4ade80;
+  --color-success-bg: #0f2a1c;
+  --color-warning: #fbbf24;
+  --color-warning-bg: #2d2208;
+  --color-danger: #f87171;
+  --color-danger-bg: #3a1517;
+  --color-on-danger: #0b1220;
+  --color-info: #60a5fa;
+  --color-info-bg: #10223f;
+  --color-focus: #93c5fd;
+  --color-sidebar: #0e1830;
+  --color-sidebar-text: #e2e8f0;
+  --color-sidebar-muted: #9aa8bd;
+  --color-sidebar-active: #1e2d52;
+  --color-overlay: #000000b3;
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 35%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 0 0 1px rgb(255 255 255 / 3%);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 45%);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 55%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-bg: #111614;
-    --color-surface: #1a211f;
-    --color-surface-muted: #222b28;
-    --color-border: #33403c;
-    --color-text: #e8ece9;
-    --color-text-muted: #a3aeaa;
-    --color-primary: #5cc0b4;
-    --color-primary-strong: #82d6cb;
-    --color-on-primary: #08211e;
-    --color-accent: #e5895f;
-    --color-success: #6fcf97;
-    --color-danger: #f2a19b;
-    --color-danger-bg: #3a1d1b;
-    --color-focus: #8ab4ff;
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
+    --color-bg: #0b1220;
+    --color-surface: #111c2e;
+    --color-surface-muted: #17243a;
+    --color-surface-elevated: #1c2b45;
+    --color-border: #263449;
+    --color-border-strong: #6b7f9e;
+    --color-text: #e2e8f0;
+    --color-text-muted: #9aa8bd;
+    --color-primary: #818cf8;
+    --color-primary-strong: #a5b4fc;
+    --color-primary-soft: #1e2250;
+    --color-on-primary: #0b1220;
+    --color-brand: #c7d2fe;
+    --color-accent: #2dd4bf;
+    --color-success: #4ade80;
+    --color-success-bg: #0f2a1c;
+    --color-warning: #fbbf24;
+    --color-warning-bg: #2d2208;
+    --color-danger: #f87171;
+    --color-danger-bg: #3a1517;
+    --color-on-danger: #0b1220;
+    --color-info: #60a5fa;
+    --color-info-bg: #10223f;
+    --color-focus: #93c5fd;
+    --color-sidebar: #0e1830;
+    --color-sidebar-text: #e2e8f0;
+    --color-sidebar-muted: #9aa8bd;
+    --color-sidebar-active: #1e2d52;
+    --color-overlay: #000000b3;
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 35%);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 0 0 1px rgb(255 255 255 / 3%);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 45%);
+    --shadow-lg: 0 16px 40px rgb(0 0 0 / 55%);
   }
 }
 
@@ -72,22 +136,26 @@
 
 /* Branding (REM-010): a tenant's or school's primary color, set as --brand-* on a .branded
    wrapper by the workspace only when a color is set (a fallback to --color-* here would refer to
-   itself). Light and dark values are computed to stay readable (lib/branding). */
+   itself). Light and dark values are computed to stay readable (lib/branding). The soft tint
+   follows the brand color so selected states match it. */
 .branded {
   --color-primary: var(--brand-primary);
   --color-primary-strong: var(--brand-primary-strong);
   --color-on-primary: var(--brand-on-primary);
+  --color-primary-soft: color-mix(in oklab, var(--brand-primary) 10%, var(--color-surface));
 }
 :root[data-theme="dark"] .branded {
   --color-primary: var(--brand-dark-primary);
   --color-primary-strong: var(--brand-dark-primary-strong);
   --color-on-primary: var(--brand-dark-on-primary);
+  --color-primary-soft: color-mix(in oklab, var(--brand-dark-primary) 16%, var(--color-surface));
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .branded {
     --color-primary: var(--brand-dark-primary);
     --color-primary-strong: var(--brand-dark-primary-strong);
     --color-on-primary: var(--brand-dark-on-primary);
+    --color-primary-soft: color-mix(in oklab, var(--brand-dark-primary) 16%, var(--color-surface));
   }
 }
 
@@ -95,17 +163,74 @@
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);
   --color-surface-muted: var(--color-surface-muted);
+  --color-surface-elevated: var(--color-surface-elevated);
   --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
   --color-text: var(--color-text);
   --color-text-muted: var(--color-text-muted);
   --color-primary: var(--color-primary);
   --color-primary-strong: var(--color-primary-strong);
+  --color-primary-soft: var(--color-primary-soft);
   --color-on-primary: var(--color-on-primary);
+  --color-brand: var(--color-brand);
   --color-accent: var(--color-accent);
   --color-success: var(--color-success);
+  --color-success-bg: var(--color-success-bg);
+  --color-warning: var(--color-warning);
+  --color-warning-bg: var(--color-warning-bg);
   --color-danger: var(--color-danger);
   --color-danger-bg: var(--color-danger-bg);
+  --color-on-danger: var(--color-on-danger);
+  --color-info: var(--color-info);
+  --color-info-bg: var(--color-info-bg);
+  --color-focus: var(--color-focus);
+  --color-sidebar: var(--color-sidebar);
+  --color-sidebar-text: var(--color-sidebar-text);
+  --color-sidebar-muted: var(--color-sidebar-muted);
+  --color-sidebar-active: var(--color-sidebar-active);
+  --color-overlay: var(--color-overlay);
   --font-sans: "Vazirmatn Variable", Tahoma, system-ui, sans-serif;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-card: var(--shadow-card);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --ease-standard: var(--ease-standard);
+  --ease-emphasized: var(--ease-emphasized);
+}
+
+/* Type scale (rem, line-height). Display and headings are tighter; body stays at 1.7 for
+   Persian, whose letters need room above and below. */
+@theme {
+  --text-display: 2.25rem;
+  --text-display--line-height: 1.25;
+  --text-display--font-weight: 800;
+  --text-h1: 1.75rem;
+  --text-h1--line-height: 1.3;
+  --text-h1--font-weight: 750;
+  --text-h2: 1.375rem;
+  --text-h2--line-height: 1.4;
+  --text-h2--font-weight: 700;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.5;
+  --text-h3--font-weight: 650;
+  --text-h4: 1rem;
+  --text-h4--line-height: 1.55;
+  --text-h4--font-weight: 650;
+  --text-body-lg: 1.0625rem;
+  --text-body-lg--line-height: 1.8;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.75;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.7;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.6;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.5;
+  --text-label--font-weight: 600;
 }
 
 html {
@@ -113,11 +238,30 @@ html {
   color: var(--color-text);
   font-family: var(--font-sans);
   font-feature-settings: "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Keeps a section and the focused control clear of the sticky section list (SectionIndex). */
+/* Numbers that are compared (stat values, table figures) line up. */
+.numeric {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "ss01", "tnum";
+}
+
+/* Codes, ids and addresses stay left to right with Latin digits whatever the page language. */
+.ltr-code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}
+
+/* Keeps a section and the focused control clear of the sticky header and section list. */
 html:has([data-section-index]) {
   scroll-padding-top: 4.5rem;
+}
+html:has([data-app-shell]) {
+  scroll-padding-top: calc(var(--header-height) + 1rem);
 }
 
 :focus-visible {
@@ -125,9 +269,48 @@ html:has([data-section-index]) {
   outline-offset: 2px;
 }
 
+::selection {
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+/* Purposeful motion: short entrances for overlays and new content, nothing that loops. */
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ui-rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ui-slide-in-start {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes ui-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.animate-fade-in { animation: ui-fade-in var(--motion-base) var(--ease-standard) both; }
+.animate-rise-in { animation: ui-rise-in var(--motion-slow) var(--ease-standard) both; }
+/* A drawer opens from the reading start: the right in Persian, the left in English. */
+.animate-drawer-in { animation: ui-slide-in-start var(--motion-slow) var(--ease-standard) both; }
+:dir(ltr) .animate-drawer-in { animation-name: ui-slide-in-end; }
+@keyframes ui-slide-in-end {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--color-surface-muted) 25%, var(--color-border) 37%, var(--color-surface-muted) 63%);
+  background-size: 400% 100%;
+  animation: ui-shimmer 1.4s ease infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 }

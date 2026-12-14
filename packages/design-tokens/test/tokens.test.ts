@@ -15,6 +15,10 @@ function block(selector: string): Record<string, string> {
 }
 
 describe("tokens follow the web app's CSS variables", () => {
+  it("the system-following dark block matches the explicit one", () => {
+    expect(block('  :root:not([data-theme="light"])')).toEqual(block(':root[data-theme="dark"]'));
+  });
+
   it.each([
     ["light", ":root", light],
     ["dark", ':root[data-theme="dark"]', dark],
@@ -31,6 +35,7 @@ describe("tokens follow the web app's CSS variables", () => {
     expect(vars["--radius-sm"]).toBe(`${radius.sm}px`);
     expect(vars["--radius-md"]).toBe(`${radius.md}px`);
     expect(vars["--radius-lg"]).toBe(`${radius.lg}px`);
+    expect(vars["--radius-xl"]).toBe(`${radius.xl}px`);
   });
 });
 
@@ -46,5 +51,26 @@ describe("text stays readable (WCAG AA)", () => {
     expect(contrast(p.onPrimary, p.primary)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(p.danger, p.dangerBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(p.primary, p.surface)).toBeGreaterThanOrEqual(3); // links and controls
+    for (const bg of [p.bg, p.surface, p.surfaceMuted, p.surfaceElevated]) {
+      expect(contrast(p.text, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(p.textMuted, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(p.primary, bg)).toBeGreaterThanOrEqual(4.5); // primary is also link text
+      for (const status of [p.success, p.warning, p.danger, p.info, p.accent]) expect(contrast(status, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(p.borderStrong, bg)).toBeGreaterThanOrEqual(3); // control outlines (WCAG 1.4.11)
+      expect(contrast(p.focus, bg)).toBeGreaterThanOrEqual(3);
+    }
+    for (const [fg, bg] of [
+      [p.success, p.successBg],
+      [p.warning, p.warningBg],
+      [p.info, p.infoBg],
+      [p.primary, p.primarySoft],
+      [p.text, p.primarySoft],
+      [p.onDanger, p.danger],
+    ] as [string, string][])
+      expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    for (const bg of [p.sidebar, p.sidebarActive]) {
+      expect(contrast(p.sidebarText, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(p.sidebarMuted, bg)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

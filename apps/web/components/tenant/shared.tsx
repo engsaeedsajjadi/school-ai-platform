@@ -6,6 +6,8 @@ import { ApiError } from "@/lib/api";
 import { tr } from "@/lib/i18n";
 import { messageFor } from "@/lib/messages";
 
+import { Inbox, Loader2 } from "lucide-react";
+
 import { Alert } from "../ui";
 
 export type Load<T> = { kind: "loading" } | { kind: "error"; msg: string } | { kind: "ok"; data: T };
@@ -31,9 +33,25 @@ export function useLoad<T>(fetcher: () => Promise<T>): [Load<T>, () => Promise<v
 }
 
 export function Loading<T>({ state, empty, children }: { state: Load<T>; empty?: (d: T) => boolean; children: (d: T) => React.ReactNode }) {
-  if (state.kind === "loading") return <p className="text-sm text-text-muted">{tr("در حال بارگذاری…", "Loading…")}</p>;
+  if (state.kind === "loading")
+    return (
+      <div role="status" className="flex flex-col gap-2.5 py-1">
+        <p className="flex items-center gap-2 text-body-sm text-text-muted">
+          <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          {tr("در حال بارگذاری…", "Loading…")}
+        </p>
+        <span aria-hidden="true" className="skeleton block h-3 w-11/12 rounded-full" />
+        <span aria-hidden="true" className="skeleton block h-3 w-3/4 rounded-full" />
+      </div>
+    );
   if (state.kind === "error") return <Alert>{state.msg}</Alert>;
-  if (empty?.(state.data)) return <p className="text-sm text-text-muted">{tr("موردی ثبت نشده است.", "Nothing recorded yet.")}</p>;
+  if (empty?.(state.data))
+    return (
+      <p className="flex items-center gap-2 rounded-[var(--radius-md)] border border-dashed border-border px-3 py-4 text-body-sm text-text-muted">
+        <Inbox aria-hidden="true" className="size-4 shrink-0" />
+        {tr("موردی ثبت نشده است.", "Nothing recorded yet.")}
+      </p>
+    );
   return <>{children(state.data)}</>;
 }
 
@@ -53,7 +71,7 @@ export function ScrollX({ label, children }: { label: string; children: React.Re
     return () => observer.disconnect();
   }, []);
   return (
-    <div ref={box} className="overflow-x-auto" {...(scrolls ? { role: "group", tabIndex: 0, "aria-label": label } : {})}>
+    <div ref={box} className="overflow-x-auto rounded-[var(--radius-md)] border border-border" {...(scrolls ? { role: "group", tabIndex: 0, "aria-label": label } : {})}>
       {children}
     </div>
   );
@@ -62,12 +80,12 @@ export function ScrollX({ label, children }: { label: string; children: React.Re
 export function Table({ caption, head, children }: { caption: string; head: string[]; children: React.ReactNode }) {
   return (
     <ScrollX label={caption}>
-      <table className="w-full text-start text-sm">
+      <table className="w-full text-start text-body-sm [&_tbody_tr:hover]:bg-surface-muted/60 [&_tbody_tr]:transition-colors">
         <caption className="sr-only">{caption}</caption>
-        <thead className="text-text-muted">
+        <thead className="bg-surface-muted text-caption font-semibold text-text-muted">
           <tr>
             {head.map((h) => (
-              <th key={h} scope="col" className="px-2 py-2 text-start font-medium whitespace-nowrap">
+              <th key={h} scope="col" className="px-3 py-2.5 text-start font-semibold whitespace-nowrap">
                 {h}
               </th>
             ))}
@@ -79,4 +97,4 @@ export function Table({ caption, head, children }: { caption: string; head: stri
   );
 }
 
-export const td = "border-t border-border px-2 py-2 align-middle";
+export const td = "border-t border-border px-3 py-2.5 align-middle";
