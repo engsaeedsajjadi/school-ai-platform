@@ -82,6 +82,8 @@
 
 همه آزمون‌های واحد و E2E، build، اندازه bundle پیش و پس، ماتریس نقش‌ها با `ui-audit/access.mjs`، تصویرهای پیش و پس در `artifacts/ui-redesign/` و گزارش نهایی.
 
+**انجام‌شده:** همه‌ی آزمون‌های واحد (وب ۲۲۲، توکن‌ها ۶، موبایل ۲۵) و آزمون زنده‌ی api-client (۴) پاس شد و build موفق بود. **اجرا نشده:** E2E (۴۶ آزمون)، `ui-audit/access.mjs` و تصویرها، چون مرورگری در دسترس نیست. جزئیات در [testing-report.md](testing-report.md) و [final-report.md](final-report.md).
+
 ## پیش‌نیاز اجرا
 
 برای build، آزمون و تصویر واقعی باید وابستگی‌های فهرست‌شده در `pnpm-lock.yaml` و `apps/api/uv.lock` نصب و API با PostgreSQL و Valkey اجرا شود. در این محیط Docker daemon در دسترس نیست؛ PostgreSQL 16 و redis-server محلی هست، اما افزونه pgvector که migration ‏`0014_phase_9_ai_engine` لازم دارد نصب نیست. بدون آن API کامل اجرا نمی‌شود و تصویر واقعی از صفحه‌های واردشده ممکن نیست.

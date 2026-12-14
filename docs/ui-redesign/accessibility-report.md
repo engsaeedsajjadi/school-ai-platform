@@ -11,7 +11,7 @@
 - آزمون صفحه‌کلید و صفحه‌خوان روی صفحه‌ی واقعی؛
 - بررسی رفتار واقعی `prefers-reduced-motion` در مرورگر.
 
-برای انجام آن‌ها روی دستگاهی که مرورگر دارد: `pnpm --filter @school/web exec playwright install chromium` و سپس `pnpm --filter @school/web e2e`.
+برای انجام آن‌ها روی دستگاهی که مرورگر دارد: `pnpm --filter @school/web exec playwright install chromium` و سپس `pnpm --filter @school/web test:e2e`.
 
 ## آنچه بررسی شد
 
