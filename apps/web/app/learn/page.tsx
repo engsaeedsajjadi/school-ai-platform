@@ -89,13 +89,13 @@ export default function LearnPage() {
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <div>
-            <span className="block text-xs font-semibold text-accent">{tr("پلتفرم هوشمند مدرسه", "School AI Platform")}</span>
+            <span className="block text-xs font-semibold text-primary">{tr("پلتفرم هوشمند مدرسه", "School AI Platform")}</span>
             <span className="block text-sm font-bold">{state.kind === "ready" ? state.name : ""}</span>
           </div>
           <div className="flex items-center gap-2">
             <PreferencesMenu />
             {status === "authenticated" ? (
-              <Link href="/" className="text-sm text-accent underline">
+              <Link href="/" className="text-sm link">
                 {tr("پیشخوان", "Dashboard")}
               </Link>
             ) : null}

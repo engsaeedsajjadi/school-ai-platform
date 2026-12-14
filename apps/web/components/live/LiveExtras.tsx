@@ -85,7 +85,7 @@ export function PrivateChatPanel({
             </div>
             <p className="whitespace-pre-wrap break-words">{m.body ?? tr("این پیام پنهان شد.", "This message was hidden.")}</p>
             {m.sender_participant_id !== myId ? (
-              <button type="button" className="text-xs text-accent underline" onClick={() => onReport(m)}>
+              <button type="button" className="text-xs link" onClick={() => onReport(m)}>
                 {tr("گزارش این پیام", "Report this message")}
               </button>
             ) : null}
@@ -188,12 +188,12 @@ export function FilesPanel({
         {files.length === 0 ? <li className="text-text-muted">{tr("فایلی به اشتراک گذاشته نشده است.", "No files shared yet.")}</li> : null}
         {files.map((f) => (
           <li key={f.id} className="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" className="break-all text-start text-accent underline" onClick={() => onOpen(f)}>
+            <button type="button" className="break-all text-start link" onClick={() => onOpen(f)}>
               {f.file_name}
             </button>
             <span className="text-xs text-text-muted">{`${size(f.size_bytes)} · ${f.uploader_name} · ${liveRoleLabels[f.uploader_role]}`}</span>
             {f.can_delete ? (
-              <button type="button" className="text-xs text-accent underline" onClick={() => onDelete(f)}>
+              <button type="button" className="text-xs link" onClick={() => onDelete(f)}>
                 {tr("حذف", "Delete")}
               </button>
             ) : null}
@@ -368,7 +368,7 @@ export function GuestsPanel({
             .map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-2">
                 <span>{`${i.label} · ${i.uses}/${i.max_uses} · ${tr("تا", "until")} ${formatJalaliDateTime(i.expires_at)}`}</span>
-                <button type="button" className="text-accent underline" onClick={() => onRevoke(i.id)}>
+                <button type="button" className="link" onClick={() => onRevoke(i.id)}>
                   {tr("باطل کردن", "Revoke")}
                 </button>
               </li>

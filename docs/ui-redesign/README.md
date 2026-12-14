@@ -8,11 +8,11 @@
 | ۱. پایه طراحی | انجام شد | [design-system.md](design-system.md) |
 | ۲. پوسته برنامه | انجام شد (بدون E2E) | [implementation-plan.md](implementation-plan.md#فاز-۲-پوسته-برنامه)، [design-system.md](design-system.md#پوسته-برنامه) |
 | ۳. داشبورد نقش‌ها | انجام شد (بدون E2E) | [role-experience-matrix.md](role-experience-matrix.md) |
-| ۴. صفحه‌های اصلی | شروع نشده | — |
-| ۵. تجربه پیشرفته | شروع نشده | — |
+| ۴. صفحه‌های اصلی | انجام شد (بدون E2E) | [implementation-plan.md](implementation-plan.md#فاز-۴-صفحه‌های-اصلی) |
+| ۵. تجربه پیشرفته | انجام شد (بدون E2E) | [implementation-plan.md](implementation-plan.md#فاز-۵-تجربه-پیشرفته)، [design-system.md](design-system.md#الگوهای-فاز-۴-و-۵) |
 | ۶. واکنش‌گرایی و دسترس‌پذیری | شروع نشده | accessibility-report.md |
 | ۷. آزمون نهایی | شروع نشده | testing-report.md، performance-report.md، final-report.md |
 
-وضعیت کلی: **NOT READY**. فازهای ۰ تا ۳ انجام شده است.
+وضعیت کلی: **NOT READY**. فازهای ۰ تا ۵ انجام شده است.
 
-آخرین بررسی‌ها: typecheck و lint بدون خطا، آزمون واحد وب ۲۱۷ از ۲۱۷ (۳۴ فایل)، آزمون توکن‌ها ۶ از ۶، `next build` موفق. آزمون E2E و تصویر واقعی در این محیط اجرا نشده، چون مرورگری در دسترس نیست (جزئیات در نقشه اجرا).
+آخرین بررسی‌ها: typecheck و lint بدون خطا، آزمون واحد وب ۲۲۲ از ۲۲۲ (۳۵ فایل)، آزمون توکن‌ها ۶ از ۶، `next build` موفق. آزمون E2E و تصویر واقعی در این محیط اجرا نشده، چون مرورگری در دسترس نیست (جزئیات در نقشه اجرا).

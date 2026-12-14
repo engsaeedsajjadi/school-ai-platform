@@ -306,6 +306,43 @@ html:has([data-app-shell]) {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
 }
+/* An inline action or link inside text and tables: the brand color, underlined so it never
+   relies on color alone (WCAG 1.4.1), with a thicker line on hover. */
+@utility link {
+  color: var(--color-primary);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+  border-radius: 2px;
+  &:hover { color: var(--color-primary-strong); text-decoration-thickness: 2px; }
+}
+
+/* A table box that scrolls sideways shows a soft shadow on each edge that has more columns
+   behind it. The covers scroll with the content (local) and hide the shadow at either end, so
+   it works the same in RTL and LTR. */
+.scroll-shadow {
+  background:
+    linear-gradient(to right, var(--color-surface) 30%, transparent) left center / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--color-surface) 30%, transparent) right center / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--color-text) 18%, transparent), transparent) left center / 0.875rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--color-text) 18%, transparent), transparent) right center / 0.875rem 100% no-repeat scroll;
+  background-color: var(--color-surface);
+}
+
+/* The caret after a streamed answer while it is still being written. */
+.typing-caret {
+  display: inline-block;
+  inline-size: 0.5em;
+  block-size: 1em;
+  margin-inline-start: 0.15em;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--color-primary);
+  animation: ui-caret 1s steps(2, start) infinite;
+}
+@keyframes ui-caret { to { visibility: hidden; } }
+
 .skeleton {
   background: linear-gradient(90deg, var(--color-surface-muted) 25%, var(--color-border) 37%, var(--color-surface-muted) 63%);
   background-size: 400% 100%;

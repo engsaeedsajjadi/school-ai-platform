@@ -157,7 +157,7 @@ function PathsCard({ snap, onOpen }: { snap: Snapshot; onOpen: (id: string) => v
                   return (
                     <li key={i.content_id} className="flex items-center gap-2">
                       <span className="text-text-muted">{toPersianDigits(i.position)}.</span>
-                      <button type="button" className="text-accent underline" onClick={() => onOpen(c.id)}>
+                      <button type="button" className="link" onClick={() => onOpen(c.id)}>
                         {c.title}
                       </button>
                       {i.required ? <Badge>{tr("الزامی", "Required")}</Badge> : <Badge>{tr("اختیاری", "Optional")}</Badge>}
@@ -227,7 +227,7 @@ function LibraryCard({
                   const stale = file && c.version && file.versionId !== c.version.id;
                   return (
                     <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-border p-3 text-sm">
-                      <button type="button" className="font-semibold text-accent underline" onClick={() => onOpen(c.id)}>
+                      <button type="button" className="font-semibold link" onClick={() => onOpen(c.id)}>
                         {c.title}
                       </button>
                       <Badge>{contentKindLabels[c.kind]}</Badge>
@@ -384,7 +384,7 @@ function ContentViewer({
           // eslint-disable-next-line @next/next/no-img-element -- signed or offline URL, not a static asset
           <img src={src} alt={content.title} className="max-h-[70vh] max-w-full rounded-[var(--radius-md)]" />
         ) : (
-          <a href={src} target="_blank" rel="noopener" className="text-accent underline">
+          <a href={src} target="_blank" rel="noopener" className="link">
             {tr(`باز کردن فایل ${content.title}`, `Open the file ${content.title}`)}
           </a>
         )}

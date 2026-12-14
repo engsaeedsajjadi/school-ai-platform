@@ -71,7 +71,7 @@ export function ScrollX({ label, children }: { label: string; children: React.Re
     return () => observer.disconnect();
   }, []);
   return (
-    <div ref={box} className="overflow-x-auto rounded-[var(--radius-md)] border border-border" {...(scrolls ? { role: "group", tabIndex: 0, "aria-label": label } : {})}>
+    <div ref={box} className="scroll-shadow overflow-x-auto rounded-[var(--radius-md)] border border-border" {...(scrolls ? { role: "group", tabIndex: 0, "aria-label": label } : {})}>
       {children}
     </div>
   );
@@ -80,7 +80,7 @@ export function ScrollX({ label, children }: { label: string; children: React.Re
 export function Table({ caption, head, children }: { caption: string; head: string[]; children: React.ReactNode }) {
   return (
     <ScrollX label={caption}>
-      <table className="w-full text-start text-body-sm [&_tbody_tr:hover]:bg-surface-muted/60 [&_tbody_tr]:transition-colors">
+      <table className="w-full text-start text-body-sm tabular-nums [&_tbody_tr:hover]:bg-surface-muted/60 [&_tbody_tr]:transition-colors">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-surface-muted text-caption font-semibold text-text-muted">
           <tr>

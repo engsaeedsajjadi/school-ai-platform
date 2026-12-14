@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LogOut, Mic, MicOff, MonitorUp, PhoneOff, ShieldCheck, Video, VideoOff } from "lucide-react";
 import {
   ConnectionQuality,
   Room,
@@ -349,17 +350,24 @@ export function LiveRoomView({ tenantId, sessionId }: { tenantId: string; sessio
 
   return (
     <main className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-extrabold">{s.title}</h1>
-          <p className="text-sm text-text-muted">
-            {`${s.classroom_name} · ${s.subject_name} · ${s.teacher_name} · ${formatJalaliDateTime(s.scheduled_start_at)}`}
-          </p>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)]">
+        <div className="flex min-w-0 items-start gap-3">
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-[var(--radius-md)] bg-primary-soft text-primary [&_svg]:size-5">
+            <Video />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-h3 font-extrabold">{s.title}</h1>
+            <p className="text-sm text-text-muted">
+              {`${s.classroom_name} · ${s.subject_name} · ${s.teacher_name} · ${formatJalaliDateTime(s.scheduled_start_at)}`}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2" aria-live="polite">
           <Badge tone={s.status === "live" ? "success" : s.status === "cancelled" ? "danger" : "neutral"}>{liveStatusLabels[s.status]}</Badge>
           <ConnBadge conn={conn} />
-          {state.recording ? <Badge tone="danger">{tr("● در حال ضبط", "● Recording")}</Badge> : null}
+          {state.recording ? (
+            <Badge tone="danger">{tr("● در حال ضبط", "● Recording")}</Badge>
+          ) : null}
         </div>
       </header>
 
@@ -400,18 +408,26 @@ export function LiveRoomView({ tenantId, sessionId }: { tenantId: string; sessio
           onJoin={() => void connect()}
         />
       ) : (
-        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={tr("کنترل‌های کلاس", "Class controls")}>
-          <MediaButton on={!!lp?.isMicrophoneEnabled} allowed={sources.includes("microphone")} onClick={() => void toggle("microphone")} label={[tr("روشن کردن میکروفون", "Turn mic on"), tr("خاموش کردن میکروفون", "Turn mic off")]} />
-          <MediaButton on={!!lp?.isCameraEnabled} allowed={sources.includes("camera")} onClick={() => void toggle("camera")} label={[tr("روشن کردن دوربین", "Turn camera on"), tr("خاموش کردن دوربین", "Turn camera off")]} />
-          <MediaButton on={!!lp?.isScreenShareEnabled} allowed={sources.includes("screen_share")} onClick={() => void toggle("screen_share")} label={[tr("اشتراک صفحه", "Share screen"), tr("توقف اشتراک صفحه", "Stop sharing")]} />
-          <Button variant="ghost" onClick={() => void leave()}>
-            {tr("خروج از کلاس", "Leave the class")}
-          </Button>
-          {mod && s.status === "live" ? (
-            <Button variant="ghost" onClick={() => void act(() => live.end(tenantId, sid, sessionId))}>
-              {tr("پایان کلاس برای همه", "End the class for everyone")}
+        <div
+          className="sticky top-[calc(var(--header-height)+0.5rem)] z-10 flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-border bg-surface-elevated/95 p-2 shadow-[var(--shadow-card)] backdrop-blur"
+          role="toolbar"
+          aria-label={tr("کنترل‌های کلاس", "Class controls")}
+        >
+          <MediaButton on={!!lp?.isMicrophoneEnabled} allowed={sources.includes("microphone")} onClick={() => void toggle("microphone")} icons={[<MicOff key="off" />, <Mic key="on" />]} label={[tr("روشن کردن میکروفون", "Turn mic on"), tr("خاموش کردن میکروفون", "Turn mic off")]} />
+          <MediaButton on={!!lp?.isCameraEnabled} allowed={sources.includes("camera")} onClick={() => void toggle("camera")} icons={[<VideoOff key="off" />, <Video key="on" />]} label={[tr("روشن کردن دوربین", "Turn camera on"), tr("خاموش کردن دوربین", "Turn camera off")]} />
+          <MediaButton on={!!lp?.isScreenShareEnabled} allowed={sources.includes("screen_share")} onClick={() => void toggle("screen_share")} icons={[<MonitorUp key="off" />, <MonitorUp key="on" />]} label={[tr("اشتراک صفحه", "Share screen"), tr("توقف اشتراک صفحه", "Stop sharing")]} />
+          <span className="ms-auto flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => void leave()}>
+              <LogOut aria-hidden="true" className="size-4" />
+              {tr("خروج از کلاس", "Leave the class")}
             </Button>
-          ) : null}
+            {mod && s.status === "live" ? (
+              <Button variant="danger" onClick={() => void act(() => live.end(tenantId, sid, sessionId))}>
+                <PhoneOff aria-hidden="true" className="size-4" />
+                {tr("پایان کلاس برای همه", "End the class for everyone")}
+              </Button>
+            ) : null}
+          </span>
         </div>
       )}
 
@@ -574,9 +590,25 @@ function ConnBadge({ conn }: { conn: Conn }) {
   return <Badge tone={conn === "connected" ? "success" : conn === "reconnecting" ? "danger" : "neutral"}>{text}</Badge>;
 }
 
-function MediaButton({ on, allowed, onClick, label }: { on: boolean; allowed: boolean; onClick: () => void; label: [string, string] }) {
+function MediaButton({
+  on,
+  allowed,
+  onClick,
+  label,
+  icons,
+}: {
+  on: boolean;
+  allowed: boolean;
+  onClick: () => void;
+  label: [string, string];
+  /** [shown while off, shown while on]: decorative, the label says the action. */
+  icons: [React.ReactNode, React.ReactNode];
+}) {
   return (
-    <Button variant={on ? "primary" : "ghost"} aria-pressed={on} disabled={!allowed && !on} onClick={onClick} title={allowed ? undefined : tr("معلم این امکان را برای شما باز نکرده است.", "Your teacher has not allowed this.")}>
+    <Button variant={on ? "primary" : "secondary"} aria-pressed={on} disabled={!allowed && !on} onClick={onClick} title={allowed ? undefined : tr("معلم این امکان را برای شما باز نکرده است.", "Your teacher has not allowed this.")}>
+      <span aria-hidden="true" className="[&_svg]:size-4">
+        {on ? icons[1] : icons[0]}
+      </span>
       {on ? label[1] : label[0]}
     </Button>
   );
@@ -621,16 +653,23 @@ function Lobby({ state, onStart, onJoin }: { state: LiveState; onStart: () => vo
 function ConsentBar({ consent, onDecide }: { consent: RecordingConsent; onDecide: (d: "granted" | "withdrawn") => void }) {
   const granted = consent.decision === "granted";
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-border bg-surface p-3 text-sm" role="region" aria-label={tr("رضایت ضبط", "Recording consent")}>
-      <p>
+    <div
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border p-3 text-sm ${granted ? "border-success/40 bg-success-bg" : "border-info/40 bg-info-bg"}`}
+      role="region"
+      aria-label={tr("رضایت ضبط", "Recording consent")}
+    >
+      <p className="flex min-w-0 flex-1 items-start gap-2">
+        <ShieldCheck aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${granted ? "text-success" : "text-info"}`} />
+        <span>
         {granted
           ? tr("شما با ضبط این کلاس موافقت کرده‌اید. هر زمان می‌توانید آن را پس بگیرید.", "You agreed to this class being recorded. You can withdraw at any time.")
           : tr(
               "این کلاس فقط با رضایت همه شرکت‌کنندگان ضبط می‌شود. فایل ضبط فقط در اختیار مدرسه است و پس از مدت نگهداری حذف می‌شود.",
               "This class is recorded only if everyone agrees. The recording stays with the school and is deleted after the retention period.",
             )}
+        </span>
       </p>
-      <Button variant="ghost" onClick={() => onDecide(granted ? "withdrawn" : "granted")}>
+      <Button variant={granted ? "secondary" : "primary"} onClick={() => onDecide(granted ? "withdrawn" : "granted")}>
         {granted ? tr("پس گرفتن رضایت", "Withdraw consent") : tr("موافقم", "I agree")}
       </Button>
     </div>
@@ -683,16 +722,23 @@ function VideoTile({ participant, source, label, large = false }: { participant:
   }, [track, muted]);
   return (
     <figure
-      className={`relative overflow-hidden rounded-[var(--radius-md)] border bg-black ${participant.isSpeaking ? "border-accent" : "border-border"} ${large ? "aspect-video w-full" : "aspect-video"}`}
+      className={`relative overflow-hidden rounded-[var(--radius-md)] border bg-black transition-shadow ${participant.isSpeaking ? "border-success ring-2 ring-success" : "border-border"} ${large ? "aspect-video w-full" : "aspect-video"}`}
     >
       {track && !muted ? (
         <video ref={ref} autoPlay playsInline muted={participant.isLocal} className="size-full object-contain" />
       ) : (
-        <div className="grid size-full place-items-center text-sm text-white/70">{tr("بدون تصویر", "No video")}</div>
+        <div className="grid size-full place-items-center gap-1 text-sm text-white/75">
+          <span className="flex flex-col items-center gap-1.5">
+            <VideoOff aria-hidden="true" className="size-6" />
+            {tr("بدون تصویر", "No video")}
+          </span>
+        </div>
       )}
-      <figcaption className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/60 px-2 py-1 text-xs text-white">
-        <span>{label}</span>
-        <span aria-label={micOn ? tr("میکروفون روشن", "Mic on") : tr("میکروفون خاموش", "Mic off")}>{micOn ? "🎙" : "🔇"}</span>
+      <figcaption className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-black/40 px-2 py-1.5 text-xs text-white">
+        <span className="truncate">{label}</span>
+        <span role="img" aria-label={micOn ? tr("میکروفون روشن", "Mic on") : tr("میکروفون خاموش", "Mic off")} className={micOn ? "text-white" : "text-white/80"}>
+          {micOn ? <Mic aria-hidden="true" className="size-3.5" /> : <MicOff aria-hidden="true" className="size-3.5" />}
+        </span>
       </figcaption>
     </figure>
   );

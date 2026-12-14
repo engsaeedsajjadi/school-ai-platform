@@ -24,7 +24,7 @@ export function AuthFrame({ title, intro, children }: { title: string; intro: st
         <PreferencesMenu />
       </div>
       <div>
-        <p className="text-sm font-semibold text-accent">{tr("پلتفرم هوشمند مدرسه", "School AI Platform")}</p>
+        <p className="text-sm font-semibold text-primary">{tr("پلتفرم هوشمند مدرسه", "School AI Platform")}</p>
         <h1 className="mt-1 text-2xl font-extrabold">{title}</h1>
         <p className="mt-2 text-sm text-text-muted">{intro}</p>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell } from "lucide-react";
+import { Bell, BellOff, CheckCheck, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { formatJalaliDateTime, toPersianDigits } from "@/lib/date";
@@ -19,6 +19,7 @@ import {
   type PushSubscription,
 } from "@/lib/notify";
 
+import { EmptyState } from "../ds/feedback";
 import { Alert, Badge, Button, Card } from "../ui";
 import { errorText, Loading, Table, td, useLoad, type Notice } from "./shared";
 
@@ -116,15 +117,17 @@ export function InboxSection({ tenantId, onChanged }: { tenantId: string; onChan
     <Card
       id="inbox"
       title={tr("اعلان‌های من", "My notifications")}
+      icon={<Bell />}
       actions={
         <Button variant="ghost" onClick={() => void markRead(null)} busy={busy} disabled={unread === 0 && !unreadOnly}>
+          <CheckCheck aria-hidden="true" className="size-4" />
           {tr("خواندن همه", "Mark all read")}
         </Button>
       }
     >
       <div className="flex flex-col gap-3">
         <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
+          <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
           {tr("فقط خوانده‌نشده‌ها", "Unread only")}
         </label>
         {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
@@ -132,16 +135,17 @@ export function InboxSection({ tenantId, onChanged }: { tenantId: string; onChan
           // Room for the list that is about to arrive, so the sections below do not jump.
           <p className="min-h-96 text-sm text-text-muted">{tr("در حال بارگذاری…", "Loading…")}</p>
         ) : items.length === 0 ? (
-          <p className="text-sm text-text-muted">{tr("اعلانی ندارید.", "You have no notifications.")}</p>
+          <EmptyState icon={<BellOff />} title={tr("اعلانی ندارید.", "You have no notifications.")} />
         ) : (
           <ul className="flex flex-col gap-2" aria-live="polite">
             {items.map((n) => (
               <li
                 key={n.id}
-                className={`rounded-[var(--radius-md)] border px-3 py-2 text-sm ${n.read_at ? "border-border" : "border-primary bg-surface-muted"}`}
+                className={`rounded-[var(--radius-md)] border border-s-4 px-3 py-2.5 text-sm transition-colors ${n.read_at ? "border-border border-s-border" : "border-primary/40 border-s-primary bg-primary-soft/50"}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-bold">
+                  <h3 className="flex items-center gap-2 font-bold">
+                    {n.read_at ? null : <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />}
                     {n.read_at ? null : <span className="sr-only">{tr("خوانده‌نشده: ", "Unread: ")}</span>}
                     {n.title}
                   </h3>
@@ -158,12 +162,13 @@ export function InboxSection({ tenantId, onChanged }: { tenantId: string; onChan
                   {n.link ? (
                     <a
                       href={n.link}
-                      className="text-accent underline"
+                      className="link"
                       onClick={() => {
                         if (n.read_at === null) void markRead([n.id]);
                       }}
                     >
                       {tr("مشاهده", "Open")}
+                      <ExternalLink aria-hidden="true" className="ms-1 inline size-3.5 align-[-0.15em]" />
                     </a>
                   ) : null}
                   {n.read_at === null ? (

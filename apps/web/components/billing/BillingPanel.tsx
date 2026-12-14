@@ -43,7 +43,7 @@ function returnNotice(payment: string | null): Notice {
 function UsageBar({ used, limit }: { used: number | null; limit: number | null }) {
   if (used === null || limit === null || limit === 0) return null;
   const pct = Math.min(100, Math.round((used / limit) * 100));
-  const tone = pct >= 100 ? "bg-danger" : pct >= 80 ? "bg-accent" : "bg-primary";
+  const tone = pct >= 100 ? "bg-danger" : pct >= 80 ? "bg-warning" : "bg-primary";
   return (
     <div className="h-1.5 w-full rounded-full bg-surface-muted" aria-hidden>
       <div className={`h-1.5 rounded-full ${tone}`} style={{ width: `${pct}%` }} />
@@ -310,7 +310,7 @@ export function BillingPanel({
                               </Button>
                             ) : null}
                             {p.contact_sales ? (
-                              <a href="/demo" className="text-sm text-accent underline">
+                              <a href="/demo" className="text-sm link">
                                 {tr("درخواست مشاوره", "Talk to us")}
                               </a>
                             ) : null}

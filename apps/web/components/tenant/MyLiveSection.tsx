@@ -45,7 +45,7 @@ export function MyLiveSection({ tenantId }: { tenantId: string }) {
                   </td>
                   <td className={td}>
                     {r.status === "scheduled" || r.status === "live" ? (
-                      <a href={liveRoomHref(tenantId, r.id)} className={r.can_join ? "font-semibold text-accent underline" : "text-text-muted underline"}>
+                      <a href={liveRoomHref(tenantId, r.id)} className={r.can_join ? "font-semibold link" : "text-text-muted underline"}>
                         {r.can_join ? tr("ورود به کلاس", "Join") : tr("صفحه کلاس", "Class page")}
                       </a>
                     ) : (

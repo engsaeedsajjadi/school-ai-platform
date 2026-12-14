@@ -265,7 +265,7 @@ function ExamQuestions({
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        className="text-accent underline disabled:no-underline disabled:opacity-50"
+                        className="link disabled:no-underline disabled:opacity-50"
                         disabled={i === 0}
                         aria-label={tr(`بالا بردن سؤال ${x.position}`, `Move question ${x.position} up`)}
                         onClick={() => void run(async () => {
@@ -278,7 +278,7 @@ function ExamQuestions({
                       </button>
                       <button
                         type="button"
-                        className="text-accent underline disabled:no-underline disabled:opacity-50"
+                        className="link disabled:no-underline disabled:opacity-50"
                         disabled={i === list.length - 1}
                         aria-label={tr(`پایین بردن سؤال ${x.position}`, `Move question ${x.position} down`)}
                         onClick={() => void run(async () => {
@@ -514,7 +514,7 @@ function Results({ tenantId, schoolId, exam, reloadExam }: { tenantId: string; s
             {list.map((r) => (
               <tr key={r.id}>
                 <td className={td}>
-                  <button type="button" className="text-accent underline" onClick={() => setOpenId(r.id)}>
+                  <button type="button" className="link" onClick={() => setOpenId(r.id)}>
                     {r.student_name}
                   </button>
                 </td>

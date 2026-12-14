@@ -32,7 +32,7 @@ export function MyExamsSection({ tenantId }: { tenantId: string }) {
               {list.map((r) => (
                 <tr key={r.id}>
                   <td className={td}>
-                    <button type="button" className="text-accent underline" onClick={() => setOpenId(r.id)}>
+                    <button type="button" className="link" onClick={() => setOpenId(r.id)}>
                       {r.title}
                     </button>
                   </td>
@@ -93,7 +93,7 @@ function MyExamDetail({ tenantId, examId, onChanged, onClose }: { tenantId: stri
                   <td className={td}>{attemptStatusLabels[a.status]}</td>
                   <td className={td}>{a.score === null ? "—" : `${num(a.score)} / ${num(x.max_score)}`}</td>
                   <td className={td}>
-                    <button type="button" className="text-accent underline" onClick={() => setAttemptId(a.id)}>
+                    <button type="button" className="link" onClick={() => setAttemptId(a.id)}>
                       {a.status === "in_progress" ? tr("ادامه پاسخ", "Continue") : tr("مشاهده", "View")}
                     </button>
                   </td>

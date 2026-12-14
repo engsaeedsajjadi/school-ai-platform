@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartColumnBig } from "lucide-react";
 import { useCallback } from "react";
 
 import { api, type ReportCounts, type ReportOverview } from "@/lib/api";
@@ -77,6 +78,43 @@ function regionPath(report: ReportOverview, id: string): string {
 }
 
 /** Aggregate counts per school, region and the whole organisation, within the caller's scope. */
+/**
+ * Students per school, from the same report as the table below (which is the chart's table
+ * view). One series, so no legend: each bar has its school's name and its count as text, and
+ * the bar itself is decorative. Drawn only for two schools or more, where a comparison exists.
+ */
+export function SchoolStudentsChart({ schools }: { schools: ReportOverview["schools"] }) {
+  if (schools.length < 2) return null;
+  const max = Math.max(1, ...schools.map((x) => x.counts.students));
+  const rows = [...schools].sort((a, b) => b.counts.students - a.counts.students);
+  return (
+    <figure className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-border p-4">
+      <figcaption className="text-sm font-bold">{tr("دانش‌آموزان هر مدرسه", "Students per school")}</figcaption>
+      <ul className="flex flex-col gap-1">
+        {rows.map((x) => {
+          const pct = (x.counts.students / max) * 100;
+          return (
+            <li
+              key={x.school_id}
+              className="grid grid-cols-[minmax(6rem,12rem)_1fr_auto] items-center gap-3 rounded-[var(--radius-sm)] px-1 py-1.5 text-sm hover:bg-surface-muted"
+              title={tr(
+                `${x.name}: ${n(x.counts.students)} دانش‌آموز، ${n(x.counts.unenrolled_students)} بدون کلاس`,
+                `${x.name}: ${n(x.counts.students)} students, ${n(x.counts.unenrolled_students)} without a class`,
+              )}
+            >
+              <span className="truncate">{x.name}</span>
+              <span aria-hidden="true" className="h-3 overflow-hidden">
+                <span className="block h-full rounded-e-[4px] bg-primary" style={{ inlineSize: `${pct}%`, minInlineSize: x.counts.students > 0 ? "2px" : 0 }} />
+              </span>
+              <span className="min-w-8 text-end font-semibold tabular-nums">{n(x.counts.students)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </figure>
+  );
+}
+
 export function ReportsSection({ tenantId }: { tenantId: string }) {
   const fetchReport = useCallback(() => api.reportOverview(tenantId), [tenantId]);
   const [report, reload] = useLoad<ReportOverview>(fetchReport);
@@ -84,6 +122,7 @@ export function ReportsSection({ tenantId }: { tenantId: string }) {
   return (
     <Card
       title={tr("گزارش‌های مدیریتی", "Management reports")}
+      icon={<ChartColumnBig />}
       actions={
         <Button variant="ghost" onClick={() => void reload()}>
           {tr("به‌روزرسانی", "Refresh")}
@@ -119,6 +158,7 @@ export function ReportsSection({ tenantId }: { tenantId: string }) {
                 ))}
               </Table>
             ) : null}
+            <SchoolStudentsChart schools={r.schools} />
             {r.schools.length === 0 ? (
               <p className="text-sm text-text-muted">{tr("مدرسه‌ای در حوزه دسترسی شما نیست.", "No schools are in your scope.")}</p>
             ) : (

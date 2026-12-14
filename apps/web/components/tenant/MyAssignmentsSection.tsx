@@ -35,7 +35,7 @@ export function MyAssignmentsSection({ tenantId }: { tenantId: string }) {
               {list.map((r) => (
                 <tr key={r.id}>
                   <td className={td}>
-                    <button type="button" className="text-accent underline" onClick={() => setOpenId(r.id)}>
+                    <button type="button" className="link" onClick={() => setOpenId(r.id)}>
                       {r.title}
                     </button>
                   </td>

@@ -69,7 +69,7 @@ export function Landing() {
       <main>
       <section className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-14 sm:py-20">
-          <p className="text-sm font-semibold text-accent">{tr("سامانه یکپارچه آموزش هوشمند", "One platform for smart schooling")}</p>
+          <p className="text-sm font-semibold text-primary">{tr("سامانه یکپارچه آموزش هوشمند", "One platform for smart schooling")}</p>
           <h1 className="max-w-3xl text-3xl leading-tight font-extrabold sm:text-5xl">
             {tr("مدرسه، کلاس زنده و هوش مصنوعی آموزشی، در یک سامانه امن", "Your school, live classes and educational AI in one secure platform")}
           </h1>
@@ -130,7 +130,7 @@ export function Landing() {
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-14">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2 id="pricing-title" className="text-2xl font-extrabold">{tr("پلن‌ها", "Plans")}</h2>
-            <Link href="/pricing" className="text-sm font-semibold text-accent underline">
+            <Link href="/pricing" className="text-sm font-semibold link">
               {tr("مقایسه کامل پلن‌ها", "Compare all plans")}
             </Link>
           </div>

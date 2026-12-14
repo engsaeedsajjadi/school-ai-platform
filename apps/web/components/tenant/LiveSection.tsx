@@ -99,7 +99,7 @@ function SchoolLive({ tenantId, schoolId, canManage }: { tenantId: string; schoo
               {rows.map((x) => (
                 <tr key={x.id}>
                   <td className={td}>
-                    <button type="button" className="text-accent underline" onClick={() => setOpenId(x.id)}>
+                    <button type="button" className="link" onClick={() => setOpenId(x.id)}>
                       {x.title}
                     </button>
                   </td>

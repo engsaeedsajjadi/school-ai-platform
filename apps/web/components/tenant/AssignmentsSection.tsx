@@ -53,7 +53,7 @@ export function FileButton({ tenantId, file, kind }: { tenantId: string; file: S
     <span className="inline-flex flex-col">
       <button
         type="button"
-        className="text-accent underline"
+        className="link"
         onClick={() => {
           setError(null);
           assessment.fileLink(tenantId, file.id, kind).then(
@@ -412,7 +412,7 @@ function AssignmentList({ assignments, onOpen }: { assignments: Load<Assignment[
             {list.map((a) => (
               <tr key={a.id}>
                 <td className={td}>
-                  <button type="button" className="text-accent underline" onClick={() => onOpen(a.id)}>
+                  <button type="button" className="link" onClick={() => onOpen(a.id)}>
                     {a.title}
                   </button>
                 </td>
@@ -546,7 +546,7 @@ function AssignmentDetail({
                 <tr key={r.submission_id ?? r.student_user_id ?? r.group_id ?? r.name}>
                   <td className={td}>
                     {r.submission_id ? (
-                      <button type="button" className="text-accent underline" onClick={() => setSubId(r.submission_id)}>
+                      <button type="button" className="link" onClick={() => setSubId(r.submission_id)}>
                         {r.name}
                       </button>
                     ) : (
@@ -872,7 +872,7 @@ function RubricsPanel({
                 {(canManage || r.created_by_user_id === myId) && !r.archived ? (
                   <button
                     type="button"
-                    className="text-xs text-accent underline"
+                    className="text-xs link"
                     onClick={() =>
                       void run(async () => {
                         if (r.in_use) await assessment.updateRubric(tenantId, schoolId, r.id, { archived: true });

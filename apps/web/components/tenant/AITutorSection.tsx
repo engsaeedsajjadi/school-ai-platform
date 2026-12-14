@@ -1,15 +1,24 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
+import { GraduationCap, MessageSquarePlus, Sparkles, UserRound } from "lucide-react";
 
 import { ApiError } from "@/lib/api";
 import { ai, TUTOR_MODES, type AIStatus, type Conversation, type ConversationDetail, type Message, type StatusReason, type TutorMode } from "@/lib/ai";
 import { formatJalaliDateTime } from "@/lib/date";
 import { tr } from "@/lib/i18n";
 
+import { EmptyState } from "../ds/feedback";
 import { Alert, Badge, Button, Card, Select } from "../ui";
+import { AIServiceStatus } from "./AIServiceStatus";
 import { ImageToText, ListenButton, useMediaStatus, VoiceInput } from "./AIMediaTools";
 import { errorText, Loading, useLoad, type Notice } from "./shared";
+
+/** The person's own message sits at the reading end, the tutor's at the start, like a chat. */
+const bubbleUser =
+  "max-w-[min(100%,40rem)] self-end rounded-[var(--radius-lg)] rounded-se-[var(--radius-sm)] bg-primary-soft p-3 text-sm text-text";
+const bubbleAssistant =
+  "max-w-[min(100%,46rem)] self-start rounded-[var(--radius-lg)] rounded-ss-[var(--radius-sm)] border border-border bg-surface p-3 text-sm shadow-[var(--shadow-card)]";
 
 const area = "min-h-24 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-base text-text";
 
@@ -56,15 +65,22 @@ export function reasonText(r: StatusReason): string {
 export function AITutorSection({ tenantId }: { tenantId: string }) {
   const [status] = useLoad<AIStatus>(useCallback(() => ai.status(tenantId), [tenantId]));
   return (
-    <Card id="ai-tutor" title={tr("معلم هوشمند", "AI tutor")}>
+    <Card id="ai-tutor" title={tr("معلم هوشمند", "AI tutor")} icon={<GraduationCap />}>
       <Loading state={status}>
-        {(s) =>
-          s.tutor_available ? (
-            <Tutor tenantId={tenantId} streaming={s.streaming === true} />
-          ) : (
-            <p className="text-sm text-text-muted">{s.reason ? reasonText(s.reason) : tr("معلم هوشمند در دسترس نیست.", "The AI tutor isn't available.")}</p>
-          )
-        }
+        {(s) => (
+          <div className="flex flex-col gap-4">
+            <AIServiceStatus status={s} available={s.tutor_available} />
+            {s.tutor_available ? (
+              <Tutor tenantId={tenantId} streaming={s.streaming === true} />
+            ) : (
+              <EmptyState
+                icon={<GraduationCap />}
+                title={tr("معلم هوشمند فعلاً بسته است", "The AI tutor is closed for now")}
+                description={s.reason ? reasonText(s.reason) : tr("معلم هوشمند در دسترس نیست.", "The AI tutor isn't available.")}
+              />
+            )}
+          </div>
+        )}
       </Loading>
     </Card>
   );
@@ -76,7 +92,8 @@ function Tutor({ tenantId, streaming }: { tenantId: string; streaming: boolean }
   return (
     <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
       <nav aria-label={tr("گفتگوهای من", "My conversations")} className="flex flex-col gap-2">
-        <Button variant={open === null ? "primary" : "ghost"} onClick={() => setOpen(null)}>
+        <Button variant={open === null ? "primary" : "secondary"} onClick={() => setOpen(null)}>
+          <MessageSquarePlus aria-hidden="true" className="size-4" />
           {tr("گفتگوی تازه", "New conversation")}
         </Button>
         <Loading state={list} empty={(d) => d.length === 0}>
@@ -87,7 +104,7 @@ function Tutor({ tenantId, streaming }: { tenantId: string; streaming: boolean }
                   <button
                     type="button"
                     aria-current={open === c.id ? "true" : undefined}
-                    className="w-full rounded-[var(--radius-md)] px-2 py-2 text-start hover:bg-surface-muted aria-[current=true]:bg-surface-muted aria-[current=true]:font-bold"
+                    className="w-full rounded-[var(--radius-md)] border-s-2 border-transparent px-2.5 py-2 text-start transition-colors hover:bg-surface-muted aria-[current=true]:border-primary aria-[current=true]:bg-primary-soft aria-[current=true]:font-bold"
                     onClick={() => setOpen(c.id)}
                   >
                     <span className="block truncate">{c.title}</span>
@@ -229,11 +246,9 @@ function Thread({
       {messages.length === 0 && pending === null ? null : (
         <ol aria-live="polite" className="flex flex-col gap-3">
           {messages.map((m) => (
-            <li
-              key={m.id}
-              className={`rounded-[var(--radius-md)] border border-border p-3 text-sm ${m.role === "user" ? "bg-surface-muted" : ""}`}
-            >
-              <p className="mb-1 text-xs text-text-muted">
+            <li key={m.id} className={m.role === "user" ? bubbleUser : bubbleAssistant}>
+              <p className="mb-1 flex items-center gap-1.5 text-xs text-text-muted">
+                {m.role === "user" ? <UserRound aria-hidden="true" className="size-3.5" /> : <Sparkles aria-hidden="true" className="size-3.5 text-primary" />}
                 {m.role === "user" ? tr("شما", "You") : tr("معلم هوشمند", "AI tutor")}
                 {m.role === "user" ? ` · ${modeLabel(m.mode)}` : null}
               </p>
@@ -265,15 +280,22 @@ function Thread({
           ))}
           {pending ? (
             <>
-              <li className="rounded-[var(--radius-md)] border border-border bg-surface-muted p-3 text-sm">
-                <p className="mb-1 text-xs text-text-muted">{`${tr("شما", "You")} · ${modeLabel(pending.mode)}`}</p>
+              <li className={bubbleUser}>
+                <p className="mb-1 flex items-center gap-1.5 text-xs text-text-muted">
+                  <UserRound aria-hidden="true" className="size-3.5" />
+                  {`${tr("شما", "You")} · ${modeLabel(pending.mode)}`}
+                </p>
                 <p className="whitespace-pre-wrap">{pending.question}</p>
               </li>
               {/* Not announced piece by piece: the finished answer replaces this item. */}
-              <li aria-busy="true" aria-live="off" className="rounded-[var(--radius-md)] border border-border p-3 text-sm">
-                <p className="mb-1 text-xs text-text-muted">{tr("معلم هوشمند", "AI tutor")}</p>
+              <li aria-busy="true" aria-live="off" className={bubbleAssistant}>
+                <p className="mb-1 flex items-center gap-1.5 text-xs text-text-muted">
+                  <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
+                  {tr("معلم هوشمند", "AI tutor")}
+                </p>
                 <p className="whitespace-pre-wrap" data-testid="tutor-streaming">
                   {pending.answer || tr("در حال نوشتن پاسخ…", "Writing the answer…")}
+                  <span aria-hidden="true" className="typing-caret" />
                 </p>
               </li>
             </>

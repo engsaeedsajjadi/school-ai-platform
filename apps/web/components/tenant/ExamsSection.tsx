@@ -269,12 +269,12 @@ function BankDetail({ tenantId, schoolId, bank, reload }: { tenantId: string; sc
                   <td className={td}>
                     {q.editable ? (
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" className="text-accent underline" onClick={() => setEditing(q)}>
+                        <button type="button" className="link" onClick={() => setEditing(q)}>
                           {tr("ویرایش", "Edit")}
                         </button>
                         <button
                           type="button"
-                          className="text-accent underline"
+                          className="link"
                           onClick={() => void run(async () => {
                             await exams.updateQuestion(tenantId, schoolId, bank.id, q.id, { archived: !q.archived, row_version: q.row_version });
                             refresh();
@@ -460,7 +460,7 @@ function ExamList({ exams: state, onOpen }: { exams: Load<Exam[]>; onOpen: (id: 
             {list.map((x) => (
               <tr key={x.id}>
                 <td className={td}>
-                  <button type="button" className="text-accent underline" onClick={() => onOpen(x.id)}>
+                  <button type="button" className="link" onClick={() => onOpen(x.id)}>
                     {x.title}
                   </button>
                   {x.high_stakes ? <span className="ms-2 text-xs text-danger">{tr("مهم", "important")}</span> : null}

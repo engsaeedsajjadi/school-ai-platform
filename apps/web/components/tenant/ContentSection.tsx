@@ -48,7 +48,7 @@ export function ContentSection({ tenantId, schools, canManage }: { tenantId: str
     <Card
       title={tr("محتوای آموزشی", "Learning content")}
       actions={
-        <a href={`/learn?tenant=${encodeURIComponent(tenantId)}`} className="text-sm text-accent underline">
+        <a href={`/learn?tenant=${encodeURIComponent(tenantId)}`} className="text-sm link">
           {tr("نمای یادگیرنده", "Learner view")}
         </a>
       }
@@ -326,7 +326,7 @@ function ContentList({ contents, onOpen }: { contents: Load<Content[]>; onOpen: 
             {list.map((c) => (
               <tr key={c.id}>
                 <td className={td}>
-                  <button type="button" className="text-accent underline" onClick={() => onOpen(c.id)}>
+                  <button type="button" className="link" onClick={() => onOpen(c.id)}>
                     {c.title}
                   </button>
                 </td>
@@ -470,7 +470,7 @@ function ContentDetail({
                       ) : content.editable ? (
                         <button
                           type="button"
-                          className="text-xs text-accent underline"
+                          className="text-xs link"
                           onClick={() => void patch({ current_version_id: v.id }, tr("نسخه جاری تغییر کرد.", "Current version changed."))}
                         >
                           {tr(`بازگشت به نسخه ${toPersianDigits(v.version)}`, `Go back to version ${v.version}`)}

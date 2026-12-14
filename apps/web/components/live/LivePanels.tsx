@@ -98,11 +98,11 @@ export function ChatPanel({
             </p>
             {canModerate && !m.hidden ? (
               <div className="flex gap-3 text-xs">
-                <button type="button" className="text-accent underline" onClick={() => onHide(m.id)}>
+                <button type="button" className="link" onClick={() => onHide(m.id)}>
                   {tr("پنهان کردن", "Hide")}
                 </button>
                 {m.kind === "question" && !m.answered_at ? (
-                  <button type="button" className="text-accent underline" onClick={() => onAnswered(m.id)}>
+                  <button type="button" className="link" onClick={() => onAnswered(m.id)}>
                     {tr("پاسخ داده شد", "Mark answered")}
                   </button>
                 ) : null}
@@ -313,7 +313,7 @@ export function HandsPanel({
             <li key={h.participant_id} className="flex items-center justify-between gap-2">
               <span>{h.display_name}</span>
               {canModerate ? (
-                <button type="button" className="text-accent underline" onClick={() => onLower(h.participant_id)}>
+                <button type="button" className="link" onClick={() => onLower(h.participant_id)}>
                   {tr("پایین آوردن", "Lower")}
                 </button>
               ) : null}
@@ -357,7 +357,7 @@ export function ParticipantsPanel({
               )}
               {p.role === "student" && p.connected && p.id !== myId ? (
                 <>
-                  <button type="button" className="text-accent underline" onClick={() => onMute(p)}>
+                  <button type="button" className="link" onClick={() => onMute(p)}>
                     {tr("بی‌صدا", "Mute")}
                   </button>
                   <button type="button" className="text-danger underline" onClick={() => onRemove(p)}>

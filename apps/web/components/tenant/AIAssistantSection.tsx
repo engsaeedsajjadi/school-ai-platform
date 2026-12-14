@@ -1,5 +1,6 @@
 "use client";
 
+import { WandSparkles } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { ai, DRAFT_KINDS, EXAM_KINDS, type AIStatus, type Draft, type DraftKind, type DraftQuestionKind, type KnowledgeRow } from "@/lib/ai";
@@ -8,7 +9,9 @@ import { formatJalaliDateTime } from "@/lib/date";
 import { tr } from "@/lib/i18n";
 import { contentKindLabels, messageFor, questionKindLabels } from "@/lib/messages";
 
+import { EmptyState } from "../ds/feedback";
 import { Alert, Badge, Button, Card, Field, Select } from "../ui";
+import { AIServiceStatus } from "./AIServiceStatus";
 import { Section, useSubmit } from "./AcademicsSection";
 import { num } from "./AssignmentsSection";
 import { reasonText } from "./AITutorSection";
@@ -71,17 +74,25 @@ export function AIAssistantSection({ tenantId, schools, canManageContent }: { te
   const [schoolId, setSchoolId] = useState("");
   const selected = schools.find((s) => s.id === schoolId) ?? schools[0];
   return (
-    <Card id="ai-assistant" title={tr("دستیار هوشمند معلم", "Teacher's AI assistant")}>
+    <Card id="ai-assistant" title={tr("دستیار هوشمند معلم", "Teacher's AI assistant")} icon={<WandSparkles />}>
       <Loading state={status}>
         {(s) =>
           !s.assistant_available ? (
-            <p className="text-sm text-text-muted">
-              {s.reason === "disabled" || s.reason === "not_configured" ? reasonText(s.reason) : tr("دستیار هوشمند در دسترس نیست.", "The AI assistant isn't available.")}
-            </p>
+            <div className="flex flex-col gap-4">
+              <AIServiceStatus status={s} available={false} />
+              <EmptyState
+                icon={<WandSparkles />}
+                title={tr("دستیار هوشمند فعلاً بسته است", "The AI assistant is closed for now")}
+                description={
+                  s.reason === "disabled" || s.reason === "not_configured" ? reasonText(s.reason) : tr("دستیار هوشمند در دسترس نیست.", "The AI assistant isn't available.")
+                }
+              />
+            </div>
           ) : schools.length === 0 ? (
             <p className="text-sm text-text-muted">{tr("هنوز مدرسه‌ای در دسترس شما نیست.", "No school is available to you yet.")}</p>
           ) : (
             <div className="flex flex-col gap-6">
+              <AIServiceStatus status={s} available showProviders />
               <p className="text-xs text-text-muted">
                 {tr(
                   "هر چه دستیار می‌نویسد پیش‌نویس است و تا شما آن را بررسی و تأیید نکنید به دانش‌آموزان نمی‌رسد. نام و شناسه دانش‌آموزان برای مدل فرستاده نمی‌شود.",

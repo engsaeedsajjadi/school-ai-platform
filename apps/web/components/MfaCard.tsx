@@ -113,7 +113,7 @@ export function MfaCard({ user, onUserChange }: { user: User; onUserChange: (u: 
                   <code dir="ltr" className="mt-1 block rounded bg-surface-muted px-2 py-1 font-mono text-text select-all">
                     {groupSecret(step.setup.secret)}
                   </code>
-                  <a dir="ltr" href={step.setup.otpauth_uri} className="mt-1 inline-block text-accent underline">
+                  <a dir="ltr" href={step.setup.otpauth_uri} className="mt-1 inline-block link">
                     {tr("باز کردن در برنامه (روی گوشی)", "Open in the app (on your phone)")}
                   </a>
                 </li>

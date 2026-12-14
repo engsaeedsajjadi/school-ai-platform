@@ -168,3 +168,37 @@ describe("overview per role", () => {
     expect(container.textContent).toBe("");
   });
 });
+
+describe("students per school chart", () => {
+  it("draws one bar per school from the report, largest first, with the count as text", async () => {
+    const { SchoolStudentsChart } = await import("@/components/tenant/ReportsSection");
+    const counts = (students: number) => ({
+      students,
+      teachers: 0,
+      classrooms: 0,
+      enrollments: 0,
+      unenrolled_students: 0,
+      classrooms_without_teacher: 0,
+      guardians_verified: 0,
+      guardians_pending: 0,
+    });
+    const { container } = render(
+      <SchoolStudentsChart
+        schools={[
+          { school_id: "a", name: "مدرسه الف", code: "a", region_id: null, has_active_year: true, counts: counts(12) },
+          { school_id: "b", name: "مدرسه ب", code: "b", region_id: null, has_active_year: true, counts: counts(40) },
+        ]}
+      />,
+    );
+    const items = screen.getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["مدرسه ب۴۰", "مدرسه الف۱۲"]);
+    const result = await axe.run(container);
+    expect(result.violations).toEqual([]);
+  });
+
+  it("draws nothing for a single school", async () => {
+    const { SchoolStudentsChart } = await import("@/components/tenant/ReportsSection");
+    const { container } = render(<SchoolStudentsChart schools={[]} />);
+    expect(container.textContent).toBe("");
+  });
+});

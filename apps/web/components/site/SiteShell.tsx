@@ -79,7 +79,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
 export function PageHeading({ eyebrow, title, lead }: { eyebrow?: string; title: string; lead?: string }) {
   return (
     <div className="flex flex-col gap-2">
-      {eyebrow ? <p className="text-sm font-semibold text-accent">{eyebrow}</p> : null}
+      {eyebrow ? <p className="text-sm font-semibold text-primary">{eyebrow}</p> : null}
       <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>
       {lead ? <p className="max-w-2xl text-text-muted">{lead}</p> : null}
     </div>
