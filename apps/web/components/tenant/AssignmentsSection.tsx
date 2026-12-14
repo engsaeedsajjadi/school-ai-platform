@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateTimeField } from "@/components/JalaliDate";
 import { useAuth } from "@/components/AuthProvider";
 import {
   academics,
@@ -266,14 +267,14 @@ function AssignmentForm({
           <option value="class">{tr("همه کلاس", "The whole class")}</option>
           <option value="selected">{tr("دانش‌آموزان انتخابی", "Chosen students")}</option>
         </Select>
-        <Field id="hw-due" type="datetime-local" label={tr("مهلت تحویل", "Due")} value={d.due_at} error={errors.due_at} onChange={(e) => set({ due_at: e.target.value })} />
+        <JalaliDateTimeField id="hw-due" label={tr("مهلت تحویل", "Due")} value={d.due_at} error={errors.due_at} onChange={(v) => set({ due_at: v })} />
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={d.accept_late} onChange={(e) => set({ accept_late: e.target.checked, late_until: e.target.checked ? d.late_until : "" })} />
             {tr("ارسال با تأخیر پذیرفته شود", "Accept late work")}
           </label>
           {d.accept_late ? (
-            <Field id="hw-late" type="datetime-local" label={tr("پذیرش با تأخیر تا (خالی: تا بسته شدن)", "Late work until (empty: until closed)")} value={d.late_until} error={errors.late_until} onChange={(e) => set({ late_until: e.target.value })} />
+            <JalaliDateTimeField id="hw-late" label={tr("پذیرش با تأخیر تا (خالی: تا بسته شدن)", "Late work until (empty: until closed)")} value={d.late_until} error={errors.late_until} onChange={(v) => set({ late_until: v })} />
           ) : null}
         </div>
         <Select id="hw-rubric" label={tr("روبریک (اختیاری)", "Rubric (optional)")} value={d.rubric_id} onChange={(e) => set({ rubric_id: e.target.value })}>
@@ -804,7 +805,7 @@ function ReturnForm({ tenantId, schoolId, assignmentId, submissionId, onDone }: 
       <h5 className="text-sm font-bold">{tr("برگرداندن برای اصلاح", "Return for correction")}</h5>
       <Field id="return-note" label={tr("چه چیزی اصلاح شود", "What to correct")} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="max-w-xs">
-        <Field id="return-until" type="datetime-local" label={tr("مهلت ارسال دوباره (اختیاری)", "Resend by (optional)")} value={until} onChange={(e) => setUntil(e.target.value)} />
+        <JalaliDateTimeField id="return-until" label={tr("مهلت ارسال دوباره (اختیاری)", "Resend by (optional)")} value={until} onChange={(v) => setUntil(v)} />
       </div>
       <div>
         <Button type="submit" variant="ghost" busy={busy} disabled={!note.trim()}>

@@ -28,7 +28,7 @@ export type Translator = {
   rtl: boolean;
   t: (fa: string, en: string) => string;
   num: (n: string | number) => string;
-  /** A date and time in the school's calendar: Solar Hijri for fa, Gregorian for en. */
+  /** A date and time in the school's calendar, Solar Hijri in both languages (D-111). */
   dateTime: (iso: string) => string;
   date: (iso: string) => string;
   time: (iso: string) => string;
@@ -37,7 +37,7 @@ export type Translator = {
 };
 
 export function translator(lang: Lang, timeZone?: string): Translator {
-  const locale = lang === "fa" ? "fa-IR-u-ca-persian-nu-arabext" : "en-GB";
+  const locale = lang === "fa" ? "fa-IR-u-ca-persian-nu-arabext" : "en-GB-u-ca-persian-nu-latn";
   const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone, ...opts });
   const dt = fmt({ dateStyle: "medium", timeStyle: "short" });
   const d = fmt({ dateStyle: "medium" });

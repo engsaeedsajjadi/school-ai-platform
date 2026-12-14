@@ -216,7 +216,9 @@ describe("teacher live classes", () => {
 
     fireEvent.change(assignment, { target: { value: "ta1" } });
     fireEvent.change(screen.getByLabelText("عنوان"), { target: { value: "مرور فصل ۲" } });
-    fireEvent.change(screen.getByLabelText("زمان شروع"), { target: { value: "2026-12-20T10:00" } });
+    // Jalali entry (D-111): 29 Azar 1405 is 20 December 2026.
+    fireEvent.change(screen.getByLabelText("زمان شروع"), { target: { value: "۱۴۰۵/۰۹/۲۹" } });
+    fireEvent.change(screen.getByLabelText("ساعت"), { target: { value: "۱۰:۰۰" } });
     fireEvent.change(screen.getByLabelText("مدت (دقیقه)"), { target: { value: "60" } });
     fireEvent.click(screen.getByLabelText("ضبط با رضایت شرکت‌کنندگان مجاز باشد"));
     fireEvent.click(screen.getByRole("button", { name: "برنامه‌ریزی" }));
