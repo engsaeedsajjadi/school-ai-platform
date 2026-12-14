@@ -14,7 +14,10 @@ Tutor / Drafts / Essay ──▶ gateway.complete ──▶ سیاست tenant، 
 
 | متغیر | پیش‌فرض | توضیح |
 |---|---|---|
-| `SCHOOL_AI_<SLOT>_KIND` | — (خاموش) | `openai` (هر API سازگار با OpenAI: Ollama، vLLM، llama.cpp، LocalAI، gateway ابری) یا `anthropic` (Claude با SDK رسمی؛ فقط برای chat). |
+| `SCHOOL_AI_<SLOT>_KIND` | — (خاموش) | `openai` (هر API سازگار با OpenAI: Ollama، vLLM، llama.cpp، LocalAI، gateway ابری)، `anthropic` (Claude با SDK رسمی؛ فقط برای chat) یا `gemini` (Google Gemini؛ پایین‌تر را ببینید). |
+| `GEMINI_API_KEY` (یا `SCHOOL_GEMINI_API_KEY`) | — | **secret**. کلید Gemini از Google AI Studio. اگر تنظیم شود و هیچ `SCHOOL_AI_<SLOT>_KIND` تنظیم نشده باشد، هر سه جا Gemini می‌شوند (D-110). |
+| `SCHOOL_GEMINI_CHAT_MODEL`، `SCHOOL_GEMINI_FALLBACK_MODEL`، `SCHOOL_GEMINI_EMBEDDING_MODEL` | `gemini-3.8-flash`، `gemini-3.5-flash-lite`، `gemini-embedding-001` | مدل هر جا وقتی kind آن `gemini` است و `SCHOOL_AI_<SLOT>_MODEL` خالی است. |
+| `SCHOOL_GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | endpoint سازگار با OpenAI گوگل. فقط برای relay یا proxy خودتان تغییر دهید. |
 | `SCHOOL_AI_<SLOT>_BASE_URL` | — | برای `openai` لازم است، مثلاً `http://ollama:11434/v1`. |
 | `SCHOOL_AI_<SLOT>_API_KEY` | — | **secret**. برای `anthropic` لازم است؛ برای سرور محلی بدون کلید خالی بماند. |
 | `SCHOOL_AI_<SLOT>_MODEL` | — | نام مدل نزد همان provider (لازم). |
@@ -53,6 +56,30 @@ SCHOOL_AI_EMBEDDING_EXTERNAL=false
 SCHOOL_AI_TIMEOUT_SECONDS=120
 ```
 `scripts/ci-start-ollama.sh` همین را برای CI با دو مدل کوچک انجام می‌دهد. مدل 0.5B فقط برای آزمون مسیر است، نه برای کلاس واقعی.
+
+### Google Gemini با API رایگان (D-110)
+۱. در [Google AI Studio](https://aistudio.google.com/apikey) یک کلید API بسازید. سطح رایگان کارت بانکی نمی‌خواهد.
+۲. فقط همین را در secret manager یا فایل env سرور بگذارید (هرگز در مخزن):
+```env
+GEMINI_API_KEY=   # فقط در secret manager
+```
+با همین یک متغیر، chat اصلی `gemini-3.8-flash`، fallback `gemini-3.5-flash-lite` و embedding `gemini-embedding-001` می‌شود. هر جا را می‌توان جدا عوض کرد، مثلاً یک مدل محلی Ollama به‌عنوان primary و Gemini فقط برای fallback:
+```env
+SCHOOL_AI_PRIMARY_KIND=openai
+SCHOOL_AI_PRIMARY_BASE_URL=http://127.0.0.1:11434/v1
+SCHOOL_AI_PRIMARY_MODEL=qwen2.5:7b
+SCHOOL_AI_PRIMARY_EXTERNAL=false
+SCHOOL_AI_FALLBACK_KIND=gemini
+GEMINI_API_KEY=
+```
+۳. مدیر سازمان در «تنظیمات هوش مصنوعی» گزینه «provider بیرونی» را روشن کند. Gemini همیشه provider بیرونی است (`EXTERNAL` آن نادیده گرفته می‌شود)؛ تا این گزینه روشن نشود هیچ متنی به گوگل نمی‌رود و پیش از ارسال داده فردی حذف می‌شود.
+
+نکته‌ها:
+- **سطح رایگان** سقف درخواست در دقیقه و در روز دارد که گوگل برای هر مدل تعیین می‌کند و تغییر می‌دهد؛ مقدار روز را در [صفحه rate limit در AI Studio](https://aistudio.google.com/rate-limit) ببینید. پاسخ ۴۲۹ گوگل خطای گذرا است و gateway به fallback می‌رود؛ برای همین fallback یک مدل سبک‌تر با سهمیه جداست. هزینه ledger با قیمت `0` ثبت می‌شود؛ اگر به سطح پولی رفتید، `SCHOOL_AI_<SLOT>_PRICE_*` را از صفحه قیمت گوگل پر کنید.
+- طبق شرایط گوگل، داده سطح رایگان ممکن است برای بهبود محصولات گوگل استفاده شود. برای داده مدرسه این را با مسئول حریم خصوصی بسنجید؛ سطح پولی این استفاده را ندارد.
+- **دسترسی از ایران:** API گوگل درخواست‌های IP ایران را نمی‌پذیرد (پاسخ ۴۰۰ یا ۴۰۳ که به `auth_failed` یا `http_400` تبدیل می‌شود). سرور API باید بیرون از ایران باشد، یا خروجی آن از proxy بگذرد: adapter متغیرهای استاندارد `HTTPS_PROXY` و `NO_PROXY` را رعایت می‌کند. `SCHOOL_GEMINI_BASE_URL` را فقط به relay‌ای بدهید که خودتان اداره می‌کنید، چون کلید به آن فرستاده می‌شود.
+- مدل‌های thinking گوگل بخشی از `SCHOOL_AI_MAX_OUTPUT_TOKENS` را برای استدلال مصرف می‌کنند؛ مقدار پیش‌فرض ۴۰۹۶ کافی است.
+- STT و TTS هنوز از Gemini استفاده نمی‌کنند (endpointهای `/audio/*` در لایه سازگار گوگل نیستند).
 
 ### Claude به‌عنوان fallback (یا primary)
 ```env
