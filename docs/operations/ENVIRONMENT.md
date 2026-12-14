@@ -155,8 +155,11 @@
 
 | متغیر | پیش‌فرض | توضیح |
 |---|---|---|
-| `SCHOOL_AI_PRIMARY_KIND`، `SCHOOL_AI_FALLBACK_KIND` | — | `openai` (هر API سازگار) یا `anthropic`. خالی یعنی AI خاموش. |
-| `SCHOOL_AI_EMBEDDING_KIND` | — | `openai` یا خالی. |
+| `SCHOOL_AI_PRIMARY_KIND`، `SCHOOL_AI_FALLBACK_KIND` | — | `openai` (هر API سازگار)، `anthropic` یا `gemini`. خالی یعنی AI خاموش، مگر کلید Gemini داده شود. |
+| `SCHOOL_AI_EMBEDDING_KIND` | — | `openai`، `gemini` یا خالی. |
+| `SCHOOL_GEMINI_API_KEY` (یا `GEMINI_API_KEY`) | — | secret؛ کلید Google AI Studio. اگر داده شود و هیچ kind تنظیم نشده باشد، هر سه جایگاه Gemini می‌شوند (D-110). |
+| `SCHOOL_GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | endpoint سازگار با OpenAI. |
+| `SCHOOL_GEMINI_CHAT_MODEL`، `SCHOOL_GEMINI_FALLBACK_MODEL`، `SCHOOL_GEMINI_EMBEDDING_MODEL` | `gemini-3.8-flash`، `gemini-3.5-flash-lite`، `gemini-embedding-001` | مدل پیش‌فرض جایگاه‌های Gemini وقتی `SCHOOL_AI_*_MODEL` خالی است. |
 | `SCHOOL_AI_PRIMARY_BASE_URL`، `SCHOOL_AI_FALLBACK_BASE_URL`، `SCHOOL_AI_EMBEDDING_BASE_URL` | — | برای `openai` الزامی. |
 | `SCHOOL_AI_PRIMARY_API_KEY`، `SCHOOL_AI_FALLBACK_API_KEY`، `SCHOOL_AI_EMBEDDING_API_KEY` | — | secret؛ برای `anthropic` الزامی. |
 | `SCHOOL_AI_PRIMARY_MODEL`، `SCHOOL_AI_FALLBACK_MODEL`، `SCHOOL_AI_EMBEDDING_MODEL` | — | با kind الزامی. |
