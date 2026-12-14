@@ -49,7 +49,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DELETE FROM import_batches WHERE kind = 'school_setup'")
-    op.drop_constraint(op.f("uq_import_rows_batch_id_sheet_row_number"), "import_rows", type_="unique")
+    op.drop_constraint(
+        op.f("uq_import_rows_batch_id_sheet_row_number"), "import_rows", type_="unique"
+    )
     op.create_unique_constraint(
         op.f("uq_import_rows_batch_id_row_number"), "import_rows", ["batch_id", "row_number"]
     )
