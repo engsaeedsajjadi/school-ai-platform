@@ -1,4 +1,5 @@
-"""Bulk import of students and teachers from an Excel file (phase 3b, ADR-0012).
+"""Bulk import from Excel: students or teachers (phase 3b, ADR-0012), or a whole school's data
+in one workbook (D-112, setup.py).
 
 Upload (request) -> validate (worker) -> review (request) -> commit (worker) -> temporary
 passwords downloaded once by the uploader (request). Every step stays inside one tenant and
@@ -28,6 +29,7 @@ from school_api.core.security import hash_password
 from school_api.modules.audit import service as audit
 from school_api.modules.identity.models import User
 from school_api.modules.identity.service import normalize_email
+from school_api.modules.imports import setup
 from school_api.modules.imports.models import IMPORT_ROLE, ImportBatch, ImportRow
 from school_api.modules.jobs import service as jobs
 from school_api.modules.tenancy.deps import TenantAccess
@@ -127,7 +129,9 @@ def parse_rows(data: bytes) -> list[tuple[int, dict[str, str]]]:
         wb.close()
 
 
-def template_workbook(kind: str) -> bytes:
+def template_workbook(kind: str, *, sample: bool = False) -> bytes:
+    if kind == "school_setup":
+        return setup.template(sample=sample)
     wb = openpyxl.Workbook()
     ws = wb.active
     assert ws is not None  # noqa: S101  # a new workbook has one sheet
@@ -144,10 +148,20 @@ def template_workbook(kind: str) -> bytes:
 # --- Requests -------------------------------------------------------------------------------
 
 
-def _check_can_import(db: Session, access: TenantAccess, kind: str, school_id: uuid.UUID) -> None:
+def _check_can_import(
+    db: Session, access: TenantAccess, kind: str, school_id: uuid.UUID
+) -> list[str] | None:
+    """Refuse an uploader who may not import this kind here. For a school setup workbook, the
+    sheets the uploader may write (at least one)."""
     get_school(db, access.tenant.id, school_id)  # 404 outside this tenant
+    if kind == "school_setup":
+        sheets = setup.allowed_sheets(access, school_id)
+        if not sheets:
+            raise forbidden()
+        return sheets
     if not access.can_grant(IMPORT_ROLE[kind], school_id):
         raise forbidden()
+    return None
 
 
 def _visible_batch(db: Session, access: TenantAccess, batch_id: uuid.UUID) -> ImportBatch:
@@ -170,7 +184,7 @@ def create_batch(
     file_name: str,
     data: bytes,
 ) -> ImportBatch:
-    _check_can_import(db, access, kind, school_id)
+    sheets = _check_can_import(db, access, kind, school_id)
     if len(data) > MAX_FILE_BYTES:
         raise AppError(413, "file_too_large", "The file is larger than 2 MB")
     if not data.startswith(b"PK"):
@@ -182,6 +196,7 @@ def create_batch(
         file_name=file_name[:255] or "import.xlsx",
         file_data=data,
         created_by_user_id=access.principal.user.id,
+        options={"sheets": sheets} if sheets is not None else None,
     )
     db.add(batch)
     db.flush()
@@ -222,7 +237,11 @@ def request_commit(
         .execution_options(populate_existing=True)
     )
     assert batch is not None  # noqa: S101  # just found
-    _check_can_import(db, access, batch.kind, batch.school_id)
+    sheets = _check_can_import(db, access, batch.kind, batch.school_id)
+    if sheets is not None:
+        # Rights taken away since the upload apply; rights added since do not widen it.
+        before = set((batch.options or {}).get("sheets", []))
+        batch.options = {**(batch.options or {}), "sheets": [k for k in sheets if k in before]}
     if batch.status != "validated":
         raise AppError(
             409, "conflict", "Only a validated import can be committed", {"field": "status"}
@@ -240,9 +259,9 @@ def _check_plan(db: Session, settings: Settings, batch: ImportBatch) -> None:
     """The plan's student or teacher limit, for the people this import would add."""
     from school_api.modules.billing import entitlements
 
-    role = IMPORT_ROLE[batch.kind]
+    role = IMPORT_ROLE.get(batch.kind)
     if role not in ("student", "teacher"):
-        return
+        return  # a school setup workbook checks the plan row by row
     emails = set(
         db.scalars(
             select(ImportRow.email).where(
@@ -330,6 +349,9 @@ def validate_batch(db: Session, payload: dict[str, Any]) -> None:
     if batch is None or batch.status != "validating" or batch.file_data is None:
         return  # already handled by an earlier attempt
     db.query(ImportRow).filter(ImportRow.batch_id == batch.id).delete()
+    if batch.kind == "school_setup":
+        _validate_setup(db, batch)
+        return
     try:
         parsed = parse_rows(batch.file_data)
     except FileRejectedError as rejected:
@@ -427,6 +449,9 @@ def commit_batch(db: Session, payload: dict[str, Any]) -> None:
     if batch is None or batch.status != "committing":
         return
     settings = get_settings()
+    if batch.kind == "school_setup":
+        _commit_setup(db, settings, batch)
+        return
     role = IMPORT_ROLE[batch.kind]
     rows = db.scalars(
         select(ImportRow)
@@ -508,6 +533,142 @@ def commit_batch(db: Session, payload: dict[str, Any]) -> None:
         target_type="import_batch",
         target_id=batch.id,
         details={"kind": batch.kind, "created": created, "linked": linked},
+    )
+
+
+# --- School setup workbook (D-112) -----------------------------------------------------------
+
+
+def _setup_run(db: Session, batch: ImportBatch, *, dry_run: bool) -> setup.Run:
+    school = get_school(db, batch.tenant_id, batch.school_id)
+
+    def make_password() -> tuple[str, str]:
+        if dry_run:
+            return "", "!dry-run"  # never stored: the dry run is rolled back
+        password = _temporary_password()
+        return password, hash_password(password)
+
+    return setup.Run(
+        db=db,
+        school=school,
+        actor_id=batch.created_by_user_id,
+        dry_run=dry_run,
+        allowed=set((batch.options or {}).get("sheets", [])),
+        make_password=make_password,
+    )
+
+
+def _count(summary: dict[str, dict[str, int]], sheet: str, status: str) -> None:
+    per = summary.setdefault(sheet, {})
+    per[status] = per.get(status, 0) + 1
+
+
+def _validate_setup(db: Session, batch: ImportBatch) -> None:
+    """Dry run: import everything inside a savepoint, record each row's result, roll back."""
+    assert batch.file_data is not None  # noqa: S101 - checked by the caller
+    try:
+        _check_zip(batch.file_data)  # zip-bomb guard before openpyxl opens it
+        parsed = setup.parse_workbook(batch.file_data)
+    except (FileRejectedError, setup.FileProblemError) as problem:
+        batch.status, batch.error, batch.file_data = "invalid", problem.code, None
+        return
+    outer = db.begin_nested()
+    results = list(setup.apply(_setup_run(db, batch, dry_run=True), parsed))
+    outer.rollback()
+    summary: dict[str, dict[str, int]] = {}
+    valid = invalid = 0
+    for r in results:
+        _count(summary, r.row.sheet, r.status)
+        valid += r.status == "valid"
+        invalid += r.status == "invalid"
+        db.add(
+            ImportRow(
+                tenant_id=batch.tenant_id,
+                batch_id=batch.id,
+                sheet=r.row.sheet,
+                row_number=r.row.number,
+                display_name=r.label or None,
+                status=r.status,
+                issues=r.issues,
+                data=setup.preview_data(r.row),
+            )
+        )
+    batch.total_rows = len(results)
+    batch.valid_rows = valid
+    batch.invalid_rows = invalid
+    batch.summary = {"validation": summary}
+    batch.status = "validated" if valid > 0 else "invalid"
+    batch.error = None if valid > 0 else "no_valid_rows"
+
+
+def _commit_setup(db: Session, settings: Settings, batch: ImportBatch) -> None:
+    assert batch.file_data is not None  # noqa: S101 - kept until the commit
+    parsed = setup.parse_workbook(batch.file_data)
+    rows = {
+        (r.sheet, r.row_number): r
+        for r in db.scalars(select(ImportRow).where(ImportRow.batch_id == batch.id))
+    }
+    credentials: list[tuple[str, str, str, str]] = []
+    summary: dict[str, dict[str, int]] = {}
+    created = linked = 0
+    # Rows that failed validation are not tried again; the rest go through the same code.
+    todo = [p for p in parsed if (row := rows.get((p.sheet, p.number))) and row.status != "invalid"]
+    for result in setup.apply(_setup_run(db, batch, dry_run=False), todo):
+        row = rows[(result.row.sheet, result.row.number)]
+        row.status, row.issues = result.status, result.issues
+        _count(summary, result.row.sheet, result.status)
+        outcome = result.outcome
+        if outcome is None or outcome.user_id is None:
+            continue
+        row.user_id = outcome.user_id
+        if outcome.new_password:
+            created += 1
+            user = db.get(User, outcome.user_id)
+            assert user is not None  # noqa: S101
+            credentials.append(
+                (
+                    user.display_name,
+                    user.email,
+                    setup.ROLE_LABELS.get(outcome.role or "", ""),
+                    outcome.new_password,
+                )
+            )
+        else:
+            linked += 1
+    for row in rows.values():
+        row.data = None  # the cells were only for the preview
+        if row.status == "valid":  # validated but not reached (cannot happen; kept honest)
+            row.status = "invalid"
+            row.issues = [*row.issues, "not_imported"]
+    db.flush()
+    if credentials:
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["نام و نام خانوادگی", "ایمیل", "نقش", "رمز موقت"])
+        writer.writerows(credentials)
+        batch.credentials_enc = crypto.encrypt(settings, buf.getvalue(), f"import:{batch.id}")
+        batch.credentials_expires_at = datetime.now(UTC) + CREDENTIALS_TTL
+        jobs.enqueue(
+            db,
+            batch.tenant_id,
+            "import.purge_credentials",
+            {"batch_id": str(batch.id)},
+            run_after=batch.credentials_expires_at,
+        )
+    batch.summary = {**(batch.summary or {}), "commit": summary}
+    batch.created_accounts = created
+    batch.linked_accounts = linked
+    batch.status = "committed"
+    batch.file_data = None
+    audit.record(
+        db,
+        "import.committed",
+        "success",
+        actor_user_id=batch.created_by_user_id,
+        tenant_id=batch.tenant_id,
+        target_type="import_batch",
+        target_id=batch.id,
+        details={"kind": batch.kind, "created": created, "linked": linked, "sheets": summary},
     )
 
 

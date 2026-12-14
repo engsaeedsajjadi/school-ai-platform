@@ -1730,7 +1730,8 @@
           "kind": {
             "enum": [
               "students",
-              "teachers"
+              "teachers",
+              "school_setup"
             ],
             "title": "Kind",
             "type": "string"
@@ -7371,7 +7372,8 @@
           "kind": {
             "enum": [
               "students",
-              "teachers"
+              "teachers",
+              "school_setup"
             ],
             "title": "Kind",
             "type": "string"
@@ -7392,6 +7394,34 @@
             "title": "School Id",
             "type": "string"
           },
+          "sheets": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "years",
+                    "grades",
+                    "fields",
+                    "subjects",
+                    "classes",
+                    "courses",
+                    "teachers",
+                    "students",
+                    "guardians",
+                    "assignments",
+                    "timetable",
+                    "holidays"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheets"
+          },
           "status": {
             "enum": [
               "validating",
@@ -7403,6 +7433,26 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "additionalProperties": {
+                      "type": "integer"
+                    },
+                    "type": "object"
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "total_rows": {
             "title": "Total Rows",
@@ -7479,7 +7529,8 @@
           "kind": {
             "enum": [
               "students",
-              "teachers"
+              "teachers",
+              "school_setup"
             ],
             "title": "Kind",
             "type": "string"
@@ -7493,6 +7544,34 @@
             "title": "School Id",
             "type": "string"
           },
+          "sheets": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "years",
+                    "grades",
+                    "fields",
+                    "subjects",
+                    "classes",
+                    "courses",
+                    "teachers",
+                    "students",
+                    "guardians",
+                    "assignments",
+                    "timetable",
+                    "holidays"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheets"
+          },
           "status": {
             "enum": [
               "validating",
@@ -7504,6 +7583,26 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "additionalProperties": {
+                      "type": "integer"
+                    },
+                    "type": "object"
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "total_rows": {
             "title": "Total Rows",
@@ -7535,6 +7634,20 @@
       },
       "ImportRowOut": {
         "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -7578,6 +7691,31 @@
           "row_number": {
             "title": "Row Number",
             "type": "integer"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "enum": [
+                  "years",
+                  "grades",
+                  "fields",
+                  "subjects",
+                  "classes",
+                  "courses",
+                  "teachers",
+                  "students",
+                  "guardians",
+                  "assignments",
+                  "timetable",
+                  "holidays"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet"
           },
           "status": {
             "enum": [
@@ -31848,10 +31986,23 @@
             "schema": {
               "enum": [
                 "students",
-                "teachers"
+                "teachers",
+                "school_setup"
               ],
               "title": "Kind",
               "type": "string"
+            }
+          },
+          {
+            "description": "school_setup only: fill the sheets with a small example school",
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "school_setup only: fill the sheets with a small example school",
+              "title": "Sample",
+              "type": "boolean"
             }
           }
         ],

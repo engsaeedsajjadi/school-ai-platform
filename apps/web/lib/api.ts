@@ -127,7 +127,23 @@ export type PersonProfile = {
   can_edit: boolean;
 };
 
-export type ImportKind = "students" | "teachers";
+export type ImportKind = "students" | "teachers" | "school_setup";
+/** Sheets of the school setup workbook (D-112), in import order. */
+export const SETUP_SHEETS = [
+  "years",
+  "grades",
+  "fields",
+  "subjects",
+  "classes",
+  "courses",
+  "teachers",
+  "students",
+  "guardians",
+  "assignments",
+  "timetable",
+  "holidays",
+] as const;
+export type SetupSheet = (typeof SETUP_SHEETS)[number];
 export type ImportStatus = "validating" | "validated" | "invalid" | "committing" | "committed" | "failed";
 
 export type ImportBatch = {
@@ -145,15 +161,20 @@ export type ImportBatch = {
   credentials_available: boolean;
   created_by_me: boolean;
   created_at: string;
+  /** school_setup: sheets the uploader may write; row counts per sheet and status. */
+  sheets?: SetupSheet[] | null;
+  summary?: { validation?: Record<string, Record<string, number>>; commit?: Record<string, Record<string, number>> } | null;
 };
 
 export type ImportRow = {
+  sheet?: SetupSheet | null;
   row_number: number;
   display_name: string | null;
   email: string | null;
   phone: string | null;
   status: "valid" | "invalid" | "skipped" | "created" | "linked";
   issues: string[];
+  data?: Record<string, string> | null;
 };
 
 export type ImportBatchDetail = ImportBatch & { rows: ImportRow[] };
@@ -712,8 +733,8 @@ export const api = {
   },
   commitImport: (tenantId: string, id: string) =>
     request<ImportBatch>(`${t(tenantId)}/imports/${encodeURIComponent(id)}/commit`, { method: "POST" }),
-  importTemplate: (tenantId: string, kind: ImportKind) =>
-    requestFile(`${t(tenantId)}/imports/template?kind=${kind}`),
+  importTemplate: (tenantId: string, kind: ImportKind, sample = false) =>
+    requestFile(`${t(tenantId)}/imports/template?kind=${kind}${sample ? "&sample=true" : ""}`),
   takeImportCredentials: (tenantId: string, id: string) =>
     requestFile(`${t(tenantId)}/imports/${encodeURIComponent(id)}/credentials`, { method: "POST" }),
   listSupportGrants: (tenantId: string) => request<SupportGrant[]>(`${t(tenantId)}/support-grants`),
