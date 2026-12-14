@@ -3,8 +3,9 @@
 The engine talks to models only through `ChatProvider` and `EmbeddingProvider`. Two chat
 adapters ship: `OpenAICompatible` speaks the de-facto /chat/completions protocol that
 self-hosted servers (Ollama, vLLM, llama.cpp, LocalAI) and most gateways expose;
-`AnthropicClaude` uses the official Anthropic SDK. A new vendor is a new adapter, nothing
-else changes.
+`AnthropicClaude` uses the official Anthropic SDK. Google Gemini is served by
+`OpenAICompatible` through Google's OpenAI-compatible endpoint (D-110). A new vendor is a new
+adapter, nothing else changes.
 
 Every failure becomes a `ProviderError` with a short code and whether a retry elsewhere can
 help. Provider error bodies are never passed on: they can echo the request.

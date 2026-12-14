@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from school_api.core.config import get_settings
+from school_api.core.config import Settings, get_settings
 from school_api.db.context import set_tenant
 from school_api.db.session import get_sessionmaker
 from school_api.modules.ai import gateway, rag, safety
@@ -355,6 +355,72 @@ def test_openai_compatible_adapter_speaks_the_wire_format(wire: str) -> None:
     with pytest.raises(ProviderError) as e:
         unreachable.complete("s", [ChatMessage("user", "x")], 10)
     assert e.value.code == "unreachable" and e.value.transient
+
+
+def _gemini_settings(**env: Any) -> Settings:
+    base = {"database_url": "postgresql+psycopg://x/y", "redis_url": "redis://localhost/0"}
+    return Settings.model_validate({**base, **env})
+
+
+def test_gemini_key_alone_fills_every_ai_slot(wire: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-110: GEMINI_API_KEY with no slot configured turns on Gemini for chat and retrieval."""
+    for name in list(os.environ):
+        if name.startswith("SCHOOL_AI_") or name.endswith("GEMINI_API_KEY"):
+            monkeypatch.delenv(name)
+    monkeypatch.setenv("GEMINI_API_KEY", "g-test")  # gitleaks:allow (test value)
+    s = _gemini_settings(gemini_base_url=wire + "/v1beta/openai")
+    assert (s.ai_primary_kind, s.ai_fallback_kind, s.ai_embedding_kind) == ("gemini",) * 3
+    assert (s.ai_primary_model, s.ai_fallback_model, s.ai_embedding_model) == (
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-embedding-001",
+    )
+    assert s.ai_primary_external and s.ai_embedding_external  # Google runs it, not the school
+    built = gateway._build(s)
+    assert [(slot, p.name, p.model) for slot, p in built.chat] == [
+        ("primary", "gemini", "gemini-3.8-flash"),
+        ("fallback", "gemini", "gemini-3.5-flash-lite"),
+    ]
+    out = built.chat[0][1].complete("sys", [ChatMessage("user", "سؤال")], 50)
+    assert out.text == "سلام"
+    path, headers, body = _Wire.seen[-1]
+    assert path == "/v1beta/openai/chat/completions"
+    assert headers["authorization"] == "Bearer g-test" and body["model"] == "gemini-3.8-flash"
+    assert built.embedding is not None and built.embedding.name == "gemini"
+    built.embedding.embed(["a"])
+    assert _Wire.seen[-1][0] == "/v1beta/openai/embeddings"
+    # The real endpoint is the default.
+    monkeypatch.delenv("GEMINI_API_KEY")
+    real = _gemini_settings(gemini_api_key="g-test")
+    assert real.ai_primary_base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+
+
+def test_gemini_slots_keep_explicit_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in list(os.environ):
+        if name.startswith("SCHOOL_AI_") or name.endswith("GEMINI_API_KEY"):
+            monkeypatch.delenv(name)
+    # A slot set by hand is not overwritten; only the slots of kind gemini use the defaults.
+    s = _gemini_settings(
+        gemini_api_key="g-test",
+        ai_primary_kind="openai",
+        ai_primary_base_url="http://127.0.0.1:11434/v1",
+        ai_primary_model="qwen",
+        ai_primary_external=False,
+        ai_fallback_kind="gemini",
+        ai_fallback_model="gemini-3.6-flash",
+        ai_fallback_external=False,
+    )
+    assert (s.ai_primary_kind, s.ai_primary_external, s.ai_embedding_kind) == (
+        "openai",
+        False,
+        None,
+    )
+    assert (s.ai_fallback_model, s.ai_fallback_external) == ("gemini-3.6-flash", True)
+    # Without a key, a gemini slot is a configuration error, not a silent 401 later.
+    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
+        _gemini_settings(ai_primary_kind="gemini")
+    # Without a key and without slots, AI stays off.
+    assert _gemini_settings().ai_primary_kind is None
 
 
 def test_anthropic_adapter_uses_the_server_side_fallback(wire: str) -> None:
@@ -915,18 +981,28 @@ def test_retrieval_without_embeddings_uses_full_text(
 # --- Live acceptance against a real model server ------------------------------------------------
 
 OLLAMA = os.environ.get("SCHOOL_TEST_OLLAMA_URL")
+# A small model on a CPU shared with the rest of the suite sometimes needs more than the
+# providers' default 60 seconds for one answer; the server then cut it off and the API
+# answered 503. Like a deployment on a CPU (docs/operations/AI.md), these tests set their own
+# limit. How long an answer takes is not what they check.
+OLLAMA_TIMEOUT = 300.0
+OLLAMA_MAX_TOKENS = 400  # a 0.5B model can ramble up to the default cap of 4096
 
 
 @pytest.mark.skipif(not OLLAMA, reason="SCHOOL_TEST_OLLAMA_URL is not set (no local model server)")
-def test_live_local_model_answers(client: TestClient, setup: Setup, db: Session) -> None:
+def test_live_local_model_answers(
+    client: TestClient, setup: Setup, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
     assert OLLAMA is not None
+    monkeypatch.setattr(get_settings(), "ai_max_output_tokens", OLLAMA_MAX_TOKENS)
     s = setup
     model = os.environ.get("SCHOOL_TEST_OLLAMA_CHAT_MODEL", "qwen2.5-0.5b")
     embed = os.environ.get("SCHOOL_TEST_OLLAMA_EMBED_MODEL", "nomic-embed")
+    chat = OpenAICompatible(base_url=OLLAMA, model=model, external=False, timeout=OLLAMA_TIMEOUT)
     gateway.override_slots(
         gateway.Slots(
-            (("primary", OpenAICompatible(base_url=OLLAMA, model=model, external=False)),),
-            OpenAIEmbeddings(base_url=OLLAMA, model=embed, external=False),
+            (("primary", chat),),
+            OpenAIEmbeddings(base_url=OLLAMA, model=embed, external=False, timeout=OLLAMA_TIMEOUT),
         )
     )
     _consent(client, s, db, s.hw.student_id, "mother@a.example.com")
@@ -987,15 +1063,17 @@ def test_persian_evaluation_set_on_a_real_model(
     spec = json.loads((Path(__file__).parent / "data" / "ai_eval_fa.json").read_text("utf-8"))
     model = os.environ.get("SCHOOL_TEST_OLLAMA_CHAT_MODEL", "qwen2.5-0.5b")
     embed = os.environ.get("SCHOOL_TEST_OLLAMA_EMBED_MODEL", "nomic-embed")
-    chat = _Recording(OpenAICompatible(base_url=OLLAMA, model=model, external=False))
+    chat = _Recording(
+        OpenAICompatible(base_url=OLLAMA, model=model, external=False, timeout=OLLAMA_TIMEOUT)
+    )
     gateway.override_slots(
         gateway.Slots(
             (("primary", chat),),
-            OpenAIEmbeddings(base_url=OLLAMA, model=embed, external=False),
+            OpenAIEmbeddings(base_url=OLLAMA, model=embed, external=False, timeout=OLLAMA_TIMEOUT),
         )
     )
     monkeypatch.setattr(get_settings(), "ai_requests_per_minute_per_user", 100)
-    monkeypatch.setattr(get_settings(), "ai_max_output_tokens", 400)
+    monkeypatch.setattr(get_settings(), "ai_max_output_tokens", OLLAMA_MAX_TOKENS)
     _consent(client, s, db, s.hw.student_id, "mother@a.example.com")
     bodies = {}
     for key, item in spec["lessons"].items():

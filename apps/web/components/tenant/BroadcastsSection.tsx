@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateTimeField } from "@/components/JalaliDate";
 import { useAuth } from "@/components/AuthProvider";
 import { academics, type Classroom, type GradeLevel, type School, type TeacherAssignment } from "@/lib/api";
 import { formatJalaliDateTime, toPersianDigits } from "@/lib/date";
@@ -224,14 +225,13 @@ function SchoolBroadcasts({ tenantId, schoolId, canManage }: { tenantId: string;
           ) : null}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
-          <Field
+          <JalaliDateTimeField
             id="bc-later"
-            type="datetime-local"
+            
             label={tr("زمان ارسال (خالی: همین حالا)", "Send at (empty: now)")}
             value={d.later}
             error={errors.later}
-            onChange={(e) => set({ later: e.target.value })}
-          />
+            onChange={(v) => set({ later: v })} />
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" checked={d.urgent} onChange={(e) => set({ urgent: e.target.checked })} />
             {tr("فوری (در ساعات سکوت هم ارسال شود)", "Urgent (send even in quiet hours)")}

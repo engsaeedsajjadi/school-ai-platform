@@ -50,17 +50,21 @@ def _out(batch: ImportBatch, access: TenantAccess) -> ImportBatchOut:
         credentials_available=available and mine,
         created_by_me=mine,
         created_at=batch.created_at,
+        sheets=(batch.options or {}).get("sheets") if batch.kind == "school_setup" else None,
+        summary=batch.summary,
     )
 
 
 def _row(r: ImportRow) -> ImportRowOut:
     return ImportRowOut(
+        sheet=r.sheet,
         row_number=r.row_number,
         display_name=r.display_name,
         email=r.email,
         phone=r.phone,
         status=r.status,
         issues=[str(i) for i in r.issues],
+        data=r.data,
     )
 
 
@@ -71,11 +75,18 @@ def _row(r: ImportRow) -> ImportRowOut:
 )
 def template(
     kind: ImportKind = Query(),
+    sample: bool = Query(
+        default=False, description="school_setup only: fill the sheets with a small example school"
+    ),
     access: TenantAccess = Depends(MANAGE),
 ) -> Response:
-    name = "students-template.xlsx" if kind == "students" else "teachers-template.xlsx"
+    name = {
+        "students": "students-template.xlsx",
+        "teachers": "teachers-template.xlsx",
+        "school_setup": "school-setup-sample.xlsx" if sample else "school-setup-template.xlsx",
+    }[kind]
     return Response(
-        service.template_workbook(kind),
+        service.template_workbook(kind, sample=sample),
         media_type=service.XLSX_MEDIA_TYPE,
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )

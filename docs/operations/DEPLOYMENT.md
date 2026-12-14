@@ -20,7 +20,7 @@ export COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml 
 | `objectstore` | SeaweedFS (S3) | فایل‌ها (محتوا، تکلیف، ضبط) | پاسخ نقطه S3 |
 | `prometheus`، `alertmanager` | profile `monitoring` | پایش و هشدار، فقط روی 127.0.0.1 | Alertmanager: `/-/ready` |
 
-فقط `edge` پورتی روی شبکه باز می‌کند. کانتینرها read-only، بدون capability اضافه و با `no-new-privileges` اجرا می‌شوند و لاگ هر کدام به ۵ فایل ۲۰ مگابایتی محدود است.
+فقط `edge` پورتی روی شبکه باز می‌کند. PostgreSQL، Valkey و ذخیره‌ساز فایل فقط در شبکه داخلی `backend` (`internal: true`) هستند: نه به اینترنت راه دارند و نه edge و web به آن‌ها می‌رسند؛ فقط API، worker و migrate عضو آن‌اند. API فقط از نشانی ثابت کانتینر web (`WEB_IPV4`) به `X-Forwarded-For` اعتماد می‌کند، نه از کل بازه Docker (SEC-09، REM-018). کانتینرها read-only، بدون capability اضافه و با `no-new-privileges` اجرا می‌شوند و لاگ هر کدام به ۵ فایل ۲۰ مگابایتی محدود است.
 
 هر سرویس سقف حافظه (`mem_limit`) و سقف تعداد پردازه (`pids_limit`، پیش‌فرض ۱۰۲۴ با `PIDS_LIMIT`) دارد تا یک پردازه کنترل‌نشده کل میزبان را از کار نیندازد. سرویسی که از سقف بگذرد، Docker آن را می‌بندد و `restart: unless-stopped` آن را دوباره بالا می‌آورد. پیش‌فرض‌ها برای میزبان ۸ گیگابایتی‌اند و با متغیرهای `.env.production` عوض می‌شوند:
 
@@ -47,6 +47,16 @@ scripts/deploy.sh registry.example/school-api:1.4.0 registry.example/school-web:
 6. نسخه جدید را در `.deploy/current` ثبت می‌کند.
 
 اگر مرحله‌ای شکست بخورد، اسکریپت با خطا تمام می‌شود، وضعیت سرویس‌ها را چاپ می‌کند و فرمان بازگشت را نشان می‌دهد. پوشه `.deploy` و `backups` در Git نادیده گرفته می‌شوند؛ `backups` اطلاعات شخصی دارد و باید به جای امن منتقل شود ([BACKUP_RESTORE.md](BACKUP_RESTORE.md)).
+
+### ارتقای سروری که پیش از رمز Valkey نصب شده است
+
+از این نسخه compose بدون `VALKEY_PASSWORD` بالا نمی‌آید (SEC-14). پیش از اجرای `scripts/deploy.sh` یک بار:
+
+```bash
+printf 'VALKEY_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env.production
+```
+
+Valkey فقط محدودیت نرخ، cache و قفل‌ها را نگه می‌دارد، پس راه‌اندازی دوباره با رمز داده‌ای از دست نمی‌دهد. اگر `SCHOOL_REDIS_URL` را خودتان در `SCHOOL_APP_ENV_FILE` گذاشته‌اید، رمز را در آن هم بگذارید؛ API در production بدون رمز اجرا نمی‌شود.
 
 ## ۳. بازگشت به نسخه قبل (rollback)
 

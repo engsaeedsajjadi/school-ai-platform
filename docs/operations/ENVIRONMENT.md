@@ -17,9 +17,11 @@
 | `POSTGRES_USER`، `POSTGRES_PASSWORD`، `POSTGRES_DB` | — (الزامی) | مالک پایگاه داده (migrationها با این نقش). secret. هرگز به API داده نمی‌شود. |
 | `SCHOOL_APP_DB_USER` | `school_app` | نقش اجرای API و worker: NOSUPERUSER و NOBYPASSRLS؛ `deploy/postgres/init` آن را هنگام ساخت volume می‌سازد. |
 | `SCHOOL_APP_DB_PASSWORD` | — (الزامی) | رمز همان نقش. secret. |
+| `VALKEY_PASSWORD` | — (الزامی) | رمز Valkey (SEC-14). secret. فقط حرف و رقم و دست‌کم ۳۲ نویسه، چون در `SCHOOL_REDIS_URL` می‌آید: `openssl rand -hex 32`. compose آن را به Valkey (از ورودی استاندارد، نه خط فرمان) و به `SCHOOL_REDIS_URL` همه سرویس‌ها می‌دهد. |
 | `POSTGRES_MAX_CONNECTIONS` | `200` | فقط compose تولیدی. بیش از `(SCHOOL_API_WORKERS + 1) × (pool + overflow)` به‌علاوه جا برای migration و پشتیبان (PERFORMANCE.md). |
 | `SITE_ADDRESS` | — | نام میزبان عمومی برای گواهی TLS لبه (Caddy). |
 | `EDGE_BIND`، `EDGE_HTTP_PORT`، `EDGE_HTTPS_PORT` | `0.0.0.0`، `80`، `443` | جایی که لبه گوش می‌دهد (HTTPS روی TCP و UDP برای HTTP/3). |
+| `APP_SUBNET`، `APP_IP_RANGE`، `WEB_IPV4` | `172.31.250.0/24`، `172.31.250.0/25`، `172.31.250.200` | فقط compose تولیدی (SEC-09). شبکه اصلی compose، بخشی از آن که Docker خودکار به کانتینرها می‌دهد، و نشانی ثابت کانتینر web. API فقط از `WEB_IPV4` به `X-Forwarded-For` اعتماد می‌کند. `WEB_IPV4` باید درون `APP_SUBNET` و بیرون `APP_IP_RANGE` باشد؛ اگر این بازه روی میزبان به کار رفته، هر سه را با هم عوض کنید. |
 | `SCHOOL_API_IMAGE`، `SCHOOL_WEB_IMAGE` | `school-api:local`، `school-web:local` | imageها؛ rollback یعنی تغییر tag (DEPLOYMENT.md). |
 | `SCHOOL_APP_ENV_FILE` | `./deploy/env/app.env` | فایل تنظیمات اختیاری برنامه (LiveKit، AI، SMS، push، درگاه پرداخت). فقط `SCHOOL_*`/`LIVEKIT_*`. |
 | `PROMETHEUS_PORT`، `PROMETHEUS_RETENTION` | `9090` روی 127.0.0.1، `30d` | profile `monitoring`. |
@@ -42,7 +44,7 @@
 | `SCHOOL_ENVIRONMENT` | `development` | `production` | `development`، `test`، `staging` یا `production`. |
 | `SCHOOL_APP_VERSION` | `0.1.0` | | در health و متریک‌ها گزارش می‌شود. |
 | `SCHOOL_DATABASE_URL` | — (الزامی) | | `postgresql+psycopg://school_app:…@postgres:5432/school`. secret (رمز در آن است). |
-| `SCHOOL_REDIS_URL` | — (الزامی) | | Valkey/Redis برای سقف‌های نرخ، cache و قفل‌ها. |
+| `SCHOOL_REDIS_URL` | — (الزامی) | | Valkey/Redis برای سقف‌های نرخ، cache و قفل‌ها. در production باید رمز داشته باشد (`redis://:<رمز>@valkey:6379/0`) وگرنه برنامه اجرا نمی‌شود. secret. |
 | `SCHOOL_DB_POOL_SIZE` | `10` | | اتصال‌های ثابت pool هر پردازه. |
 | `SCHOOL_DB_MAX_OVERFLOW` | `10` | | اتصال اضافه در اوج. |
 | `SCHOOL_DB_POOL_RECYCLE_SECONDS` | `1800` | | پس از این مدت اتصال تازه می‌شود. |
@@ -118,6 +120,7 @@
 | `SCHOOL_LIVE_GUEST_REQUESTS_PER_HOUR` | `20` | | سقف درخواست ورود مهمان از هر IP در ساعت. |
 | `SCHOOL_LIVE_RECORDING_ENABLED` | `false` | | ضبط پیش‌فرض خاموش است و رضایت می‌خواهد. |
 | `SCHOOL_LIVE_RECORDING_RETENTION_DAYS` | `90` | | |
+| `SCHOOL_LIVE_RECORDING_SYNC_INTERVAL_SECONDS` | `60` | | worker هر این‌قدر ثانیه وضعیت ضبط‌های باز را از LiveKit می‌پرسد تا webhook گمشده ضبطی را باز نگذارد؛ `0` خاموش. |
 | `SCHOOL_LIVE_RECORDING_PURGE_INTERVAL_SECONDS` | `21600` | | worker هر این‌قدر ثانیه ضبط‌های گذشته از مهلت نگهداری را حذف می‌کند (اولین بار یک دقیقه پس از شروع)؛ `0` خاموش. |
 
 ## ۷. اعلان‌ها (NOTIFICATIONS.md)
@@ -152,8 +155,11 @@
 
 | متغیر | پیش‌فرض | توضیح |
 |---|---|---|
-| `SCHOOL_AI_PRIMARY_KIND`، `SCHOOL_AI_FALLBACK_KIND` | — | `openai` (هر API سازگار) یا `anthropic`. خالی یعنی AI خاموش. |
-| `SCHOOL_AI_EMBEDDING_KIND` | — | `openai` یا خالی. |
+| `SCHOOL_AI_PRIMARY_KIND`، `SCHOOL_AI_FALLBACK_KIND` | — | `openai` (هر API سازگار)، `anthropic` یا `gemini`. خالی یعنی AI خاموش، مگر کلید Gemini داده شود. |
+| `SCHOOL_AI_EMBEDDING_KIND` | — | `openai`، `gemini` یا خالی. |
+| `SCHOOL_GEMINI_API_KEY` (یا `GEMINI_API_KEY`) | — | secret؛ کلید Google AI Studio. اگر داده شود و هیچ kind تنظیم نشده باشد، هر سه جایگاه Gemini می‌شوند (D-110). |
+| `SCHOOL_GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | endpoint سازگار با OpenAI. |
+| `SCHOOL_GEMINI_CHAT_MODEL`، `SCHOOL_GEMINI_FALLBACK_MODEL`، `SCHOOL_GEMINI_EMBEDDING_MODEL` | `gemini-3.8-flash`، `gemini-3.5-flash-lite`، `gemini-embedding-001` | مدل پیش‌فرض جایگاه‌های Gemini وقتی `SCHOOL_AI_*_MODEL` خالی است. |
 | `SCHOOL_AI_PRIMARY_BASE_URL`، `SCHOOL_AI_FALLBACK_BASE_URL`، `SCHOOL_AI_EMBEDDING_BASE_URL` | — | برای `openai` الزامی. |
 | `SCHOOL_AI_PRIMARY_API_KEY`، `SCHOOL_AI_FALLBACK_API_KEY`، `SCHOOL_AI_EMBEDDING_API_KEY` | — | secret؛ برای `anthropic` الزامی. |
 | `SCHOOL_AI_PRIMARY_MODEL`، `SCHOOL_AI_FALLBACK_MODEL`، `SCHOOL_AI_EMBEDDING_MODEL` | — | با kind الزامی. |
@@ -166,7 +172,7 @@
 | `SCHOOL_AI_STREAM_ENABLED` | `true` | پاسخ جریانی دستیار (`POST /ai/tutor/stream`، REM-012)؛ با `false` آن مسیر ۴۰۴ می‌دهد و وب از `POST /ai/tutor` استفاده می‌کند |
 | `SCHOOL_AI_BREAKER_FAILURES`، `SCHOOL_AI_BREAKER_COOLDOWN_SECONDS` | `3`، `60` | قطع موقت provider ناسالم و رفتن به fallback. |
 | `SCHOOL_AI_CHUNK_CHARS`، `SCHOOL_AI_RETRIEVAL_TOP_K`، `SCHOOL_AI_INDEX_MAX_FILE_MB` | `1200`، `4`، `20` | RAG. |
-| `SCHOOL_AI_OCR_KIND` | — | `tesseract` برای خواندن متن تصویر روی همین سرور (REM-007). خالی یعنی خاموش. |
+| `SCHOOL_AI_OCR_KIND` | — | `tesseract` برای خواندن متن تصویر روی همین سرور (REM-007). خالی یعنی خاموش. **آزمایشی**: متن چاپی را می‌خواند، نه دست‌خط؛ کاربر باید متن را پیش از فرستادن بازبینی کند. |
 | `SCHOOL_AI_OCR_COMMAND`، `SCHOOL_AI_OCR_LANGUAGES` | `tesseract`، `fas+eng` | فرمان Tesseract و زبان‌ها (بسته‌های `tesseract-ocr-fas` و `tesseract-ocr-eng`). |
 | `SCHOOL_AI_STT_KIND` | — | `openai`: سرور سازگار با `/audio/transcriptions` (Whisper محلی مثل Speaches یا whisper.cpp، یا API بیرونی). |
 | `SCHOOL_AI_STT_BASE_URL`، `SCHOOL_AI_STT_MODEL`، `SCHOOL_AI_STT_EXTERNAL` | —، —، `true` | آدرس (با `/v1`)، مدل و بیرونی بودن. صدای دانش‌آموز هرگز به موتور بیرونی نمی‌رود. |

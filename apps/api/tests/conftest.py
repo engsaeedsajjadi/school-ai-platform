@@ -1,11 +1,13 @@
 """Integration tests run against real PostgreSQL and Redis (see docs/operations/LOCAL_SETUP.md)."""
 
 import os
+import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import psycopg
 import pytest
 from sqlalchemy.engine import make_url
 
@@ -42,6 +44,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from school_api.core.redis import get_redis
@@ -137,6 +140,20 @@ def _migrated_db() -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def _clean_state() -> Iterator[None]:
     yield
+    for attempt in range(5):
+        try:
+            _truncate_all()
+            break
+        except OperationalError as e:
+            # With a real media server, a last webhook may still be writing: PostgreSQL then
+            # ends one of the two, sometimes this one. Nothing was cleaned, so do it again.
+            if attempt == 4 or not isinstance(e.orig, psycopg.errors.DeadlockDetected):
+                raise
+            time.sleep(0.5)
+    get_redis().flushdb()
+
+
+def _truncate_all() -> None:
     with admin_engine.begin() as conn:
         # The append-only trigger is lifted only for test cleanup, by the table owner.
         append_only = (
@@ -152,7 +169,6 @@ def _clean_state() -> Iterator[None]:
         conn.execute(text(f"TRUNCATE {TABLES} CASCADE"))
         for table in append_only:
             conn.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER {table}_no_truncate"))
-    get_redis().flushdb()
 
 
 @pytest.fixture

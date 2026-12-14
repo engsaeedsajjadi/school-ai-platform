@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "./fixtures";
+import { fillJalaliDateTime } from "./jalali";
 
 // A real live class: the API issues LiveKit tokens, two browsers (teacher and student) send
 // fake camera/microphone media through a real LiveKit server, and the class state (chat,
@@ -139,7 +140,7 @@ test("live class: schedule, start, two people connected over LiveKit, interact, 
   const form = card.getByRole("region", { name: "برنامه‌ریزی کلاس زنده" });
   await form.getByLabel("کلاس و درس").selectOption({ index: 1 });
   await form.getByLabel("عنوان").fill("کلاس زنده فتوسنتز");
-  await form.getByLabel("زمان شروع").fill(now());
+  await fillJalaliDateTime(form, "زمان شروع", now());
   await form.getByLabel("مدت (دقیقه)").fill("60");
   await form.getByRole("button", { name: "برنامه‌ریزی" }).click();
   await expect(form.getByRole("status")).toContainText("برنامه‌ریزی شد");
@@ -171,6 +172,14 @@ test("live class: schedule, start, two people connected over LiveKit, interact, 
     .toBeGreaterThan(0);
   await expect(teacherTile.getByLabel("میکروفون روشن")).toBeVisible();
   await expect(page.getByRole("figure").filter({ hasText: "دانش‌آموز آزمایشی" })).toBeVisible({ timeout: 30_000 });
+  // The teacher turns the camera off and on again: the student gets the picture back.
+  await page.getByRole("button", { name: "خاموش کردن دوربین" }).click();
+  await expect(teacherTile.getByText("بدون تصویر")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "روشن کردن دوربین" }).click();
+  await expect(teacherTile.locator("video")).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(async () => teacherTile.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 30_000 })
+    .toBeGreaterThan(0);
   // The student has the microphone but not screen sharing (the teacher did not allow it).
   await expect(s.getByRole("button", { name: "اشتراک صفحه" })).toBeDisabled();
   await s.getByRole("button", { name: "روشن کردن میکروفون" }).click();
@@ -234,7 +243,7 @@ test("live class extras: private messages, shared files and an admitted guest (R
   const form = card.getByRole("region", { name: "برنامه‌ریزی کلاس زنده" });
   await form.getByLabel("کلاس و درس").selectOption({ index: 1 });
   await form.getByLabel("عنوان").fill("کلاس با مهمان");
-  await form.getByLabel("زمان شروع").fill(now());
+  await fillJalaliDateTime(form, "زمان شروع", now());
   await form.getByLabel("مدت (دقیقه)").fill("60");
   await form.getByRole("button", { name: "برنامه‌ریزی" }).click();
   await expect(form.getByRole("status")).toContainText("برنامه‌ریزی شد");
@@ -304,4 +313,123 @@ test("live class extras: private messages, shared files and an admitted guest (R
   await expect(page.getByText("این کلاس به پایان رسید.")).toBeVisible({ timeout: 15_000 });
   await g.context().close();
   await s.context().close();
+});
+
+test("live class recording: everyone's consent, record, stop, play the file, delete it", async ({ page, browser }, info) => {
+  test.skip(process.env.E2E_RECORDING !== "1", "E2E_RECORDING=1 (LiveKit Egress and object storage for the API) not set");
+  test.setTimeout(420_000);
+  const slug = `lr-${info.project.name}-${Date.now()}`;
+  const owner = `${slug}-owner@school.example.com`;
+  const teacher = `${slug}-teacher@school.example.com`;
+  const student = `${slug}-student@school.example.com`;
+  const parent = `${slug}-parent@school.example.com`;
+  const password = "e2e-member-password-123";
+  await setUpSchool(page, slug, owner, teacher, student, password);
+  const open = async (p: Page) => p.getByRole("link", { name: new RegExp(`فضای ${slug}`) }).click();
+
+  // The school links a guardian to the student.
+  await signIn(page, owner, password);
+  await open(page);
+  const members = page.getByRole("form", { name: "افزودن عضو" });
+  await members.getByLabel("نام و نام خانوادگی").fill("ولی آزمایشی");
+  await members.getByLabel("ایمیل عضو").fill(parent);
+  await members.getByLabel("نقش").selectOption("parent_guardian");
+  await members.getByLabel("رمز اولیه").fill(password);
+  await members.getByRole("button", { name: "افزودن عضو" }).click();
+  await expect(members.getByRole("status")).toContainText("ولی آزمایشی");
+  const guardians = page.getByRole("region", { name: "اولیا و دانش‌آموزان" });
+  const link = guardians.getByRole("form", { name: "ثبت رابطه ولی" });
+  await link.getByRole("combobox", { name: "ولی", exact: true }).selectOption({ label: `ولی آزمایشی (${parent})` });
+  await link.getByRole("combobox", { name: "دانش‌آموز", exact: true }).selectOption({ label: `دانش‌آموز آزمایشی (${student})` });
+  await link.getByLabel("نسبت").selectOption("father");
+  await link.getByRole("button", { name: "ثبت رابطه" }).click();
+  await guardians.getByLabel(/روش تأیید رابطه/).selectOption("school_records");
+  await guardians.getByRole("button", { name: /^تأیید رابطه/ }).click();
+  await expect(guardians.getByRole("table")).toContainText("تأییدشده");
+  await signOut(page);
+
+  // The teacher opens a class that may be recorded and agrees to it.
+  await signIn(page, teacher, password);
+  await open(page);
+  const tenantUrl = page.url();
+  const card = page.getByRole("region", { name: "کلاس‌های زنده" });
+  const form = card.getByRole("region", { name: "برنامه‌ریزی کلاس زنده" });
+  await form.getByLabel("کلاس و درس").selectOption({ index: 1 });
+  await form.getByLabel("عنوان").fill("کلاس ضبط‌شده");
+  await fillJalaliDateTime(form, "زمان شروع", now());
+  await form.getByLabel("مدت (دقیقه)").fill("60");
+  await form.getByLabel("ضبط با رضایت شرکت‌کنندگان مجاز باشد").check();
+  await form.getByRole("button", { name: "برنامه‌ریزی" }).click();
+  await expect(form.getByRole("status")).toContainText("برنامه‌ریزی شد");
+  await card.getByRole("link", { name: "شروع و ورود" }).click();
+  await page.getByRole("button", { name: "شروع کلاس و ورود" }).click();
+  await expect(page.getByText("به کلاس وصل هستید")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "روشن کردن میکروفون" }).click();
+  await page.getByRole("button", { name: "روشن کردن دوربین" }).click();
+  await expect(page.getByRole("button", { name: "خاموش کردن دوربین" })).toBeVisible();
+  await page.getByRole("region", { name: "رضایت ضبط" }).getByRole("button", { name: "موافقم" }).click();
+  await expect(page.getByRole("region", { name: "رضایت ضبط" })).toContainText("موافقت کرده‌اید");
+
+  // The class page, in a second tab: no recording without the guardian's consent.
+  const manage = await page.context().newPage();
+  await manage.goto(tenantUrl);
+  const live = manage.getByRole("region", { name: "کلاس‌های زنده" });
+  await live.getByRole("button", { name: "کلاس ضبط‌شده" }).click();
+  const start = live.getByRole("button", { name: "شروع ضبط" });
+  await expect(live.getByText(/برای همه دانش‌آموزان رضایت ضبط ثبت نشده است/)).toBeVisible();
+  await expect(start).toBeDisabled();
+
+  const p = await studentPage(browser, info.project.use.baseURL);
+  await signIn(p, parent, password);
+  await open(p);
+  await p.getByRole("region", { name: "فرزندان من" }).getByRole("button", { name: "رضایت‌نامه‌ها" }).click();
+  await p.getByRole("region", { name: "رضایت‌نامه‌های دانش‌آموز آزمایشی" }).getByRole("button", { name: "رضایت می‌دهم: ضبط کلاس آنلاین" }).click();
+  await expect(p.getByText("(توسط شما)")).toBeVisible();
+  await p.context().close();
+
+  await start.locator("xpath=..").getByRole("button", { name: "به‌روزرسانی" }).click();
+  await start.click();
+  const files = live.getByRole("table", { name: "فایل‌های ضبط" });
+  // The status follows the recorder by itself, and people in the class see that it records.
+  await expect(files).toContainText("در حال ضبط", { timeout: 120_000 });
+  await expect(page.getByText("● در حال ضبط")).toBeVisible({ timeout: 30_000 });
+  await manage.waitForTimeout(6_000);
+  await live.getByRole("button", { name: "توقف ضبط" }).click();
+  await expect(files).toContainText("کامل", { timeout: 120_000 });
+
+  // "Watch" hands out a short-lived link to a whole, playable MP4.
+  const issued = manage.waitForResponse((r) => /\/recordings\/[^/]+\/link$/.test(r.url()));
+  const opened = manage.context().waitForEvent("page");
+  await files.getByRole("button", { name: "مشاهده" }).click();
+  const tab = await opened;
+  const url = ((await (await issued).json()) as { url: string }).url;
+  const file = await manage.request.get(url);
+  expect(file.headers()["content-type"]).toBe("video/mp4");
+  const body = await file.body();
+  expect(body.subarray(4, 8).toString("latin1")).toBe("ftyp");
+  expect(body.includes("moov")).toBe(true);
+  // Playwright's own Chromium has no H.264 decoder; Chrome has, and there the file must play.
+  const played = await manage.evaluate(async (src) => {
+    const v = document.createElement("video");
+    if (!v.canPlayType('video/mp4; codecs="avc1.4D401F, mp4a.40.2"')) return null;
+    v.muted = true;
+    v.src = src;
+    await new Promise<void>((ok, fail) => {
+      v.onloadeddata = () => ok();
+      v.onerror = () => fail(new Error(v.error?.message ?? "video error"));
+    });
+    return { width: v.videoWidth, seconds: v.duration };
+  }, url);
+  info.annotations.push({ type: "playback", description: played ? `${played.width}px, ${played.seconds}s` : "no H.264 in this browser" });
+  if (played) {
+    expect(played.width).toBeGreaterThan(0);
+    expect(played.seconds).toBeGreaterThan(3);
+    // The tab that "Watch" opened plays it too.
+    await expect.poll(() => tab.locator("video").evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 20_000 }).toBeGreaterThan(1);
+  }
+  await tab.close().catch(() => undefined);
+
+  await files.getByRole("button", { name: "حذف" }).click();
+  await expect(live.getByText("فایل ضبط حذف شد.")).toBeVisible();
+  expect((await manage.request.get(url)).status()).toBe(404);
 });

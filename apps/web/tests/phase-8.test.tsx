@@ -66,7 +66,7 @@ describe("notification inbox", () => {
   it("shows the unread count on the bell", async () => {
     mockFetch((url) => (url.endsWith("/notifications/unread-count") ? json(200, { count: 3 }) : undefined));
     render(<NotificationBell tenantId="t1" version={0} />);
-    expect(await screen.findByRole("link", { name: "۳ اعلان خوانده‌نشده" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^اعلان‌ها\s*: ۳ اعلان خوانده‌نشده$/ })).toBeTruthy();
   });
 });
 

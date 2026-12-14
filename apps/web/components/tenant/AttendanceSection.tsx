@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateField } from "@/components/JalaliDate";
 import { useAuth } from "@/components/AuthProvider";
 import { academics, type School, type TeacherAssignment } from "@/lib/api";
 import { addDays, formatJalaliDay, isoDateIn, jalaliInputValue, parseJalaliDate, toPersianDigits } from "@/lib/date";
@@ -9,7 +10,7 @@ import { activeLocale, tr } from "@/lib/i18n";
 import { markStatusLabels } from "@/lib/messages";
 import { attendance, type AttendanceRecord, type MarkStatus, type Sheet, type SummaryRow } from "@/lib/notify";
 
-import { Alert, Badge, Button, Card, Field, Select } from "../ui";
+import { Alert, Badge, Button, Card, Select } from "../ui";
 import { errorText, Loading, Table, td, useLoad, type Notice } from "./shared";
 
 const STATUSES: MarkStatus[] = ["present", "absent", "late", "excused"];
@@ -165,7 +166,7 @@ function SheetEditor({
             </option>
           ))}
         </Select>
-        <Field id="att-day" label={tr("تاریخ", "Date")} value={day} onChange={(e) => setDay(e.target.value)} error={dayError} inputMode="numeric" />
+        <JalaliDateField id="att-day" label={tr("تاریخ", "Date")} value={day} onChange={(v) => setDay(v)} error={dayError} />
         <Button type="submit" busy={busy}>
           {tr("نمایش فهرست", "Open the list")}
         </Button>

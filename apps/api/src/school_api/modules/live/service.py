@@ -61,6 +61,7 @@ from school_api.modules.live.provider import (
     LiveProvider,
     ProviderError,
     ProviderEvent,
+    RecordingState,
     WebhookRejectedError,
     unavailable,
 )
@@ -533,14 +534,7 @@ def _finish(db: Session, provider: LiveProvider | None, s: LiveSession, at: date
         .where(LivePoll.session_id == s.id, LivePoll.status == "open")
         .values(status="closed", closed_at=at)
     )
-    running = list(
-        db.scalars(
-            select(LiveRecording).where(
-                LiveRecording.session_id == s.id,
-                LiveRecording.status.in_(("starting", "active")),
-            )
-        )
-    )
+    running = _running(db, s)
     for r in running:
         r.status = "ending"
     from school_api.modules.live import guests
@@ -1057,8 +1051,9 @@ def join(
     if room is None:
         raise not_found("live room")
     try:
-        if s.status != "live" or room.kind == "breakout":
-            provider.ensure_room(room.room_name, max_participants=s.max_participants)
+        # Also while live: the server drops a room a minute after the last person leaves, and
+        # nobody could come back to a class that is still running. Creating it again is a no-op.
+        provider.ensure_room(room.room_name, max_participants=s.max_participants)
         sources = sources_of(s, p)
         token, expires = provider.issue_token(
             room=room.room_name,
@@ -1071,6 +1066,8 @@ def join(
     except ProviderError:
         raise unavailable() from None
     p.tokens_issued += 1
+    if p.role == "student":
+        stop_without_consent(db, provider, s)
     audit.record(
         db,
         "live.join_token_issued",
@@ -2017,7 +2014,7 @@ def receive_webhook(
     elif ev.kind == att.ROOM_FINISHED:
         recompute_attendance(db, s)
     elif ev.egress_id:
-        _on_egress(db, s, ev)
+        _on_egress(db, provider, s, ev)
     return WebhookAck(status="processed")
 
 
@@ -2096,29 +2093,94 @@ def _is_our_recorder(db: Session, s: LiveSession, ev: ProviderEvent) -> bool:
     )
 
 
-def _on_egress(db: Session, s: LiveSession, ev: ProviderEvent) -> None:
-    rec = db.scalar(select(LiveRecording).where(LiveRecording.egress_id == ev.egress_id))
-    if rec is None or rec.status in ("complete", "failed", "deleted"):
+# A recording only moves forward. Webhooks may arrive late or out of order, and "active" for a
+# recording someone already stopped must not show it as running again.
+_RECORDING_STEP = {"starting": 0, "active": 1, "ending": 2, "complete": 3, "failed": 3}
+
+
+def _on_egress(db: Session, provider: LiveProvider, s: LiveSession, ev: ProviderEvent) -> None:
+    rec = db.scalar(
+        select(LiveRecording).where(LiveRecording.egress_id == ev.egress_id).with_for_update()
+    )
+    if rec is None or rec.session_id != s.id:
         return
-    status = ev.egress_status or rec.status
-    rec.status = status
-    if status in ("complete", "failed"):
-        rec.ended_at = ev.occurred_at
-    if ev.egress_size:
-        rec.size_bytes = ev.egress_size
-    if ev.egress_duration_seconds:
-        rec.duration_seconds = ev.egress_duration_seconds
-    if ev.egress_error:
-        rec.error = ev.egress_error
+    state = RecordingState(
+        status=ev.egress_status or rec.status,
+        size_bytes=ev.egress_size,
+        duration_seconds=ev.egress_duration_seconds,
+        error=ev.egress_error,
+    )
+    _apply_recording_state(db, provider, s, rec, state, ev.occurred_at)
+
+
+def _apply_recording_state(
+    db: Session,
+    provider: LiveProvider,
+    s: LiveSession,
+    rec: LiveRecording,
+    state: RecordingState,
+    at: datetime,
+) -> None:
+    """The one place a recorder's report changes a recording. The session is locked."""
+    if rec.status in ("complete", "failed", "deleted"):
+        return
+    if state.status == "failed" and _restart_recording(db, provider, s, rec, state.error):
+        return
+    if state.size_bytes:
+        rec.size_bytes = state.size_bytes
+    if state.duration_seconds:
+        rec.duration_seconds = state.duration_seconds
+    if _RECORDING_STEP[state.status] <= _RECORDING_STEP[rec.status]:
+        return
+    rec.status = state.status
+    if state.status in ("complete", "failed"):
+        rec.ended_at = at
+        rec.error = state.error
     audit.record(
         db,
-        f"live.recording_{status}",
-        "success" if status != "failed" else "failure",
+        f"live.recording_{state.status}",
+        "success" if state.status != "failed" else "failure",
         tenant_id=s.tenant_id,
         target_type="live_recording",
         target_id=rec.id,
         details={"session_id": str(s.id)},
     )
+    signal(db, provider, s, "recording")
+
+
+_LAST_START = "last start: "
+
+
+def _restart_recording(
+    db: Session, provider: LiveProvider, s: LiveSession, rec: LiveRecording, error: str | None
+) -> bool:
+    """Try again, twice at most, when the recorder failed before it recorded anything.
+
+    Egress starts a browser for each recording and gives up when that is slow, which is what
+    happens to the first recording on a cold or busy server. Nothing was written, so the same
+    recording goes on under a new egress id. `error` keeps the count."""
+    if rec.status != "starting" or s.status != "live":
+        return False
+    if rec.error is not None and rec.error.startswith(_LAST_START):
+        return False
+    room = _room_by_id(db, rec.room_id)
+    if room is None or room.status != "open" or _students_without_consent(db, s):
+        return False
+    try:
+        rec.egress_id = provider.start_recording(room.room_name, storage_key=rec.storage_key)
+    except ProviderError:
+        return False
+    rec.error = (_LAST_START if rec.error else "") + (error or "failed to start")
+    audit.record(
+        db,
+        "live.recording_restarted",
+        "success",
+        tenant_id=s.tenant_id,
+        target_type="live_recording",
+        target_id=rec.id,
+        details={"session_id": str(s.id)},
+    )
+    return True
 
 
 # --- Recording ------------------------------------------------------------------------------
@@ -2254,7 +2316,7 @@ def stop_recording(
     session_id: uuid.UUID,
     recording_id: uuid.UUID,
 ) -> LiveRecording:
-    s = get_session(db, st, session_id)
+    s = get_session(db, st, session_id, lock=True)
     rec = db.scalar(
         select(LiveRecording)
         .where(LiveRecording.id == recording_id, LiveRecording.session_id == s.id)
@@ -2263,13 +2325,53 @@ def stop_recording(
     if rec is None:
         raise not_found("recording")
     if rec.status in ("starting", "active"):
-        rec.status = "ending"
-        if provider is not None and rec.egress_id:
-            egress = rec.egress_id
-            _after_commit(db, lambda: provider.stop_recording(egress))
+        _stop(db, provider, rec)
         st.audit(db, "live.recording_stopped", "live_recording", rec.id)
         signal(db, provider, s, "recording")
+    elif rec.status == "ending":
+        _stop(db, provider, rec)  # the first request may not have reached the media server
     return rec
+
+
+def _stop(db: Session, provider: LiveProvider | None, rec: LiveRecording) -> None:
+    rec.status = "ending"
+    if provider is not None and rec.egress_id:
+        egress = rec.egress_id
+        _after_commit(db, lambda: provider.stop_recording(egress))
+
+
+def _running(db: Session, s: LiveSession) -> list[LiveRecording]:
+    return list(
+        db.scalars(
+            select(LiveRecording)
+            .where(
+                LiveRecording.session_id == s.id,
+                LiveRecording.status.in_(("starting", "active")),
+            )
+            .with_for_update()
+        )
+    )
+
+
+def stop_without_consent(db: Session, provider: LiveProvider | None, s: LiveSession) -> bool:
+    """Stop recording when someone in the class has no valid consent (any more): a student
+    enrolled after the start, or a guardian who withdrew. The caller holds the session lock."""
+    running = _running(db, s)
+    if not running or not _students_without_consent(db, s):
+        return False
+    for rec in running:
+        _stop(db, provider, rec)
+        audit.record(
+            db,
+            "live.recording_stopped",
+            "success",
+            tenant_id=s.tenant_id,
+            target_type="live_recording",
+            target_id=rec.id,
+            details={"session_id": str(s.id), "reason": "student_consent"},
+        )
+    signal(db, provider, s, "recording")
+    return True
 
 
 def list_recordings(db: Session, st: Staff, session_id: uuid.UUID) -> list[LiveRecording]:
@@ -2334,16 +2436,8 @@ def set_consent(
     m.moderator().audit(db, f"live.recording_consent_{body.decision}", "live_session", s.id)
     if body.decision == "withdrawn" and m.user_id == s.teacher_user_id:
         # The host withdrew: stop whatever is being recorded.
-        for rec in db.scalars(
-            select(LiveRecording).where(
-                LiveRecording.session_id == s.id,
-                LiveRecording.status.in_(("starting", "active")),
-            )
-        ):
-            rec.status = "ending"
-            if provider is not None and rec.egress_id:
-                egress = rec.egress_id
-                _after_commit(db, lambda egress=egress: provider.stop_recording(egress))  # type: ignore[misc]
+        for rec in _running(db, s):
+            _stop(db, provider, rec)
         signal(db, provider, s, "recording")
     return ConsentOut(
         user_id=m.user_id,
@@ -2387,6 +2481,93 @@ def purge_expired_recordings(db: Session, settings: Settings, tenant_id: uuid.UU
             target_id=rec.id,
         )
     return len(due)
+
+
+# How long the media server's own report is waited for before a recording it does not know
+# counts as lost.
+_RECORDING_LOST_AFTER = timedelta(minutes=2)
+# A recorder that died leaves its last report behind, "active" for good. Saving the file of a
+# long class takes minutes, so a recording still open this long after its class ended is lost.
+_RECORDING_STUCK_AFTER = timedelta(hours=2)
+_SYNC_LOCK_KEY = 0x5C4007_0014
+
+
+def sync_recordings(
+    make_session: sessionmaker[Session], settings: Settings, provider: LiveProvider
+) -> int | None:
+    """Bring unfinished recordings in line with the media server.
+
+    Webhooks normally do this. One that never arrives (the API was restarting) would leave the
+    recording open for good: not playable, blocking the next one and never purged. A stop that
+    did not reach the media server would leave a class being recorded. Returns how many
+    recordings were looked at, or None when another worker holds the pass."""
+    with make_session() as db, db.begin():
+        if not db.scalar(text("SELECT pg_try_advisory_lock(:k)"), {"k": _SYNC_LOCK_KEY}):
+            return None
+        try:
+            seen = 0
+            for tenant_id in list(db.scalars(select(Tenant.id))):
+                with make_session() as tdb, tdb.begin():
+                    set_tenant(tdb, tenant_id)
+                    open_ids = list(
+                        tdb.execute(
+                            select(
+                                LiveRecording.id, LiveRecording.session_id, LiveRecording.egress_id
+                            ).where(
+                                LiveRecording.tenant_id == tenant_id,
+                                LiveRecording.status.in_(("starting", "active", "ending")),
+                            )
+                        )
+                    )
+                for rec_id, session_id, egress_id in open_ids:
+                    seen += 1
+                    try:
+                        # Asked before the row lock: a slow media server must not hold it.
+                        state = provider.recording_state(egress_id) if egress_id else None
+                        with make_session() as tdb, tdb.begin():
+                            set_tenant(tdb, tenant_id)
+                            _sync_one(tdb, settings, provider, session_id, rec_id, egress_id, state)
+                    except Exception:  # one recording must not stop the others
+                        logger.exception("recording_sync_error", extra={"id": str(rec_id)})
+            return seen
+        finally:
+            db.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _SYNC_LOCK_KEY})
+
+
+def _sync_one(
+    db: Session,
+    settings: Settings,
+    provider: LiveProvider,
+    session_id: uuid.UUID,
+    rec_id: uuid.UUID,
+    egress_id: str | None,
+    state: RecordingState | None,
+) -> None:
+    from school_api.core.storage import get_store
+
+    s = db.scalar(select(LiveSession).where(LiveSession.id == session_id).with_for_update())
+    rec = db.scalar(select(LiveRecording).where(LiveRecording.id == rec_id).with_for_update())
+    if s is None or rec is None or rec.egress_id != egress_id:
+        return  # restarted meanwhile: the next pass asks about the new one
+    open_still = state is not None and state.status not in ("complete", "failed")
+    if open_still and s.ended_at is not None and now() - s.ended_at > _RECORDING_STUCK_AFTER:
+        state = None
+    if state is None:
+        if rec.started_at is not None and now() - rec.started_at < _RECORDING_LOST_AFTER:
+            return
+        stored = get_store(settings).head(rec.storage_key)
+        # No recorder is working on it any more: the file says whether it succeeded.
+        state = RecordingState(
+            status="complete" if stored else "failed",
+            size_bytes=stored.size if stored else None,
+            duration_seconds=None,
+            error=None if stored else "the recorder was lost before it saved the file",
+        )
+    _apply_recording_state(db, provider, s, rec, state, now())
+    if rec.status == "ending" or (rec.status in ("starting", "active") and s.status != "live"):
+        _stop(db, provider, rec)
+    else:
+        stop_without_consent(db, provider, s)
 
 
 # One worker purges at a time; any key unique in this codebase works.

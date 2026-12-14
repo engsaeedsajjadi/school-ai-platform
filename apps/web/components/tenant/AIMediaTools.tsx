@@ -63,7 +63,7 @@ export function ImageToText({ tenantId, onText, onError }: { tenantId: string; o
         }}
       />
       <Button type="button" variant="ghost" busy={busy} onClick={() => input.current?.click()}>
-        {tr("متن از تصویر", "Text from a photo")}
+        {tr("متن از تصویر (آزمایشی)", "Text from a photo (experimental)")}
       </Button>
     </>
   );

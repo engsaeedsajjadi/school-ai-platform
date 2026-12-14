@@ -85,6 +85,8 @@ def _chat_slot(settings: Settings, slot: str) -> ChatProvider | None:
             server_fallback=settings.ai_anthropic_server_fallback,
             pricing=pricing,
         )
+    # "openai" and "gemini" (Google's OpenAI-compatible endpoint, D-110) share one adapter;
+    # the kind is kept as the provider name in usage records and logs.
     return OpenAICompatible(
         base_url=base_url,
         model=model,
@@ -92,6 +94,7 @@ def _chat_slot(settings: Settings, slot: str) -> ChatProvider | None:
         external=external,
         timeout=settings.ai_timeout_seconds,
         pricing=pricing,
+        name=kind,
     )
 
 
@@ -114,7 +117,7 @@ def _build(settings: Settings) -> Slots:
         if (provider := _chat_slot(settings, name)) is not None
     )
     embedding: EmbeddingProvider | None = None
-    if settings.ai_embedding_kind == "openai" and settings.ai_embedding_base_url:
+    if settings.ai_embedding_kind in ("openai", "gemini") and settings.ai_embedding_base_url:
         key = settings.ai_embedding_api_key
         embedding = OpenAIEmbeddings(
             base_url=settings.ai_embedding_base_url,
@@ -123,6 +126,7 @@ def _build(settings: Settings) -> Slots:
             external=settings.ai_embedding_external,
             timeout=settings.ai_timeout_seconds,
             pricing=Pricing(settings.ai_embedding_price_input_per_mtok, Decimal(0)),
+            name=settings.ai_embedding_kind,
         )
     return Slots(chat, embedding)
 

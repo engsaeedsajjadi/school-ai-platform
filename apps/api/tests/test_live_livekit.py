@@ -405,3 +405,125 @@ def test_a_consented_class_is_recorded_to_object_storage_by_real_egress(
         time.sleep(2)
     finally:
         app.dependency_overrides.pop(get_settings, None)
+
+
+def _mp4_seconds(data: bytes) -> float:
+    """The playing time an MP4 declares; fails on a file cut short (no moov box)."""
+    at = 0
+    while at + 8 <= len(data):
+        size, kind = int.from_bytes(data[at : at + 4], "big"), data[at + 4 : at + 8]
+        if size == 1:
+            size = int.from_bytes(data[at + 8 : at + 16], "big")
+        if kind == b"moov":
+            h = data.index(b"mvhd", at) + 4
+            wide = data[h] == 1
+            h += 20 if wide else 12
+            scale = int.from_bytes(data[h : h + 4], "big")
+            length = int.from_bytes(data[h + 4 : h + (12 if wide else 8)], "big")
+            return length / scale
+        assert size >= 8, "a broken MP4 box"
+        at += size
+    pytest.fail("the MP4 has no index: it was not finished")
+
+
+def test_a_recording_survives_a_reconnect_ends_with_the_class_and_plays_back(
+    egress: str, client: TestClient, hw: Hw, rtc: Rtc, db: Any
+) -> None:
+    """The teacher's connection drops during the recording, they come back, and the class is
+    ended without pressing "stop recording" first."""
+    from sqlalchemy import text
+
+    from school_api.modules.live.provider import LiveKitProvider
+    from school_api.modules.tenancy.service import CONSENT_POLICY_VERSION
+    from tests.test_live import guardian_grants_recording
+
+    settings = get_settings()
+    if not (settings.storage_bucket and settings.storage_access_key):
+        pytest.skip("object storage not configured")
+    app: Any = client.app
+    app.dependency_overrides[get_settings] = lambda: settings.model_copy(
+        update={"live_recording_enabled": True}
+    )
+    try:
+        now = datetime.now(UTC)
+        r = client.post(
+            hw.s("/live-sessions"),
+            json={
+                "teacher_assignment_id": hw.ta,
+                "title": "کلاس با قطع اتصال",
+                "scheduled_start_at": (now + timedelta(minutes=1)).isoformat(),
+                "scheduled_end_at": (now + timedelta(minutes=61)).isoformat(),
+                "recording_allowed": True,
+                "student_user_ids": [hw.student_id],
+            },
+            headers=hw.teacher,
+        )
+        assert r.status_code == 201, r.text
+        sid = r.json()["id"]
+        recordings = hw.s(f"/live-sessions/{sid}/recordings")
+        assert client.post(hw.s(f"/live-sessions/{sid}/start"), headers=hw.teacher).is_success
+        client.post(
+            hw.t(f"/live-sessions/{sid}/recording-consent"),
+            json={"decision": "granted", "policy_version": CONSENT_POLICY_VERSION},
+            headers=hw.teacher,
+        )
+        guardian_grants_recording(db, hw)
+
+        def enter() -> Peer:
+            t = client.post(hw.t(f"/live-sessions/{sid}/join"), headers=hw.teacher).json()
+            peer = rtc.run(new_peer())
+            rtc.run(peer.connect(t["url"], t["token"]))
+            rtc.run(peer.publish_mic())
+            return peer
+
+        teacher = enter()
+        rec_id = client.post(recordings, headers=hw.teacher).json()["id"]
+
+        def rec() -> dict[str, Any]:
+            rows = client.get(recordings, headers=hw.teacher).json()
+            return next(x for x in rows if x["id"] == rec_id)
+
+        wait_for(lambda: rec()["status"] == "active", timeout=120, what="egress active")
+        began = time.monotonic()
+        time.sleep(4)
+        rtc.run(teacher.room.disconnect())
+        time.sleep(3)
+        assert rec()["status"] == "active", "a dropped connection does not end the recording"
+        teacher = enter()
+        time.sleep(4)
+        assert rec()["status"] == "active"
+        lasted = time.monotonic() - began
+
+        # Ending the class finishes the file; nobody pressed stop.
+        assert client.post(hw.s(f"/live-sessions/{sid}/end"), headers=hw.teacher).is_success
+        wait_for(lambda: rec()["status"] == "complete", timeout=120, what="egress complete")
+
+        # The whole file plays: it covers the time before and after the reconnect.
+        url = client.get(f"{recordings}/{rec_id}/link", headers=hw.teacher).json()["url"]
+        data = client.get(url).content
+        assert len(data) == rec()["size_bytes"]
+        assert _mp4_seconds(data) >= lasted - 3
+        # "Watch" opens it in its own tab, where the player must be allowed to load it.
+        csp = client.get(url, headers={"Range": "bytes=0-9"}).headers["content-security-policy"]
+        assert "media-src 'self'" in csp and "allow-scripts" not in csp
+        # A player seeks with ranges.
+        part = client.get(url, headers={"Range": f"bytes={len(data) - 100}-"})
+        assert part.status_code == 206 and part.content == data[-100:]
+
+        # What the worker would learn had the webhook been lost: the same answer.
+        provider = LiveKitProvider(settings)
+        egress_id = db.execute(
+            text("SELECT egress_id FROM live_recordings WHERE id = :r"), {"r": rec_id}
+        ).scalar()
+        state = provider.recording_state(str(egress_id))
+        assert state is not None
+        assert (state.status, state.size_bytes) == ("complete", len(data))
+        assert provider.recording_state("EG_unknownToServer") is None
+
+        # Deleting removes the file, not just the row.
+        assert client.delete(f"{recordings}/{rec_id}", headers=hw.teacher).status_code == 204
+        assert client.get(url).status_code == 404
+        wait_for(lambda: "disconnected" in teacher.events, what="teacher disconnected")
+        time.sleep(2)
+    finally:
+        app.dependency_overrides.pop(get_settings, None)

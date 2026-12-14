@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { JalaliDateTimeField } from "@/components/JalaliDate";
 import { formatMoney, platformBilling, toMinor, type Invoice, type Page, type Payment, type Plan, type TenantDetail, type TenantRow } from "@/lib/billing";
 import { formatJalaliDate, formatJalaliDateTime } from "@/lib/date";
 import { tr } from "@/lib/i18n";
@@ -194,7 +195,7 @@ function TenantDetailView({ tenantId, plans, canManage, onChanged }: { tenantId:
               >
                 <Field id="manual-ref" label={tr("شماره پیگیری بانک", "Bank reference")} dir="ltr" value={manual.reference} onChange={(e) => setManual({ ...manual, reference: e.target.value })} />
                 <Field id="manual-amount" label={`${tr("مبلغ", "Amount")} (${manual.invoice.currency})`} dir="ltr" inputMode="decimal" value={manual.amount} onChange={(e) => setManual({ ...manual, amount: e.target.value })} />
-                <Field id="manual-date" label={tr("تاریخ واریز", "Paid on")} type="date" dir="ltr" value={manual.date} onChange={(e) => setManual({ ...manual, date: e.target.value })} />
+                <JalaliDateTimeField id="manual-date" label={tr("تاریخ واریز", "Paid on")} value={manual.date} onChange={(v) => setManual({ ...manual, date: v })} withTime={false} />
                 <div className="flex gap-2 sm:col-span-3">
                   <Button type="submit" busy={busy === "manual"}>{tr("ثبت پرداخت", "Record payment")}</Button>
                   <Button type="button" variant="ghost" onClick={() => setManual({ invoice: null, reference: "", amount: "", date: "" })}>{tr("انصراف", "Cancel")}</Button>

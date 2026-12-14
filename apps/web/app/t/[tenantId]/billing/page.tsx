@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
@@ -16,9 +15,10 @@ function Billing() {
       {() => (
         <>
           <nav aria-label={tr("مسیر", "Breadcrumb")} className="mx-auto max-w-5xl px-4 pt-4 text-sm">
-            <Link href={`/t/${tenantId}`} className="text-accent underline">
+            {/* A full page load, so the workspace gets its own Permissions-Policy (microphone). */}
+            <a href={`/t/${tenantId}`} className="text-accent underline">
               {tr("بازگشت به فضای سازمان", "Back to the organization")}
-            </Link>
+            </a>
           </nav>
           <BillingPanel tenantId={tenantId} payment={query.get("payment")} invoiceId={query.get("invoice")} />
         </>

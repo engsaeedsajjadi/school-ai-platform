@@ -203,10 +203,15 @@ jobs:
             echo "LIVEKIT_API_KEY=$key"
             echo "LIVEKIT_API_SECRET=$secret"
             echo "E2E_LIVEKIT=1"
+            echo "E2E_RECORDING=1"
+            echo "SCHOOL_LIVE_RECORDING_ENABLED=true"
           } >> "$GITHUB_ENV"
-          LIVEKIT_API_KEY="$key" LIVEKIT_API_SECRET="$secret" \
-            LIVEKIT_WEBHOOK_URL=http://127.0.0.1:8000/api/v1/live/webhooks/livekit \
+          export LIVEKIT_API_KEY="$key" LIVEKIT_API_SECRET="$secret"
+          export LIVEKIT_REDIS_ADDRESS=127.0.0.1:6379
+          LIVEKIT_WEBHOOK_URL=http://127.0.0.1:8000/api/v1/live/webhooks/livekit \
             sh scripts/ci-start-livekit.sh
+          # Class recording: Egress records the room and uploads the MP4 to SeaweedFS.
+          sh scripts/ci-start-livekit-egress.sh
       - name: Start a local model server (two small open models)
         run: sh scripts/ci-start-ollama.sh
       - name: Install the OCR and speech engines (Tesseract with Persian, eSpeak NG)
@@ -274,6 +279,7 @@ jobs:
         run: |
           tail -n 200 /tmp/api.log /tmp/worker.log /tmp/web.log
           docker logs --tail 200 livekit || true
+          docker logs --tail 200 livekit-egress || true
           docker logs --tail 100 ollama || true
       - name: Keep the Playwright traces of failed tests
         if: failure()
@@ -344,6 +350,19 @@ jobs:
               aquasec/trivy:0.77.0 image --quiet --skip-version-check --scanners vuln \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
           done
+      # The optional OCR engine comes from another distribution, so its source stage is scanned
+      # too, and Persian is read inside the image that would run in production.
+      - name: API image with the media engines (scan, Persian OCR quality)
+        run: |
+          docker build -t school-api:media --build-arg MEDIA_ENGINES=1 apps/api
+          docker build -t school-api-ocr:local --build-arg MEDIA_ENGINES=1 --target ocr apps/api
+          for image in school-api:media school-api-ocr:local; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.77.0 image --quiet --skip-version-check --scanners vuln \
+              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done
+          docker run --rm --read-only --tmpfs /tmp -v "$PWD/apps/api/tests:/t:ro" \
+            school-api:media python /t/ocr_quality.py /t/data/ocr
       - name: Software bill of materials (CycloneDX, every OS and language package in each image)
         run: |
           mkdir -p sbom

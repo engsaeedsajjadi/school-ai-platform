@@ -6,7 +6,8 @@ x-api-env: &api-env
   SCHOOL_DATABASE_URL: postgresql+psycopg://${SCHOOL_APP_DB_USER:-school_app}:${SCHOOL_APP_DB_PASSWORD:?set SCHOOL_APP_DB_PASSWORD in .env}@postgres:5432/${POSTGRES_DB}
   SCHOOL_DATA_ENCRYPTION_KEY: ${SCHOOL_DATA_ENCRYPTION_KEY:?set SCHOOL_DATA_ENCRYPTION_KEY in .env}
   SCHOOL_MFA_REQUIRED_FOR_ADMINS: ${SCHOOL_MFA_REQUIRED_FOR_ADMINS:-false}
-  SCHOOL_REDIS_URL: redis://valkey:6379/0
+  # Valkey asks every client for VALKEY_PASSWORD (SEC-14); it is a URL part, so letters and digits only.
+  SCHOOL_REDIS_URL: redis://:${VALKEY_PASSWORD:?set VALKEY_PASSWORD in .env}@valkey:6379/0
   SCHOOL_JWT_SECRET: ${SCHOOL_JWT_SECRET:?set SCHOOL_JWT_SECRET in .env}
   SCHOOL_ENVIRONMENT: ${SCHOOL_ENVIRONMENT:-development}
   SCHOOL_COOKIE_SECURE: ${SCHOOL_COOKIE_SECURE:-false}
@@ -52,13 +53,28 @@ services:
   valkey:
     # Valkey (BSD-3-Clause) speaks the Redis protocol; see docs/architecture/adr/0006.
     image: valkey/valkey:9.2.2-alpine
-    command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes"]
+    # Every client must log in with VALKEY_PASSWORD (SEC-14). The password reaches Valkey as
+    # configuration on standard input, so it is not on the server's command line, and the
+    # image's entrypoint still drops root before Valkey starts.
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?set VALKEY_PASSWORD in .env}
+    command:
+      - sh
+      - -c
+      - |
+        case "$$VALKEY_PASSWORD" in
+          *[!A-Za-z0-9]*) echo "VALKEY_PASSWORD: letters and digits only" >&2; exit 64 ;;
+        esac
+        [ "$${#VALKEY_PASSWORD}" -ge 32 ] || { echo "VALKEY_PASSWORD: 32+ characters" >&2; exit 64; }
+        exec docker-entrypoint.sh valkey-server - --save 60 1 --appendonly yes <<EOF
+        requirepass $$VALKEY_PASSWORD
+        EOF
     volumes:
       - valkeydata:/data
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$VALKEY_PASSWORD\" valkey-cli ping | grep -qx PONG"]
       interval: 5s
       timeout: 3s
       retries: 20

@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateField } from "@/components/JalaliDate";
 import { api, type PersonProfile } from "@/lib/api";
 import { formatJalaliDay, jalaliInputValue, parseJalaliDate } from "@/lib/date";
 import { tr } from "@/lib/i18n";
@@ -88,12 +89,12 @@ function StudentForm({ tenantId, profile, onSaved }: { tenantId: string; profile
         </div>
       ) : null}
       <Field id="sp-number" label={tr("شماره دانش‌آموزی", "Student number")} value={number} onChange={(e) => setNumber(e.target.value)} />
-      <Field
+      <JalaliDateField
         id="sp-birth"
         label={tr("تاریخ تولد (شمسی)", "Birth date (Jalali)")}
         placeholder={tr("۱۳۹۳/۰۱/۰۱", "1393/01/01")}
         value={birth}
-        onChange={(e) => setBirth(e.target.value)}
+        onChange={(v) => setBirth(v)}
         error={birthError}
       />
       <div className="sm:col-span-2">

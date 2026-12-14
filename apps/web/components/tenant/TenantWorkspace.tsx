@@ -55,6 +55,7 @@ import { ReportsSection } from "./ReportsSection";
 import { CounselingSection, SafeguardingQueueSection, SafetyReportSection } from "./SafeguardingSection";
 import { MyClassesSection, RegionsSection } from "./RegionsSection";
 import { PrivacySection } from "./PrivacySection";
+import { SectionIndex } from "./SectionIndex";
 import { TransfersSection } from "./TransfersSection";
 import { errorText, Loading, Table, td, useLoad, type Load, type Notice } from "./shared";
 
@@ -153,6 +154,7 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
           {a.via_support_grant ? null : <NotificationBell tenantId={tenantId} version={inboxVersion} />}
         </div>
       </div>
+      <SectionIndex />
       {a.via_support_grant ? (
         <Alert>
           {tr(
@@ -296,7 +298,7 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
       {can("notifications.send") || can("notifications.manage") ? (
         <BroadcastsSection tenantId={tenantId} schools={schoolList} canManage={can("notifications.manage")} />
       ) : null}
-      {can("notifications.manage") ? <NotificationAdminSection tenantId={tenantId} /> : null}
+      {can("notifications.manage") ? <NotificationAdminSection tenantId={tenantId} tenantWide={brandTenantWide} /> : null}
       {can("tenant.guardians.manage") ? <GuardiansSection tenantId={tenantId} membersVersion={membersVersion} /> : null}
       {can("tenant.guardians.manage") && schoolList.length > 0 ? <LinkReviewSection tenantId={tenantId} schools={schoolList} /> : null}
       {can("tenant.consents.read") ? <ConsentHistorySection tenantId={tenantId} /> : null}

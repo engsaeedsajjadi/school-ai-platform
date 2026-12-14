@@ -216,7 +216,9 @@ describe("teacher live classes", () => {
 
     fireEvent.change(assignment, { target: { value: "ta1" } });
     fireEvent.change(screen.getByLabelText("عنوان"), { target: { value: "مرور فصل ۲" } });
-    fireEvent.change(screen.getByLabelText("زمان شروع"), { target: { value: "2026-12-20T10:00" } });
+    // Jalali entry (D-111): 29 Azar 1405 is 20 December 2026.
+    fireEvent.change(screen.getByLabelText("زمان شروع"), { target: { value: "۱۴۰۵/۰۹/۲۹" } });
+    fireEvent.change(screen.getByLabelText("ساعت"), { target: { value: "۱۰:۰۰" } });
     fireEvent.change(screen.getByLabelText("مدت (دقیقه)"), { target: { value: "60" } });
     fireEvent.click(screen.getByLabelText("ضبط با رضایت شرکت‌کنندگان مجاز باشد"));
     fireEvent.click(screen.getByRole("button", { name: "برنامه‌ریزی" }));
@@ -226,6 +228,39 @@ describe("teacher live classes", () => {
     const span = new Date(String(body.scheduled_end_at)).getTime() - new Date(String(body.scheduled_start_at)).getTime();
     expect(span).toBe(60 * 60_000);
     expect(await screen.findByText("کلاس «مرور فصل ۲» برنامه‌ریزی شد.")).toBeTruthy();
+  });
+
+  it("follows a recording to its end without a refresh and explains a failed one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const rec = { id: "rec1", started_at: soon, ended_at: null, size_bytes: null, duration_seconds: null, retain_until: later, started_by_user_id: "teacher-1" };
+    let status = "active";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/recording-readiness")) return json(200, { can_start: true, reasons: [], students_without_consent: 0 });
+      if (path.endsWith("/recordings")) return json(200, [{ ...rec, status }]);
+      if (path.endsWith("/live-sessions")) return json(200, [{ ...session, status: "live", recording_allowed: true }]);
+      if (path.endsWith("/attendance")) return json(200, { session_id: "ls1", status: "live", started_at: soon, ended_at: null, class_seconds: 0, rows: [] });
+      return json(200, []);
+    });
+    try {
+      render(<LiveSection tenantId="t1" schools={[school]} canManage={false} />);
+      fireEvent.click(await screen.findByRole("button", { name: "کلاس فتوسنتز" }));
+      expect(await screen.findByRole("button", { name: "توقف ضبط" })).toBeTruthy();
+      // Ending: a new recording cannot be started over the one being saved.
+      status = "ending";
+      await act(() => vi.advanceTimersByTimeAsync(5_100));
+      expect(((await screen.findByRole("button", { name: "شروع ضبط" })) as HTMLButtonElement).disabled).toBe(true);
+      status = "failed";
+      await act(() => vi.advanceTimersByTimeAsync(5_100));
+      expect(await screen.findByText(/آخرین ضبط ناموفق بود/)).toBeTruthy();
+      expect((screen.getByRole("button", { name: "شروع ضبط" }) as HTMLButtonElement).disabled).toBe(false);
+      // Settled: the page stops asking.
+      const calls = vi.mocked(globalThis.fetch).mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(calls);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lists a student's classes with the way in", async () => {
@@ -329,5 +364,38 @@ describe("live room", () => {
     expect(await screen.findByText("اتصال قطع شد؛ در حال اتصال دوباره…")).toBeTruthy();
     await waitFor(() => expect(rooms[1]?.connected).toBeTruthy(), { timeout: 3000 });
     expect(log.filter((l) => l.path.endsWith("/join"))).toHaveLength(2);
+  });
+});
+
+describe("video tiles", () => {
+  it("shows the picture again after a camera is turned off and on", async () => {
+    const { Stage } = await import("@/components/live/LiveRoom");
+    const attached = new Set<Element>();
+    const track = { attach: (el: Element) => void attached.add(el), detach: (el: Element) => void attached.delete(el) };
+    const camera = { track, isMuted: false };
+    const person = (identity: string, isLocal: boolean, pub?: typeof camera) => ({
+      identity,
+      isLocal,
+      isSpeaking: false,
+      getTrackPublication: (source: string) => (source === "camera" ? pub : undefined),
+    });
+    const room = {
+      localParticipant: person("p-me", true),
+      remoteParticipants: new Map([["p-student", person("p-student", false, camera)]]),
+    } as unknown as Parameters<typeof Stage>[0]["room"];
+    const names = new Map([["p-student", { display_name: "Student" }]]);
+    const { container, rerender } = render(<Stage room={room} names={names} />);
+    const shown = () => container.querySelector("video");
+    expect(attached.has(shown()!)).toBe(true);
+
+    camera.isMuted = true;
+    rerender(<Stage room={room} names={names} />);
+    expect(shown()).toBeNull();
+    expect(attached.size).toBe(0);
+
+    camera.isMuted = false;
+    rerender(<Stage room={room} names={names} />);
+    expect(shown()).not.toBeNull();
+    expect(attached.has(shown()!)).toBe(true);
   });
 });

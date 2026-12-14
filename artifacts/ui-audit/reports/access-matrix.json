@@ -1,0 +1,2081 @@
+[
+ {
+  "check": "tenant overview",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant overview",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant overview",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant overview",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant overview",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant overview",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant overview",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant overview",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "members list",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "members list",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "members list",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "members list",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "members list",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "members list",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "members list",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "members list",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant billing",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant billing",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant billing",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant billing",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant billing",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant billing",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant billing",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "tenant billing",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "AI policy",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "AI policy",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "AI policy",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "AI policy",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI policy",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI policy",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI policy",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI policy",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI usage",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/usage",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "AI usage",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/usage",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "AI usage",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/usage",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "AI usage",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/usage",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI usage",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/usage",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI usage",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/usage",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI usage",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/usage",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "AI usage",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/ai/usage",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "data erasures",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "data erasures",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "data erasures",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "data erasures",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "data erasures",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "data erasures",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "data erasures",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "data erasures",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "support grants",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/support-grants",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "support grants",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/support-grants",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "support grants",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/support-grants",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "support grants",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/support-grants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "support grants",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/support-grants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "support grants",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/support-grants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "support grants",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/support-grants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "support grants",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/support-grants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "consent history",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/consents",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "consent history",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/consents",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "consent history",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/consents",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "consent history",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/consents",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "consent history",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/consents",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "consent history",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/consents",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "consent history",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/consents",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "consent history",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/consents",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "reports",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "reports",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "reports",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "reports",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "reports",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "reports",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "reports",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "reports",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "safety reports queue",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/safety-reports",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "safety reports queue",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/safety-reports",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "safety reports queue",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/safety-reports",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "safety reports queue",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/safety-reports",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "safety reports queue",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/safety-reports",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "safety reports queue",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/safety-reports",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "safety reports queue",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/safety-reports",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "safety reports queue",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/safety-reports",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "question banks",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/question-banks",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "question banks",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/question-banks",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "question banks",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/question-banks",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "question banks",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/question-banks",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "question banks",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/question-banks",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "question banks",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/question-banks",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "question banks",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/question-banks",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "question banks",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/question-banks",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform tenants",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "platform tenants",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/platform/tenants",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "platform tenants",
+  "role": "owner",
+  "method": "GET",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform tenants",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform tenants",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform tenants",
+  "role": "student",
+  "method": "GET",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform tenants",
+  "role": "parent",
+  "method": "GET",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform tenants",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform billing settings",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "platform billing settings",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/platform/billing/settings",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "platform billing settings",
+  "role": "owner",
+  "method": "GET",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform billing settings",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform billing settings",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform billing settings",
+  "role": "student",
+  "method": "GET",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform billing settings",
+  "role": "parent",
+  "method": "GET",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform billing settings",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform leads",
+  "role": "anonymous",
+  "method": "GET",
+  "path": "/platform/billing/leads",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "platform leads",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/platform/billing/leads",
+  "expected": "2xx",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "platform leads",
+  "role": "owner",
+  "method": "GET",
+  "path": "/platform/billing/leads",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform leads",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/platform/billing/leads",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform leads",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/platform/billing/leads",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform leads",
+  "role": "student",
+  "method": "GET",
+  "path": "/platform/billing/leads",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform leads",
+  "role": "parent",
+  "method": "GET",
+  "path": "/platform/billing/leads",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "platform leads",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/platform/billing/leads",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change platform settings",
+  "role": "anonymous",
+  "method": "PUT",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "change platform settings",
+  "role": "owner",
+  "method": "PUT",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change platform settings",
+  "role": "school_admin",
+  "method": "PUT",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change platform settings",
+  "role": "teacher",
+  "method": "PUT",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change platform settings",
+  "role": "student",
+  "method": "PUT",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change platform settings",
+  "role": "parent",
+  "method": "PUT",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change platform settings",
+  "role": "auditor",
+  "method": "PUT",
+  "path": "/platform/billing/settings",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a tenant",
+  "role": "anonymous",
+  "method": "POST",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "create a tenant",
+  "role": "owner",
+  "method": "POST",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a tenant",
+  "role": "school_admin",
+  "method": "POST",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a tenant",
+  "role": "teacher",
+  "method": "POST",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a tenant",
+  "role": "student",
+  "method": "POST",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a tenant",
+  "role": "parent",
+  "method": "POST",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a tenant",
+  "role": "auditor",
+  "method": "POST",
+  "path": "/platform/tenants",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "suspend a tenant",
+  "role": "anonymous",
+  "method": "POST",
+  "path": "/platform/tenants/{id}/status",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "suspend a tenant",
+  "role": "owner",
+  "method": "POST",
+  "path": "/platform/tenants/{id}/status",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "suspend a tenant",
+  "role": "school_admin",
+  "method": "POST",
+  "path": "/platform/tenants/{id}/status",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "suspend a tenant",
+  "role": "teacher",
+  "method": "POST",
+  "path": "/platform/tenants/{id}/status",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "suspend a tenant",
+  "role": "student",
+  "method": "POST",
+  "path": "/platform/tenants/{id}/status",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "suspend a tenant",
+  "role": "parent",
+  "method": "POST",
+  "path": "/platform/tenants/{id}/status",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "suspend a tenant",
+  "role": "auditor",
+  "method": "POST",
+  "path": "/platform/tenants/{id}/status",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a school",
+  "role": "anonymous",
+  "method": "POST",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "create a school",
+  "role": "super_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "create a school",
+  "role": "school_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a school",
+  "role": "teacher",
+  "method": "POST",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a school",
+  "role": "student",
+  "method": "POST",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a school",
+  "role": "parent",
+  "method": "POST",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "create a school",
+  "role": "auditor",
+  "method": "POST",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "add a member",
+  "role": "anonymous",
+  "method": "POST",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "add a member",
+  "role": "super_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "add a member",
+  "role": "teacher",
+  "method": "POST",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "add a member",
+  "role": "student",
+  "method": "POST",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "add a member",
+  "role": "parent",
+  "method": "POST",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "add a member",
+  "role": "auditor",
+  "method": "POST",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "erase a person's data",
+  "role": "anonymous",
+  "method": "POST",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "erase a person's data",
+  "role": "super_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "erase a person's data",
+  "role": "school_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "erase a person's data",
+  "role": "teacher",
+  "method": "POST",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "erase a person's data",
+  "role": "student",
+  "method": "POST",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "erase a person's data",
+  "role": "parent",
+  "method": "POST",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "erase a person's data",
+  "role": "auditor",
+  "method": "POST",
+  "path": "/tenants/{id}/privacy/erasures",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change AI policy",
+  "role": "anonymous",
+  "method": "PATCH",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "change AI policy",
+  "role": "super_admin",
+  "method": "PATCH",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "change AI policy",
+  "role": "school_admin",
+  "method": "PATCH",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change AI policy",
+  "role": "teacher",
+  "method": "PATCH",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change AI policy",
+  "role": "student",
+  "method": "PATCH",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change AI policy",
+  "role": "parent",
+  "method": "PATCH",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change AI policy",
+  "role": "auditor",
+  "method": "PATCH",
+  "path": "/tenants/{id}/ai/policy",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change branding",
+  "role": "anonymous",
+  "method": "PATCH",
+  "path": "/tenants/{id}/branding",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "change branding",
+  "role": "super_admin",
+  "method": "PATCH",
+  "path": "/tenants/{id}/branding",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "change branding",
+  "role": "school_admin",
+  "method": "PATCH",
+  "path": "/tenants/{id}/branding",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change branding",
+  "role": "teacher",
+  "method": "PATCH",
+  "path": "/tenants/{id}/branding",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change branding",
+  "role": "student",
+  "method": "PATCH",
+  "path": "/tenants/{id}/branding",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change branding",
+  "role": "parent",
+  "method": "PATCH",
+  "path": "/tenants/{id}/branding",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "change branding",
+  "role": "auditor",
+  "method": "PATCH",
+  "path": "/tenants/{id}/branding",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "add a subject",
+  "role": "anonymous",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/subjects",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "add a subject",
+  "role": "super_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/subjects",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "add a subject",
+  "role": "teacher",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/subjects",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "add a subject",
+  "role": "student",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/subjects",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "add a subject",
+  "role": "parent",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/subjects",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "add a subject",
+  "role": "auditor",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/subjects",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "grade a submission",
+  "role": "anonymous",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/assignments/{id}/submissions/{id}/grade",
+  "expected": "refused",
+  "status": 401,
+  "result": "PASS"
+ },
+ {
+  "check": "grade a submission",
+  "role": "super_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/assignments/{id}/submissions/{id}/grade",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "grade a submission",
+  "role": "student",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/assignments/{id}/submissions/{id}/grade",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "grade a submission",
+  "role": "parent",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/assignments/{id}/submissions/{id}/grade",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "grade a submission",
+  "role": "auditor",
+  "method": "POST",
+  "path": "/tenants/{id}/schools/{id}/assignments/{id}/submissions/{id}/grade",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "guardian reads another child (overview)",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/my-children/{id}/overview",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "guardian reads another child (grades)",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/my-children/{id}/grades",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "guardian reads another child (attendance)",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/my-children/{id}/attendance",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "guardian reads another child (assignments)",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/my-children/{id}/assignments",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "guardian reads another child (exams)",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/my-children/{id}/exams",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "guardian reads another child (report-card)",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/my-children/{id}/report-card",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "guardian reads another child (learning)",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/my-children/{id}/learning",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "guardian reads another child (timetable)",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/my-children/{id}/timetable",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "student reads another student's profile",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/people/{id}/profile",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "teacher reads a school where they do not teach",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/assignments",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "school admin reads another school",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/schools/{id}/classrooms",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "school admin adds a member to another school",
+  "role": "school_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "school admin grants owner",
+  "role": "school_admin",
+  "method": "POST",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "owner",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "school_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "teacher",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "student",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "parent",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/schools",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/reports/overview",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "another organization's data",
+  "role": "auditor",
+  "method": "GET",
+  "path": "/tenants/{id}/billing",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "platform admin reads tenant members without a support grant",
+  "role": "super_admin",
+  "method": "GET",
+  "path": "/tenants/{id}/members",
+  "expected": "refused",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "refresh cookie is HttpOnly and SameSite",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "HttpOnly; SameSite",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "refresh without the CSRF header is refused",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "403",
+  "status": 403,
+  "result": "PASS"
+ },
+ {
+  "check": "no CORS grant to other origins",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "no Access-Control-Allow-Origin",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "password reset does not reveal accounts",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "same answer",
+  "status": 202,
+  "result": "PASS"
+ },
+ {
+  "check": "errors carry no internals",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "no stack trace",
+  "status": 422,
+  "result": "PASS"
+ },
+ {
+  "check": "public path /metrics",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "nothing sensitive",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "public path /api/v1/openapi.json",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "nothing sensitive",
+  "status": 200,
+  "result": "PASS"
+ },
+ {
+  "check": "public path /.env",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "nothing sensitive",
+  "status": 404,
+  "result": "PASS"
+ },
+ {
+  "check": "public path /api/v1/files/not-a-token",
+  "role": "-",
+  "method": "-",
+  "path": "-",
+  "expected": "nothing sensitive",
+  "status": 404,
+  "result": "PASS"
+ }
+]

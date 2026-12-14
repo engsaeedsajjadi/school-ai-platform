@@ -11,6 +11,7 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -25,7 +26,12 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from school_api.core.config import Settings, get_settings
-from school_api.modules.live.provider import LiveKitProvider, ProviderError, sha256_b64
+from school_api.modules.live.provider import (
+    LiveKitProvider,
+    ProviderError,
+    RecordingState,
+    sha256_b64,
+)
 from school_api.modules.live.router import get_provider
 from tests.conftest import World, auth, grant, login, make_tenant, make_user
 from tests.test_assignments import Hw
@@ -48,6 +54,7 @@ class FakeProvider(LiveKitProvider):
         self.calls: list[tuple[str, ...]] = []
         self.lock = threading.Lock()
         self.down = False
+        self.states: dict[str, RecordingState] = {}
 
     def _log(self, *call: str) -> None:
         with self.lock:
@@ -81,7 +88,12 @@ class FakeProvider(LiveKitProvider):
         return f"EG_{uuid.uuid4().hex[:12]}"
 
     def stop_recording(self, egress_id: str) -> None:
+        if self.down:
+            raise ProviderError("stop_egress", retryable=True)
         self._log("stop_record", egress_id)
+
+    def recording_state(self, egress_id: str) -> RecordingState | None:
+        return self.states.get(egress_id)
 
     def health(self) -> bool:
         return not self.down
@@ -279,6 +291,18 @@ def test_join_tokens_carry_role_limited_grants(
     assert exp - datetime.now(UTC) <= timedelta(
         seconds=get_settings().livekit_token_ttl_seconds + 5
     )
+
+
+def test_a_live_class_can_be_rejoined_after_everyone_left(
+    client: TestClient, hw: Hw, lkp: FakeProvider
+) -> None:
+    # The media server drops a room a minute after the last person leaves; while the class is
+    # still running, whoever comes back first needs it again.
+    s = live(client, hw)
+    before = len(lkp.named("ensure_room"))
+    r = join(client, hw, s["id"], hw.teacher)
+    assert r.status_code == 200, r.text
+    assert lkp.named("ensure_room")[before:] == [("ensure_room", r.json()["room_name"])]
 
 
 def test_join_refusals(client: TestClient, hw: Hw, lkp: FakeProvider, db: Session) -> None:
@@ -547,7 +571,7 @@ def test_breakout_rooms_move_students(client: TestClient, hw: Hw, lkp: FakeProvi
     # The teacher can enter any room; the main room is the default.
     assert join(client, hw, sid, hw.teacher).json()["room_kind"] == "main"
     # Rooms are created on the media server when first used: main at start, one breakout.
-    assert len(lkp.named("ensure_room")) == 2
+    assert {c[1] for c in lkp.named("ensure_room")} == {a["room_name"], ja["room_name"]}
     r = client.delete(hw.t(f"/live-sessions/{sid}/breakouts"), headers=hw.teacher)
     assert r.status_code == 200, r.text
     back = join(client, hw, sid, hw.student).json()
@@ -994,3 +1018,284 @@ def test_the_class_recorder_is_let_in_and_other_recorders_are_not(
         body = webhook_body("participant_joined", room, identity, recorder=recorder)
         assert post_hook(client, body).json()["status"] == "processed"
         assert ("remove", room, identity) in lkp.named("remove")
+
+
+@dataclass
+class Recorded:
+    """A class being recorded with everyone's consent, and the recorder's webhooks."""
+
+    client: TestClient
+    hw: Hw
+    db: Session
+    sid: str
+    room: str
+    rec_id: str
+
+    def row(self) -> Any:
+        self.db.rollback()
+        return self.db.execute(
+            text("SELECT * FROM live_recordings WHERE id = :r"), {"r": self.rec_id}
+        ).one()
+
+    def hook(self, status: Any, egress_id: str | None = None, **kw: Any) -> None:
+        info = lk.EgressInfo(
+            egress_id=egress_id or self.row().egress_id, room_name=self.room, status=status, **kw
+        )
+        r = post_hook(self.client, webhook_body("egress_updated", self.room, egress_info=info))
+        assert r.json()["status"] == "processed", r.text
+
+    def path(self, tail: str = "") -> str:
+        return self.hw.s(f"/live-sessions/{self.sid}/recordings{tail}")
+
+    def status(self) -> str:
+        rows = self.client.get(self.path(), headers=self.hw.teacher).json()
+        return str(next(x for x in rows if x["id"] == self.rec_id)["status"])
+
+
+def _ready_to_record(client: TestClient, hw: Hw, db: Session) -> str:
+    from school_api.modules.tenancy.service import CONSENT_POLICY_VERSION
+
+    s = live(client, hw, recording_allowed=True, student_user_ids=[hw.student_id])
+    sid = str(s["id"])
+    ready = client.get(hw.s(f"/live-sessions/{sid}/recording-readiness"), headers=hw.teacher).json()
+    if "storage" in ready["reasons"]:
+        pytest.skip("object storage not configured")
+    consent = {"decision": "granted", "policy_version": CONSENT_POLICY_VERSION}
+    client.post(hw.t(f"/live-sessions/{sid}/recording-consent"), json=consent, headers=hw.teacher)
+    guardian_grants_recording(db, hw)
+    return sid
+
+
+@pytest.fixture
+def recorded(
+    client: TestClient, hw: Hw, lkp: FakeProvider, recording_on: None, db: Session
+) -> Recorded:
+    sid = _ready_to_record(client, hw, db)
+    r = client.post(hw.s(f"/live-sessions/{sid}/recordings"), headers=hw.teacher)
+    assert r.status_code == 201, r.text
+    room = db.execute(
+        text("SELECT room_name FROM live_rooms WHERE session_id = :s AND kind = 'main'"), {"s": sid}
+    ).scalar()
+    return Recorded(client, hw, db, sid, str(room), r.json()["id"])
+
+
+def _sync(lkp: FakeProvider) -> int | None:
+    from school_api.db.session import get_sessionmaker
+    from school_api.modules.live import service as live_service
+
+    return live_service.sync_recordings(
+        get_sessionmaker(), live_settings(live_recording_enabled=True), lkp
+    )
+
+
+def test_a_recorder_that_fails_to_start_is_started_again(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    """The failure seen against a real Egress: its browser was slow on a cold server."""
+    first = recorded.row().egress_id
+    slow = "page load error: websocket url timeout reached"
+    recorded.hook(lk.EgressStatus.EGRESS_FAILED, error=slow)
+    row = recorded.row()
+    assert row.status == "starting" and row.egress_id != first and row.error == slow
+    starts = lkp.named("record")
+    assert len(starts) == 2 and starts[0] == starts[1], "same room, same file"
+    # A late webhook of the first recorder changes nothing.
+    recorded.hook(lk.EgressStatus.EGRESS_ABORTED, egress_id=first)
+    assert recorded.row().status == "starting" and len(lkp.named("record")) == 2
+    # The second recorder works: an ordinary recording, with no error left on it.
+    recorded.hook(lk.EgressStatus.EGRESS_ACTIVE)
+    recorded.hook(lk.EgressStatus.EGRESS_COMPLETE, file_results=[lk.FileInfo(size=9)])
+    row = recorded.row()
+    assert (row.status, row.size_bytes, row.error) == ("complete", 9, None)
+
+
+def test_a_recorder_that_keeps_failing_ends_as_failed_and_frees_the_class(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    recorded.hook(lk.EgressStatus.EGRESS_FAILED, error="one")
+    recorded.hook(lk.EgressStatus.EGRESS_FAILED, error="two")
+    assert recorded.row().status == "starting"
+    recorded.hook(lk.EgressStatus.EGRESS_FAILED, error="three")
+    row = recorded.row()
+    assert (row.status, row.error) == ("failed", "three") and row.ended_at is not None
+    assert len(lkp.named("record")) == 3
+    # The teacher can start a new one.
+    r = recorded.client.post(recorded.path(), headers=recorded.hw.teacher)
+    assert r.status_code == 201, r.text
+
+
+def test_a_recording_that_already_ran_is_not_restarted(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    """A second recorder would write over what the first one stored."""
+    recorded.hook(lk.EgressStatus.EGRESS_ACTIVE)
+    recorded.hook(lk.EgressStatus.EGRESS_FAILED, error="upload failed")
+    assert recorded.row().status == "failed" and len(lkp.named("record")) == 1
+
+
+def test_webhooks_out_of_order_never_move_a_recording_back(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    stop = recorded.path(f"/{recorded.rec_id}/stop")
+    assert recorded.client.post(stop, headers=recorded.hw.teacher).json()["status"] == "ending"
+    recorded.hook(lk.EgressStatus.EGRESS_ACTIVE)
+    assert recorded.status() == "ending"
+    recorded.hook(lk.EgressStatus.EGRESS_COMPLETE, file_results=[lk.FileInfo(size=7)])
+    recorded.hook(lk.EgressStatus.EGRESS_ENDING)
+    assert recorded.status() == "complete"
+    # Stopped before it began: no second try against the teacher's own decision.
+    assert len(lkp.named("record")) == 1
+
+
+def test_two_start_requests_at_once_make_one_recording(
+    client: TestClient, hw: Hw, lkp: FakeProvider, recording_on: None, db: Session
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    sid = _ready_to_record(client, hw, db)
+    with ThreadPoolExecutor(4) as pool:
+        codes = sorted(
+            pool.map(
+                lambda _: (
+                    client.post(
+                        hw.s(f"/live-sessions/{sid}/recordings"), headers=hw.teacher
+                    ).status_code
+                ),
+                range(4),
+            )
+        )
+    assert codes == [201, 409, 409, 409]
+    assert len(lkp.named("record")) == 1
+
+
+def test_stop_and_end_of_class_at_once_leave_one_ending_recording(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    c, hw = recorded.client, recorded.hw
+    recorded.hook(lk.EgressStatus.EGRESS_ACTIVE)
+    urls = [recorded.path(f"/{recorded.rec_id}/stop"), hw.s(f"/live-sessions/{recorded.sid}/end")]
+    with ThreadPoolExecutor(2) as pool:
+        codes = list(pool.map(lambda u: c.post(u, headers=hw.teacher).status_code, urls))
+    assert codes == [200, 200]
+    assert recorded.row().status == "ending" and lkp.named("stop_record")
+    # Its last webhook arrives after the class is over and still completes the file.
+    recorded.hook(lk.EgressStatus.EGRESS_COMPLETE, file_results=[lk.FileInfo(size=5)])
+    assert recorded.status() == "complete"
+
+
+def test_a_stop_the_media_server_missed_is_sent_again(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    recorded.hook(lk.EgressStatus.EGRESS_ACTIVE)
+    lkp.down = True
+    stop = recorded.path(f"/{recorded.rec_id}/stop")
+    assert recorded.client.post(stop, headers=recorded.hw.teacher).status_code == 200
+    assert recorded.row().status == "ending" and lkp.named("stop_record") == []
+    lkp.down = False
+    # Pressing stop again sends it; so does the worker, with nobody watching.
+    recorded.client.post(stop, headers=recorded.hw.teacher)
+    assert len(lkp.named("stop_record")) == 1
+    lkp.states[recorded.row().egress_id] = RecordingState("active", None, None, None)
+    assert _sync(lkp) == 1
+    assert len(lkp.named("stop_record")) == 2 and recorded.row().status == "ending"
+
+
+def test_the_worker_finishes_a_recording_whose_webhook_never_came(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    egress_id = recorded.row().egress_id
+    lkp.states[egress_id] = RecordingState("complete", 4321, 60, None)
+    assert _sync(lkp) == 1
+    row = recorded.row()
+    assert (row.status, row.size_bytes, row.duration_seconds) == ("complete", 4321, 60)
+    assert _sync(lkp) == 0, "nothing open any more"
+
+
+@pytest.mark.parametrize("stored", [True, False])
+def test_a_recording_the_media_server_forgot_is_settled_by_its_file(
+    recorded: Recorded, lkp: FakeProvider, stored: bool
+) -> None:
+    import io
+
+    from school_api.core.storage import get_store
+
+    # Too early to call it lost: the media server may simply not list it yet.
+    assert _sync(lkp) == 1 and recorded.row().status == "starting"
+    if stored:
+        get_store(live_settings()).put(recorded.row().storage_key, io.BytesIO(b"mp4!"), "video/mp4")
+    # "last start": both restarts were used, so only the file can settle it.
+    recorded.db.execute(
+        text(
+            "UPDATE live_recordings SET started_at = now() - interval '1 hour', "
+            "error = 'last start: x'"
+        )
+    )
+    recorded.db.commit()
+    assert _sync(lkp) == 1
+    row = recorded.row()
+    assert (row.status, row.size_bytes) == (("complete", 4) if stored else ("failed", None))
+    # Either way retention applies again: only settled recordings are purged.
+    assert row.ended_at is not None
+
+
+def test_a_recorder_that_died_does_not_keep_the_recording_open(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    """The media server goes on saying "active" for a recorder that is gone."""
+    recorded.hook(lk.EgressStatus.EGRESS_ACTIVE)
+    lkp.states[recorded.row().egress_id] = RecordingState("active", None, None, None)
+    end = recorded.hw.s(f"/live-sessions/{recorded.sid}/end")
+    assert recorded.client.post(end, headers=recorded.hw.teacher).status_code == 200
+    # Right after the class the recorder may still be saving a long file.
+    assert _sync(lkp) == 1 and recorded.row().status == "ending"
+    recorded.db.execute(
+        text(
+            "UPDATE live_sessions SET started_at = now() - interval '4 hours', "
+            "ended_at = now() - interval '3 hours' WHERE id = :s"
+        ),
+        {"s": recorded.sid},
+    )
+    recorded.db.execute(text("UPDATE live_recordings SET started_at = now() - interval '4 hours'"))
+    recorded.db.commit()
+    assert _sync(lkp) == 1
+    row = recorded.row()
+    assert row.status == "failed" and "lost" in row.error
+    assert _sync(lkp) == 0
+
+
+def test_recording_stops_when_a_guardian_withdraws_consent(
+    recorded: Recorded, lkp: FakeProvider
+) -> None:
+    recorded.hook(lk.EgressStatus.EGRESS_ACTIVE)
+    lkp.states[recorded.row().egress_id] = RecordingState("active", None, None, None)
+    assert _sync(lkp) == 1 and recorded.row().status == "active"
+    recorded.db.execute(
+        text(
+            "INSERT INTO consent_records (id, tenant_id, student_user_id, guardian_user_id, "
+            "relation_id, consent_type, decision, policy_version, created_at) "
+            "SELECT gen_random_uuid(), tenant_id, student_user_id, guardian_user_id, relation_id, "
+            "consent_type, 'withdrawn', policy_version, now() FROM consent_records "
+            "WHERE consent_type = 'class_recording'"
+        )
+    )
+    recorded.db.commit()
+    # At the latest on the worker's next pass; at once when the student joins.
+    assert join(recorded.client, recorded.hw, recorded.sid, recorded.hw.student).status_code == 200
+    assert recorded.row().status == "ending" and len(lkp.named("stop_record")) == 1
+    again = recorded.client.post(recorded.path(), headers=recorded.hw.teacher)
+    assert again.status_code == 409
+
+
+def test_only_one_worker_syncs_recordings_at_a_time(recorded: Recorded, lkp: FakeProvider) -> None:
+    from school_api.modules.live import service as live_service
+
+    recorded.db.execute(text("SELECT pg_advisory_lock(:k)"), {"k": live_service._SYNC_LOCK_KEY})
+    try:
+        assert _sync(lkp) is None
+    finally:
+        recorded.db.execute(
+            text("SELECT pg_advisory_unlock(:k)"), {"k": live_service._SYNC_LOCK_KEY}
+        )
+        recorded.db.commit()

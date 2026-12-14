@@ -106,7 +106,7 @@ def test_a_real_uvicorn_server_never_logs_the_raw_path() -> None:
     )
     try:
         base = f"http://127.0.0.1:{port}"
-        for _ in range(100):
+        for _ in range(600):  # importing the app takes over 10 s on a busy machine
             try:
                 urllib.request.urlopen(f"{base}/api/v1/platform/health/live", timeout=1)  # noqa: S310
                 break
@@ -147,7 +147,7 @@ def test_serve_with_several_processes_adds_up_their_metrics(tmp_path: Path) -> N
     )
     base = f"http://127.0.0.1:{port}"
     try:
-        for _ in range(200):
+        for _ in range(600):
             try:
                 urllib.request.urlopen(f"{base}/api/v1/platform/health/live", timeout=1)  # noqa: S310
                 break

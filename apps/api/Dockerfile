@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1
+ARG MEDIA_ENGINES=0
 FROM ghcr.io/astral-sh/uv:0.11.32 AS uv
 
 FROM python:3.13-slim-trixie AS build
@@ -10,21 +11,44 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
-FROM python:3.13-slim-trixie AS runtime
+# Tesseract 5.3.4 from Ubuntu 24.04, the very package CI tests with. Debian trixie has 5.5.0,
+# which drops whole Persian lines that 5.3.4 reads (docs/audit/pre-merge-final-report.md). It
+# is copied with all its libraries and their loader, so it shares nothing with the Debian image.
+FROM ubuntu:24.04 AS ocr-1
+RUN apt-get update --error-on=any && apt-get -y upgrade \
+ && apt-get install -y --no-install-recommends \
+      tesseract-ocr=5.3.4* tesseract-ocr-fas tesseract-ocr-eng \
+ && mkdir -p /opt/tesseract/lib \
+ && cp /usr/bin/tesseract /opt/tesseract/tesseract.bin \
+ && cp -r /usr/share/tesseract-ocr/5/tessdata /opt/tesseract/tessdata \
+ && ldd /usr/bin/tesseract | grep -o '/[^ ]*' | xargs -I{} cp -L {} /opt/tesseract/lib/ \
+ && printf '%s\n' '#!/bin/sh' 'd=/opt/tesseract' 'export TESSDATA_PREFIX="$d/tessdata"' \
+      'exec "$d"/lib/ld-linux*.so.* --library-path "$d/lib" "$d/tesseract.bin" "$@"' \
+      > /opt/tesseract/tesseract \
+ && chmod 755 /opt/tesseract/tesseract \
+ && rm -rf /var/lib/apt/lists/*
+
+FROM scratch AS ocr-0
+WORKDIR /opt/tesseract
+
 # Optional engines for reading photos and reading text aloud on this server (REM-007):
 # `docker compose build --build-arg MEDIA_ENGINES=1 api`. Off by default, so the standard image
 # and its scan do not change.
-ARG MEDIA_ENGINES=""
+FROM ocr-${MEDIA_ENGINES:-0} AS ocr
+
+FROM python:3.13-slim-trixie AS runtime
+ARG MEDIA_ENGINES
 # Security fixes released after the base image was built, and no package manager left in the
 # image: the app never runs pip, and pip's own vendored libraries carried known CVEs (Trivy).
 RUN apt-get update --error-on=any && apt-get -y upgrade \
  && if [ "$MEDIA_ENGINES" = "1" ]; then apt-get install -y --no-install-recommends \
-      tesseract-ocr tesseract-ocr-fas tesseract-ocr-eng espeak-ng; fi \
+      espeak-ng && ln -s /opt/tesseract/tesseract /usr/local/bin/tesseract; fi \
  && rm -rf /var/lib/apt/lists/* \
  && rm -rf /usr/local/lib/python3.13/site-packages/pip* /usr/local/lib/python3.13/ensurepip \
     /usr/local/bin/pip* \
  && useradd --system --uid 10001 --home /app school
 WORKDIR /app
+COPY --from=ocr /opt/tesseract /opt/tesseract
 COPY --from=build --chown=school:school /app/.venv ./.venv
 COPY --chown=school:school alembic.ini ./
 COPY --chown=school:school migrations ./migrations

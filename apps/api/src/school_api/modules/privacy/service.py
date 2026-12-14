@@ -224,9 +224,10 @@ _IN_TENANT: list[tuple[str, str]] = [
     ),
     (
         "import_rows_blanked",
-        "UPDATE import_rows SET display_name = NULL, email = NULL, phone = NULL "
+        "UPDATE import_rows SET display_name = NULL, email = NULL, phone = NULL, data = NULL "
         "WHERE tenant_id = :t AND user_id = :u "
-        "AND (display_name IS NOT NULL OR email IS NOT NULL OR phone IS NOT NULL)",
+        "AND (display_name IS NOT NULL OR email IS NOT NULL OR phone IS NOT NULL "
+        "OR data IS NOT NULL)",
     ),
     (
         "memberships_suspended",

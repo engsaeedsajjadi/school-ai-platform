@@ -1,0 +1,804 @@
+{
+ "rows": [
+  {
+   "role": "anonymous",
+   "page": "login",
+   "device": "desktop",
+   "ttfb": 39,
+   "fcp": 124,
+   "lcp": 124,
+   "cls": 0.012,
+   "inp": 24,
+   "long": 0,
+   "ready": 353,
+   "js": 175138,
+   "img": 0,
+   "total": 276494,
+   "requests": 19
+  },
+  {
+   "role": "anonymous",
+   "page": "welcome",
+   "device": "desktop",
+   "ttfb": 33,
+   "fcp": 108,
+   "lcp": 108,
+   "cls": 0.024,
+   "inp": 32,
+   "long": 4,
+   "ready": 470,
+   "js": 183364,
+   "img": 0,
+   "total": 300428,
+   "requests": 29
+  },
+  {
+   "role": "anonymous",
+   "page": "pricing",
+   "device": "desktop",
+   "ttfb": 28,
+   "fcp": 96,
+   "lcp": 96,
+   "cls": 0.065,
+   "inp": 24,
+   "long": 3,
+   "ready": 550,
+   "js": 180564,
+   "img": 0,
+   "total": 312644,
+   "requests": 39
+  },
+  {
+   "role": "anonymous",
+   "page": "login",
+   "device": "mobile",
+   "ttfb": 153,
+   "fcp": 476,
+   "lcp": 476,
+   "cls": 0.07,
+   "inp": 24,
+   "long": 185,
+   "ready": 2690,
+   "js": 175138,
+   "img": 0,
+   "total": 276481,
+   "requests": 19
+  },
+  {
+   "role": "anonymous",
+   "page": "welcome",
+   "device": "mobile",
+   "ttfb": 230,
+   "fcp": 644,
+   "lcp": 644,
+   "cls": 0.024,
+   "inp": 32,
+   "long": 73,
+   "ready": 3984,
+   "js": 183344,
+   "img": 0,
+   "total": 300396,
+   "requests": 29
+  },
+  {
+   "role": "anonymous",
+   "page": "pricing",
+   "device": "mobile",
+   "ttfb": 152,
+   "fcp": 716,
+   "lcp": 716,
+   "cls": 0.17,
+   "inp": 32,
+   "long": 47,
+   "ready": 3823,
+   "js": 180561,
+   "img": 0,
+   "total": 298692,
+   "requests": 31
+  },
+  {
+   "role": "super_admin",
+   "page": "dashboard",
+   "device": "desktop",
+   "ttfb": 278,
+   "fcp": 432,
+   "lcp": 832,
+   "cls": 0,
+   "inp": 32,
+   "long": 8,
+   "ready": 933,
+   "js": 182100,
+   "img": 0,
+   "total": 280470,
+   "requests": 18
+  },
+  {
+   "role": "super_admin",
+   "page": "admin",
+   "device": "desktop",
+   "ttfb": 176,
+   "fcp": 268,
+   "lcp": 3924,
+   "cls": 0,
+   "inp": 24,
+   "long": 5,
+   "ready": 3906,
+   "js": 193875,
+   "img": 0,
+   "total": 294728,
+   "requests": 22
+  },
+  {
+   "role": "super_admin",
+   "page": "dashboard",
+   "device": "mobile",
+   "ttfb": 160,
+   "fcp": 484,
+   "lcp": 2532,
+   "cls": 0,
+   "inp": 24,
+   "long": 36,
+   "ready": 2706,
+   "js": 182091,
+   "img": 0,
+   "total": 280446,
+   "requests": 18
+  },
+  {
+   "role": "super_admin",
+   "page": "admin",
+   "device": "mobile",
+   "ttfb": 368,
+   "fcp": 696,
+   "lcp": 2812,
+   "cls": 0,
+   "inp": 32,
+   "long": 68,
+   "ready": 3866,
+   "js": 193892,
+   "img": 0,
+   "total": 294758,
+   "requests": 22
+  },
+  {
+   "role": "owner",
+   "page": "dashboard",
+   "device": "desktop",
+   "ttfb": 113,
+   "fcp": 204,
+   "lcp": 664,
+   "cls": 0,
+   "inp": 24,
+   "long": 15,
+   "ready": 783,
+   "js": 182105,
+   "img": 0,
+   "total": 278496,
+   "requests": 17
+  },
+  {
+   "role": "owner",
+   "page": "workspace",
+   "device": "desktop",
+   "ttfb": 137,
+   "fcp": 316,
+   "lcp": 1784,
+   "cls": 0.089,
+   "inp": 32,
+   "long": 47,
+   "ready": 7357,
+   "js": 281810,
+   "img": 0,
+   "total": 424277,
+   "requests": 92
+  },
+  {
+   "role": "owner",
+   "page": "billing",
+   "device": "desktop",
+   "ttfb": 394,
+   "fcp": 704,
+   "lcp": 2568,
+   "cls": 0.16,
+   "inp": 32,
+   "long": 7,
+   "ready": 2540,
+   "js": 183864,
+   "img": 0,
+   "total": 286911,
+   "requests": 24
+  },
+  {
+   "role": "owner",
+   "page": "dashboard",
+   "device": "mobile",
+   "ttfb": 154,
+   "fcp": 440,
+   "lcp": 2636,
+   "cls": 0,
+   "inp": 24,
+   "long": 188,
+   "ready": 2808,
+   "js": 182091,
+   "img": 0,
+   "total": 278477,
+   "requests": 17
+  },
+  {
+   "role": "owner",
+   "page": "workspace",
+   "device": "mobile",
+   "ttfb": 153,
+   "fcp": 468,
+   "lcp": 3376,
+   "cls": 0.142,
+   "inp": 24,
+   "long": 78,
+   "ready": 8434,
+   "js": 281808,
+   "img": 0,
+   "total": 424276,
+   "requests": 92
+  },
+  {
+   "role": "owner",
+   "page": "billing",
+   "device": "mobile",
+   "ttfb": 152,
+   "fcp": 464,
+   "lcp": 3100,
+   "cls": 0.322,
+   "inp": 32,
+   "long": 17,
+   "ready": 3076,
+   "js": 183860,
+   "img": 0,
+   "total": 286908,
+   "requests": 24
+  },
+  {
+   "role": "teacher",
+   "page": "workspace",
+   "device": "desktop",
+   "ttfb": 31,
+   "fcp": 92,
+   "lcp": 772,
+   "cls": 0.089,
+   "inp": 24,
+   "long": 1,
+   "ready": 2042,
+   "js": 281828,
+   "img": 0,
+   "total": 417028,
+   "requests": 76
+  },
+  {
+   "role": "teacher",
+   "page": "workspace",
+   "device": "mobile",
+   "ttfb": 152,
+   "fcp": 464,
+   "lcp": 3584,
+   "cls": 0.17,
+   "inp": 40,
+   "long": 834,
+   "ready": 6065,
+   "js": 281823,
+   "img": 0,
+   "total": 417036,
+   "requests": 76
+  },
+  {
+   "role": "student",
+   "page": "workspace",
+   "device": "desktop",
+   "ttfb": 56,
+   "fcp": 128,
+   "lcp": 804,
+   "cls": 0.03,
+   "inp": 32,
+   "long": 6,
+   "ready": 1093,
+   "js": 281803,
+   "img": 0,
+   "total": 395058,
+   "requests": 40
+  },
+  {
+   "role": "student",
+   "page": "learn",
+   "device": "desktop",
+   "ttfb": 26,
+   "fcp": 100,
+   "lcp": 448,
+   "cls": 0,
+   "inp": 32,
+   "long": 9,
+   "ready": 461,
+   "js": 181601,
+   "img": 0,
+   "total": 281550,
+   "requests": 19
+  },
+  {
+   "role": "student",
+   "page": "workspace",
+   "device": "mobile",
+   "ttfb": 152,
+   "fcp": 448,
+   "lcp": 3968,
+   "cls": 0,
+   "inp": 24,
+   "long": 563,
+   "ready": 4243,
+   "js": 281828,
+   "img": 0,
+   "total": 395087,
+   "requests": 40
+  },
+  {
+   "role": "student",
+   "page": "learn",
+   "device": "mobile",
+   "ttfb": 152,
+   "fcp": 472,
+   "lcp": 2456,
+   "cls": 0.005,
+   "inp": 24,
+   "long": 165,
+   "ready": 2754,
+   "js": 181614,
+   "img": 0,
+   "total": 281568,
+   "requests": 19
+  },
+  {
+   "role": "parent",
+   "page": "workspace",
+   "device": "desktop",
+   "ttfb": 25,
+   "fcp": 132,
+   "lcp": 716,
+   "cls": 0.031,
+   "inp": 24,
+   "long": 2,
+   "ready": 772,
+   "js": 281826,
+   "img": 0,
+   "total": 390039,
+   "requests": 33
+  },
+  {
+   "role": "parent",
+   "page": "workspace",
+   "device": "mobile",
+   "ttfb": 152,
+   "fcp": 456,
+   "lcp": 3612,
+   "cls": 0,
+   "inp": 24,
+   "long": 266,
+   "ready": 3773,
+   "js": 281828,
+   "img": 0,
+   "total": 390038,
+   "requests": 33
+  }
+ ],
+ "api": [
+  {
+   "path": "/api/v1/platform/billing/reports",
+   "calls": 3,
+   "median": 2904,
+   "max": 2977
+  },
+  {
+   "path": "/api/v1/tenants/{id}/reports/overview",
+   "calls": 3,
+   "median": 1267,
+   "max": 1794
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/safety-reports",
+   "calls": 3,
+   "median": 1098,
+   "max": 1627
+  },
+  {
+   "path": "/api/v1/tenants/{id}/ai/usage",
+   "calls": 3,
+   "median": 634,
+   "max": 1853
+  },
+  {
+   "path": "/api/v1/tenants/{id}/ai/policy",
+   "calls": 3,
+   "median": 621,
+   "max": 671
+  },
+  {
+   "path": "/api/v1/tenants/{id}/billing/payments",
+   "calls": 3,
+   "median": 533,
+   "max": 1112
+  },
+  {
+   "path": "/api/v1/tenants/{id}/billing",
+   "calls": 3,
+   "median": 499,
+   "max": 1511
+  },
+  {
+   "path": "/api/v1/tenants/{id}/billing/invoices",
+   "calls": 3,
+   "median": 492,
+   "max": 1273
+  },
+  {
+   "path": "/api/v1/tenants/{id}/members",
+   "calls": 18,
+   "median": 468,
+   "max": 1152
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/holidays",
+   "calls": 6,
+   "median": 445,
+   "max": 685
+  },
+  {
+   "path": "/api/v1/tenants/{id}/transfers",
+   "calls": 3,
+   "median": 444,
+   "max": 1925
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/assignments",
+   "calls": 6,
+   "median": 441,
+   "max": 1303
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/rubrics",
+   "calls": 6,
+   "median": 415,
+   "max": 1071
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/fields",
+   "calls": 6,
+   "median": 365,
+   "max": 1073
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/classrooms/{id}/learning",
+   "calls": 3,
+   "median": 357,
+   "max": 548
+  },
+  {
+   "path": "/api/v1/tenants/{id}/support-grants",
+   "calls": 3,
+   "median": 352,
+   "max": 684
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/schedules",
+   "calls": 6,
+   "median": 349,
+   "max": 1141
+  },
+  {
+   "path": "/api/v1/tenants/{id}/notification-templates",
+   "calls": 3,
+   "median": 315,
+   "max": 1320
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/grade-levels",
+   "calls": 15,
+   "median": 308,
+   "max": 1101
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/live-sessions",
+   "calls": 6,
+   "median": 301,
+   "max": 1178
+  },
+  {
+   "path": "/api/v1/tenants/{id}/imports",
+   "calls": 3,
+   "median": 300,
+   "max": 668
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/assignment-report",
+   "calls": 9,
+   "median": 298,
+   "max": 597
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/ai/knowledge",
+   "calls": 3,
+   "median": 294,
+   "max": 976
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/subjects",
+   "calls": 12,
+   "median": 288,
+   "max": 808
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/courses",
+   "calls": 12,
+   "median": 281,
+   "max": 773
+  },
+  {
+   "path": "/api/v1/tenants/{id}/notification-deliveries/failed",
+   "calls": 3,
+   "median": 275,
+   "max": 940
+  },
+  {
+   "path": "/api/v1/tenants/{id}/guardian-relations",
+   "calls": 3,
+   "median": 273,
+   "max": 940
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/ai/drafts",
+   "calls": 6,
+   "median": 273,
+   "max": 1013
+  },
+  {
+   "path": "/api/v1/tenants/{id}/ai/status",
+   "calls": 15,
+   "median": 267,
+   "max": 2000
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/teacher-assignments",
+   "calls": 38,
+   "median": 264,
+   "max": 1740
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/classrooms",
+   "calls": 12,
+   "median": 263,
+   "max": 1564
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/broadcasts",
+   "calls": 6,
+   "median": 247,
+   "max": 857
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/link-requests",
+   "calls": 3,
+   "median": 246,
+   "max": 934
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/exams",
+   "calls": 12,
+   "median": 245,
+   "max": 697
+  },
+  {
+   "path": "/api/v1/tenants/{id}/privacy/erasures",
+   "calls": 3,
+   "median": 240,
+   "max": 1135
+  },
+  {
+   "path": "/api/v1/tenants/{id}/ai/media",
+   "calls": 3,
+   "median": 233,
+   "max": 373
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/learning-paths",
+   "calls": 6,
+   "median": 225,
+   "max": 591
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/contents",
+   "calls": 12,
+   "median": 224,
+   "max": 612
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/calendar",
+   "calls": 12,
+   "median": 221,
+   "max": 1106
+  },
+  {
+   "path": "/api/v1/tenants/{id}/ai/conversations",
+   "calls": 3,
+   "median": 212,
+   "max": 372
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/question-banks",
+   "calls": 6,
+   "median": 206,
+   "max": 1403
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-safety-reports",
+   "calls": 12,
+   "median": 199,
+   "max": 1136
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools/{id}/academic-years",
+   "calls": 12,
+   "median": 189,
+   "max": 992
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-learning",
+   "calls": 3,
+   "median": 187,
+   "max": 374
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-timetable",
+   "calls": 6,
+   "median": 186,
+   "max": 921
+  },
+  {
+   "path": "/api/v1/tenants/{id}/notifications",
+   "calls": 12,
+   "median": 179,
+   "max": 959
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-live-sessions",
+   "calls": 6,
+   "median": 177,
+   "max": 856
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-assignments",
+   "calls": 3,
+   "median": 176,
+   "max": 261
+  },
+  {
+   "path": "/api/v1/tenants/{id}/conversations",
+   "calls": 9,
+   "median": 171,
+   "max": 924
+  },
+  {
+   "path": "/api/v1/tenants/{id}/notification-preferences",
+   "calls": 12,
+   "median": 168,
+   "max": 744
+  },
+  {
+   "path": "/api/v1/tenants/{id}/notifications/unread-count",
+   "calls": 12,
+   "median": 159,
+   "max": 1405
+  },
+  {
+   "path": "/api/v1/tenants/{id}/branding",
+   "calls": 21,
+   "median": 148,
+   "max": 1468
+  },
+  {
+   "path": "/api/v1/tenants/{id}/access",
+   "calls": 15,
+   "median": 148,
+   "max": 1086
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-attendance",
+   "calls": 3,
+   "median": 142,
+   "max": 216
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-link-requests",
+   "calls": 3,
+   "median": 134,
+   "max": 136
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-classes",
+   "calls": 10,
+   "median": 133,
+   "max": 857
+  },
+  {
+   "path": "/api/v1/tenants/{id}/schools",
+   "calls": 12,
+   "median": 130,
+   "max": 309
+  },
+  {
+   "path": "/api/v1/tenants/{id}/consents",
+   "calls": 3,
+   "median": 126,
+   "max": 697
+  },
+  {
+   "path": "/api/v1/tenants/{id}/push/subscriptions",
+   "calls": 12,
+   "median": 125,
+   "max": 578
+  },
+  {
+   "path": "/api/v1/tenants/{id}/privacy/policy",
+   "calls": 3,
+   "median": 122,
+   "max": 1046
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-exams",
+   "calls": 3,
+   "median": 121,
+   "max": 208
+  },
+  {
+   "path": "/api/v1/auth/refresh",
+   "calls": 27,
+   "median": 118,
+   "max": 552
+  },
+  {
+   "path": "/api/v1/tenants/{id}/regions",
+   "calls": 12,
+   "median": 118,
+   "max": 287
+  },
+  {
+   "path": "/api/v1/tenants/{id}/push/config",
+   "calls": 12,
+   "median": 117,
+   "max": 543
+  },
+  {
+   "path": "/api/v1/tenants/{id}/my-children",
+   "calls": 3,
+   "median": 113,
+   "max": 151
+  },
+  {
+   "path": "/api/v1/public/plans",
+   "calls": 9,
+   "median": 92,
+   "max": 1274
+  },
+  {
+   "path": "/api/v1/platform/tenants",
+   "calls": 3,
+   "median": 90,
+   "max": 91
+  },
+  {
+   "path": "/api/v1/platform/health/ready",
+   "calls": 6,
+   "median": 73,
+   "max": 150
+  },
+  {
+   "path": "/api/v1/tenants/{id}/sync/changes",
+   "calls": 3,
+   "median": 48,
+   "max": 166
+  }
+ ]
+}

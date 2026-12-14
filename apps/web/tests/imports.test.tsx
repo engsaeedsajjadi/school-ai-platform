@@ -129,6 +129,63 @@ describe("excel import", () => {
   });
 });
 
+describe("school setup workbook (D-112)", () => {
+  it("offers both templates, previews counts per sheet and names the column of each error", async () => {
+    const setupBatch: ImportBatch = {
+      ...batch,
+      id: "b2",
+      kind: "school_setup",
+      file_name: "school.xlsx",
+      total_rows: 4,
+      valid_rows: 2,
+      invalid_rows: 2,
+      sheets: ["classes", "timetable"],
+      summary: { validation: { classes: { valid: 1, invalid: 1 }, timetable: { valid: 1, invalid: 1 } } },
+    };
+    const urls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      urls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.includes("/imports/template")) return new Response(new Blob(["x"]), { status: 200 });
+      if (url.endsWith("/imports")) return json(200, [setupBatch]);
+      if (url.endsWith("/imports/b2")) {
+        return json(200, {
+          ...setupBatch,
+          rows: [
+            { sheet: "classes", row_number: 2, display_name: "هفتم ۱", email: null, phone: null, status: "valid", issues: [], data: {} },
+            { sheet: "classes", row_number: 3, display_name: "هفتم ۲", email: null, phone: null, status: "invalid", issues: ["year_unknown:سال تحصیلی"], data: {} },
+            { sheet: "timetable", row_number: 2, display_name: "هفتم ۱، شنبه 07:30", email: null, phone: null, status: "valid", issues: ["schedule_created"], data: {} },
+            { sheet: "timetable", row_number: 3, display_name: "هفتم ۱، شنبه 08:00", email: null, phone: null, status: "invalid", issues: ["schedule_conflict"], data: {} },
+          ],
+        });
+      }
+      return json(404, { error: { code: "not_found" } });
+    });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const { container } = render(<ImportsSection tenantId="t1" schools={[school]} onImported={vi.fn()} />);
+    const form = await screen.findByRole("form", { name: "بارگذاری فایل اکسل" });
+    await userEvent.selectOptions(within(form).getByLabelText("نوع"), "school_setup");
+    expect(screen.getByText(/یک برگه برای هر نوع اطلاعات/)).toBeTruthy();
+    await userEvent.click(within(form).getByRole("button", { name: "دریافت مثال پرشده" }));
+    expect(urls.some((u) => u.includes("/imports/template?kind=school_setup&sample=true"))).toBe(true);
+
+    await userEvent.click(await screen.findByRole("button", { name: "جزئیات" }));
+    const details = await screen.findByRole("region", { name: "جزئیات school.xlsx" });
+    const summary = within(details).getByRole("table", { name: "خلاصه هر برگه" });
+    expect(within(summary).getByText("برنامه هفتگی")).toBeTruthy();
+    expect(await within(details).findByText("«سال تحصیلی»: این سال تحصیلی نه در فایل است نه در برنامه")).toBeTruthy();
+    expect(within(details).getByText("با زنگ دیگری از همان کلاس، معلم یا مکان هم‌زمان است")).toBeTruthy();
+    expect(within(details).queryByText("هفتم ۱")).toBeNull(); // only errors by default
+    await userEvent.click(within(details).getByLabelText("فقط ردیف‌های دارای خطا"));
+    await userEvent.selectOptions(within(details).getByLabelText("برگه"), "timetable");
+    expect(within(details).getByText("برنامه هفتگی تازه (پیش‌نویس) ساخته می‌شود")).toBeTruthy();
+    expect(within(details).queryByText("هفتم ۲")).toBeNull();
+    expect(within(details).getByRole("button", { name: "ثبت ۲ ردیف" })).toBeTruthy();
+    expect((await axe.run(container)).violations).toEqual([]);
+  });
+});
+
 describe("profiles and account", () => {
   it("accepts common mobile spellings", async () => {
     const { looksLikeMobile } = await import("@/components/AccountForm");

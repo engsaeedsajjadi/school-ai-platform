@@ -1,0 +1,5 @@
+# Page screenshots of the crawl (about 40 MB) stay on the audit computer; make them again with
+# apps/web/ui-audit/crawl.mjs. Flows, errors and the "before" pictures are kept.
+screenshots/desktop/
+screenshots/mobile/
+screenshots/tablet/

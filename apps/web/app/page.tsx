@@ -19,7 +19,7 @@ export default function HomePage() {
   return (
     <AppShell>
       {(user) => (
-      <main className="mx-auto grid max-w-5xl gap-5 px-4 py-6 lg:grid-cols-[1fr_20rem]">
+      <main className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-5 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-5">
           <h1 className="text-xl font-extrabold">{tr("پیشخوان", "Dashboard")}</h1>
           <Card title={tr("حساب من", "My account")}>
@@ -37,13 +37,16 @@ export default function HomePage() {
               <ul className="flex flex-col gap-2">
                 {groupByTenant(user.memberships).map((g) => (
                   <li key={g.tenantId}>
-                    <Link
+                    {/* A full page load, not <Link>: the workspace page allows the microphone for voice
+                        questions in its Permissions-Policy header, and a client-side navigation would
+                        keep this document's policy, which closes it. */}
+                    <a
                       href={`/t/${g.tenantId}`}
                       className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-surface-muted px-3 py-2 text-sm hover:bg-border"
                     >
                       <span className="font-medium">{g.tenantName}</span>
                       <span className="text-text-muted">{g.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", "))}</span>
-                    </Link>
+                    </a>
                   </li>
                 ))}
               </ul>

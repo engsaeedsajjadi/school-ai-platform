@@ -53,14 +53,14 @@ describe("tutor with photos and voice", () => {
     api({ ...all, ocr: false, stt: false, tts: false });
     render(<AITutorSection tenantId="t1" />);
     expect(await screen.findByRole("button", { name: "بپرس" })).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "متن از تصویر" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "متن از تصویر (آزمایشی)" })).toBeNull());
     expect(screen.queryByRole("button", { name: "پرسش با صدا" })).toBeNull();
   });
 
   it("puts the text read from a photo into the question", async () => {
     const calls = api(all, (path, method) => (path.endsWith("/ai/ocr") && method === "POST" ? json(200, { text: "مساحت دایره چیست؟", request_id: "r1", provider: "tesseract" }) : undefined));
     const { container } = render(<AITutorSection tenantId="t1" />);
-    await screen.findByRole("button", { name: "متن از تصویر" });
+    await screen.findByRole("button", { name: "متن از تصویر (آزمایشی)" });
     const input = screen.getByTestId("ocr-input") as HTMLInputElement;
     expect(input.accept).toBe("image/png,image/jpeg,image/webp");
     fireEvent.change(input, { target: { files: [new File([new Uint8Array([137, 80, 78, 71])], "page.png", { type: "image/png" })] } });

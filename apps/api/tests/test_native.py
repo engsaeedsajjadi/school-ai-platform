@@ -345,6 +345,7 @@ def test_production_refuses_local_fcm_endpoints() -> None:
             smtp_host=None,
             jwt_secret="x" * 64,
             data_encryption_key=base64.b64encode(b"k" * 32).decode(),  # any 32-byte key
+            redis_url="redis://:test-only-password@localhost:6379/15",  # gitleaks:allow
             fcm_allow_insecure_endpoints=True,
         )
     with pytest.raises(ValueError, match="FCM_PROJECT_ID"):

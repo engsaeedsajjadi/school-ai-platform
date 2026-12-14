@@ -12,7 +12,7 @@
   --color-primary: #0f5f58;
   --color-primary-strong: #0a4540;
   --color-on-primary: #ffffff;
-  --color-accent: #b4532a;
+  --color-accent: #a84b25;
   --color-success: #1f7a43;
   --color-danger: #b3261e;
   --color-danger-bg: #fbeceb;
@@ -113,6 +113,11 @@ html {
   color: var(--color-text);
   font-family: var(--font-sans);
   font-feature-settings: "ss01";
+}
+
+/* Keeps a section and the focused control clear of the sticky section list (SectionIndex). */
+html:has([data-section-index]) {
+  scroll-padding-top: 4.5rem;
 }
 
 :focus-visible {

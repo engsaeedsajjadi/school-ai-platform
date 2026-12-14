@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateField } from "@/components/JalaliDate";
 import { academics, type Classroom, type Enrollment, type School } from "@/lib/api";
 import { formatJalaliDate, formatJalaliDateTime, parseJalaliDate } from "@/lib/date";
 import { tr } from "@/lib/i18n";
@@ -17,7 +18,7 @@ import {
   type ReportStatus,
 } from "@/lib/safeguarding";
 
-import { Alert, Badge, Button, Card, Field, Select } from "../ui";
+import { Alert, Badge, Button, Card, Select } from "../ui";
 import { errorText, Loading, useLoad, type Notice } from "./shared";
 
 const area = "min-h-24 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-base text-text";
@@ -403,13 +404,13 @@ function Notes({ tenantId, schoolId, studentId }: { tenantId: string; schoolId: 
           <textarea id="cn-body" className={area} value={body} maxLength={8000} onChange={(e) => setBody(e.target.value)} />
         </div>
         <div className="max-w-xs">
-          <Field
+          <JalaliDateField
             id="cn-follow-up"
             label={tr("پیگیری در تاریخ (اختیاری)", "Follow up on (optional)")}
             placeholder="۱۴۰۵/۱۰/۰۱"
             value={followUp}
             error={followUpError}
-            onChange={(e) => setFollowUp(e.target.value)}
+            onChange={(v) => setFollowUp(v)}
           />
         </div>
         {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}

@@ -346,6 +346,22 @@ def run_worker(once: bool = False) -> int:
     if settings.live_recording_purge_interval_seconds > 0:
         threading.Thread(target=recording_purger, name="recording-purge", daemon=True).start()
 
+    def recording_syncer() -> None:
+        # Recordings whose webhook was lost or whose stop failed must not stay open forever.
+        from school_api.modules.live import service as live
+        from school_api.modules.live.provider import provider_for
+
+        while not stop.wait(settings.live_recording_sync_interval_seconds):
+            try:
+                provider = provider_for(settings)
+                if provider is not None:
+                    live.sync_recordings(make_session, settings, provider)
+            except Exception:
+                logging.getLogger("school_api.live").exception("recording_sync_loop_error")
+
+    if settings.live_recording_sync_interval_seconds > 0:
+        threading.Thread(target=recording_syncer, name="recording-sync", daemon=True).start()
+
     def retention_purger() -> None:
         # Data kept only for a while (REM-014, D-109): first pass five minutes after start.
         wait = min(300, settings.retention_purge_interval_seconds)

@@ -7,6 +7,7 @@ import { formatJalaliDate, toPersianDigits } from "@/lib/date";
 import { tr } from "@/lib/i18n";
 import { messageFor } from "@/lib/messages";
 
+import { ScrollX } from "./tenant/shared";
 import { Alert, Button, Card, Field } from "./ui";
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
@@ -130,7 +131,8 @@ export function TenantAdmin() {
           <p className="text-sm text-text-muted">{tr("هنوز مستأجری ساخته نشده است. اولین مدرسه را با فرم بالا بسازید.", "No tenants yet. Create the first school with the form above.")}</p>
         ) : null}
         {page.kind === "ok" && page.data.items.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div>
+            <ScrollX label={tr("فهرست مستأجرها", "Tenant list")}>
             <table className="w-full text-start text-sm">
               <caption className="sr-only">{tr("فهرست مستأجرها", "Tenant list")}</caption>
               <thead className="text-text-muted">
@@ -152,6 +154,7 @@ export function TenantAdmin() {
                 ))}
               </tbody>
             </table>
+            </ScrollX>
             <nav aria-label={tr("صفحه‌بندی مستأجرها", "Tenant pages")} className="mt-2 flex flex-wrap items-center gap-3 text-xs text-text-muted">
               <span>
                 {tr(

@@ -124,9 +124,14 @@ export class SyncEngine {
   static async resume(api: SyncApi = lms): Promise<SyncEngine | null> {
     const store = await OfflineStore.open();
     const owner = await store.getOwner();
-    if (!owner) return null;
+    // Close what is not handed over: an open connection blocks the next wipe of the copy.
+    if (!owner) {
+      store.close();
+      return null;
+    }
     if (owner.expiresAt <= Date.now()) {
       await store.clear();
+      store.close();
       if (typeof caches !== "undefined") await caches.delete(FILES_CACHE);
       return null;
     }
@@ -336,6 +341,11 @@ export class SyncEngine {
     const res = await fetch(d.url, { credentials: "same-origin" });
     if (!res.ok) throw new ApiError(res.status, "download_failed", "Download failed", null);
     const blob = await res.blob();
+    // Download managers (IDM and the like) can take a download over and hand the page an empty
+    // 204, which counts as `ok`. Never tell the learner a file is kept when it is not all there.
+    if (blob.size !== d.version.size_bytes) {
+      throw new ApiError(res.status, "download_incomplete", "Download incomplete", null);
+    }
     const cache = await caches.open(FILES_CACHE);
     await cache.put(
       fileUrl(d.version.id),
