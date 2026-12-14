@@ -1,15 +1,16 @@
 /**
- * The single place where instants become text for the UI: Jalali with Persian digits in the
- * Persian interface, Gregorian in the English one (D-13). Typed dates are always Jalali, the
- * school calendar. The backend stores and returns UTC ISO-8601; nothing else formats dates.
+ * The single place where instants become text for the UI: always the Jalali (Solar Hijri)
+ * calendar, the school calendar, with Persian digits in the Persian interface and Latin digits
+ * in the English one (D-111, replaces the Gregorian English display of D-13). Typed dates are
+ * Jalali too (components/JalaliDate.tsx). The backend stores and returns UTC ISO-8601; nothing else formats dates.
  */
 import { activeLocale } from "./i18n";
 
 export const DEFAULT_TIME_ZONE = "Asia/Tehran";
 
-/** Persian: Jalali calendar, Persian digits. English: Gregorian, e.g. "10 December 2026". */
+/** Persian: "۱۹ آذر ۱۴۰۵". English: the same Jalali date as "19 Azar 1405 AP". */
 function displayLocale(): string {
-  return activeLocale() === "en" ? "en-GB-u-ca-gregory-nu-latn" : "fa-IR-u-ca-persian-nu-arabext";
+  return activeLocale() === "en" ? "en-GB-u-ca-persian-nu-latn" : "fa-IR-u-ca-persian-nu-arabext";
 }
 
 function toDate(value: string | Date): Date {
@@ -160,4 +161,27 @@ export function isoDateIn(value: string | Date = new Date(), timeZone = DEFAULT_
 /** An ISO calendar date moved by whole days. */
 export function addDays(isoDate: string, days: number): string {
   return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * A Gregorian accounting month ("2026-12", as platform billing keeps them) shown in the Jalali
+ * calendar as the span it covers, e.g. "۱۰ آذر ۱۴۰۵ تا ۱۰ دی ۱۴۰۵".
+ */
+export function formatGregorianMonthSpan(yearMonth: string): string {
+  const m = /^(\d{4})-(\d{2})/.exec(yearMonth);
+  if (!m) return yearMonth;
+  const first = `${m[1]}-${m[2]}-01`;
+  const next = Number(m[2]) === 12 ? `${Number(m[1]) + 1}-01-01` : `${m[1]}-${String(Number(m[2]) + 1).padStart(2, "0")}-01`;
+  const last = addDays(next, -1);
+  return `${formatJalaliDay(first)} ${activeLocale() === "en" ? "to" : "تا"} ${formatJalaliDay(last)}`;
+}
+
+/** The last `count` Gregorian months ("YYYY-MM"), newest first, counted from `from`. */
+export function recentGregorianMonths(count: number, from: Date = new Date()): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() - i, 1));
+    out.push(d.toISOString().slice(0, 7));
+  }
+  return out;
 }

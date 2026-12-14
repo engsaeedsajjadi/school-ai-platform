@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { fillJalaliDateTime } from "./jalali";
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "";
@@ -127,7 +128,7 @@ test("assignment cycle: set, send, return, resend, grade with a rubric, change w
   await form.getByLabel("کلاس و درس").selectOption({ label: "دهم ۱ — علوم" });
   await form.getByLabel("عنوان تکلیف").fill("گزارش آزمایش");
   await form.getByLabel("شرح تکلیف").fill("گزارش آزمایش چگالی را بنویسید.");
-  await form.getByLabel("مهلت تحویل").fill(inDays(2));
+  await fillJalaliDateTime(form, "مهلت تحویل", inDays(2));
   await form.getByLabel("روبریک (اختیاری)").selectOption({ label: "روبریک گزارش (۲۰.۰۰)" });
   await form.getByRole("checkbox", { name: "دانش‌آموز آزمایشی" }).check();
   await form.getByLabel("توضیح ویژه برای دانش‌آموز آزمایشی").fill("جدول اندازه‌گیری را فراموش نکن");

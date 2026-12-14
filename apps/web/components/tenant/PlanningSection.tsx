@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateField } from "@/components/JalaliDate";
 import {
   academics,
   planning,
@@ -485,8 +486,8 @@ function HolidaysPanel({ tenantId, schoolId, canManage }: { tenantId: string; sc
             <option value="school">{holidayKindLabels.school}</option>
             <option value="official">{holidayKindLabels.official}</option>
           </Select>
-          <Field id="holiday-start" label={tr("از تاریخ (شمسی)", "From (Jalali)")} placeholder={tr("۱۴۰۵/۰۹/۲۵", "1405/09/25")} dir="ltr" inputMode="numeric" value={form.starts_on} onChange={(e) => setForm({ ...form, starts_on: e.target.value })} error={errors.starts_on} />
-          <Field id="holiday-end" label={tr("تا تاریخ (اختیاری)", "To (optional)")} placeholder={tr("۱۴۰۵/۰۹/۲۵", "1405/09/25")} dir="ltr" inputMode="numeric" value={form.ends_on} onChange={(e) => setForm({ ...form, ends_on: e.target.value })} error={errors.ends_on} />
+          <JalaliDateField id="holiday-start" label={tr("از تاریخ (شمسی)", "From (Jalali)")} value={form.starts_on} onChange={(v) => setForm({ ...form, starts_on: v })} error={errors.starts_on} />
+          <JalaliDateField id="holiday-end" label={tr("تا تاریخ (اختیاری)", "To (optional)")} value={form.ends_on} onChange={(v) => setForm({ ...form, ends_on: v })} error={errors.ends_on} />
           <div className="flex items-end">
             <Button type="submit" busy={busy}>
               {tr("ثبت تعطیلی", "Add holiday")}

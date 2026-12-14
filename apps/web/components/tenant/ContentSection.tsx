@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateTimeField } from "@/components/JalaliDate";
 import {
   academics,
   lms,
@@ -221,15 +222,14 @@ function ContentForm({
           ))}
         </Select>
         <Field id="content-description" label={tr("توضیح کوتاه", "Short description")} value={form.description} onChange={(e) => set({ description: e.target.value })} />
-        <Field id="content-from" type="datetime-local" label={tr("در دسترس از (اختیاری)", "Available from (optional)")} value={form.available_from} onChange={(e) => set({ available_from: e.target.value })} />
-        <Field
+        <JalaliDateTimeField id="content-from" label={tr("در دسترس از (اختیاری)", "Available from (optional)")} value={form.available_from} onChange={(v) => set({ available_from: v })} />
+        <JalaliDateTimeField
           id="content-until"
-          type="datetime-local"
+          
           label={tr("در دسترس تا (اختیاری)", "Available until (optional)")}
           value={form.available_until}
           error={errors.available_until}
-          onChange={(e) => set({ available_until: e.target.value })}
-        />
+          onChange={(v) => set({ available_until: v })} />
         {form.kind === "lesson" ? (
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <label htmlFor="content-body" className="text-sm font-medium">

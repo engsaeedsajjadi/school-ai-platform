@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateField } from "@/components/JalaliDate";
 import {
   academics,
   type AcademicYear,
@@ -172,24 +173,18 @@ function DatedFields({
   return (
     <>
       <Field id={`${prefix}-name`} label={nameLabel} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
-      <Field
+      <JalaliDateField
         id={`${prefix}-start`}
         label={tr("تاریخ شروع (شمسی)", "Start date (Jalali)")}
-        placeholder={tr("۱۴۰۵/۰۷/۰۱", "1405/07/01")}
-        dir="ltr"
-        inputMode="numeric"
         value={form.starts_on}
-        onChange={(e) => setForm({ ...form, starts_on: e.target.value })}
+        onChange={(v) => setForm({ ...form, starts_on: v })}
         error={errors.starts_on}
       />
-      <Field
+      <JalaliDateField
         id={`${prefix}-end`}
         label={tr("تاریخ پایان (شمسی)", "End date (Jalali)")}
-        placeholder={tr("۱۴۰۶/۰۳/۳۱", "1406/03/31")}
-        dir="ltr"
-        inputMode="numeric"
         value={form.ends_on}
-        onChange={(e) => setForm({ ...form, ends_on: e.target.value })}
+        onChange={(v) => setForm({ ...form, ends_on: v })}
         error={errors.ends_on}
       />
     </>

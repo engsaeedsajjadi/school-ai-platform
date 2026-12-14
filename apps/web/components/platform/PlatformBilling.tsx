@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateTimeField } from "@/components/JalaliDate";
 import {
   COST_CATEGORIES,
   formatMoney,
@@ -16,8 +17,7 @@ import {
   type Report,
   type Settings,
 } from "@/lib/billing";
-import { formatJalaliDateTime } from "@/lib/date";
-import { toPersianDigits } from "@/lib/date";
+import { formatGregorianMonthSpan, formatJalaliDateTime, recentGregorianMonths, toPersianDigits } from "@/lib/date";
 import { tr } from "@/lib/i18n";
 
 import { paymentStatusLabels, planName, providerLabels, subscriptionStatusLabels } from "../billing/labels";
@@ -71,8 +71,8 @@ function ReportsView() {
             setApplied(range);
           }}
         >
-          <Field id="report-start" label={tr("از", "From")} type="date" dir="ltr" value={range.start} onChange={(e) => setRange({ ...range, start: e.target.value })} />
-          <Field id="report-end" label={tr("تا", "To")} type="date" dir="ltr" value={range.end} onChange={(e) => setRange({ ...range, end: e.target.value })} />
+          <JalaliDateTimeField id="report-start" label={tr("از", "From")} value={range.start} onChange={(v) => setRange({ ...range, start: v })} withTime={false} />
+          <JalaliDateTimeField id="report-end" label={tr("تا", "To")} value={range.end} onChange={(v) => setRange({ ...range, end: v })} withTime={false} />
           <Button type="submit" variant="ghost">{tr("نمایش", "Show")}</Button>
         </form>
         <Loading state={report}>
@@ -95,7 +95,7 @@ function ReportsView() {
                 <Table caption={tr("درآمد ماهانه", "Revenue by month")} head={[tr("ماه", "Month"), tr("درآمد", "Revenue"), tr("هزینه", "Cost"), tr("حاشیه", "Margin")]}>
                   {mergeMonths(r).map((m) => (
                     <tr key={`${m.month}-${m.currency}`}>
-                      <td className={td} dir="ltr">{toPersianDigits(m.month.slice(0, 7))}</td>
+                      <td className={td}>{formatGregorianMonthSpan(m.month)}</td>
                       <td className={td}>{formatMoney(m.revenue, m.currency)}</td>
                       <td className={td}>{m.cost === null ? "—" : formatMoney(m.cost, m.currency)}</td>
                       <td className={td}>{m.cost === null ? "—" : formatMoney(m.revenue - m.cost, m.currency)}</td>
@@ -213,8 +213,14 @@ function CostsView({ canManage }: { canManage: boolean }) {
       <div className="flex flex-col gap-3">
         {notice}
         {canManage ? (
-          <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[8rem_10rem_1fr_6rem] sm:items-end" aria-label={tr("ثبت هزینه", "Record a cost")}>
-            <Field id="cost-month" label={tr("ماه", "Month")} type="month" dir="ltr" value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })} />
+          <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[14rem_10rem_1fr_6rem] sm:items-end" aria-label={tr("ثبت هزینه", "Record a cost")}>
+            <Select id="cost-month" label={tr("ماه", "Month")} value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })}>
+              {recentGregorianMonths(24).map((m) => (
+                <option key={m} value={m}>
+                  {formatGregorianMonthSpan(m)}
+                </option>
+              ))}
+            </Select>
             <Select id="cost-category" label={tr("دسته", "Category")} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as CostCategory })}>
               {COST_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -235,7 +241,7 @@ function CostsView({ canManage }: { canManage: boolean }) {
             <Table caption={tr("هزینه‌ها", "Costs")} head={[tr("ماه", "Month"), tr("دسته", "Category"), tr("مبلغ", "Amount"), tr("شرح", "Note"), ""]}>
               {list.map((c) => (
                 <tr key={c.id}>
-                  <td className={td} dir="ltr">{c.month.slice(0, 7)}</td>
+                  <td className={td}>{formatGregorianMonthSpan(c.month)}</td>
                   <td className={td}>{costLabels[c.category]?.() ?? c.category}</td>
                   <td className={td}>{formatMoney(c.amount_minor, c.currency)}</td>
                   <td className={td}>{c.note}</td>
