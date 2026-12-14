@@ -72,7 +72,7 @@ describe("Jalali date entry (D-111)", () => {
     expect(within(dialog).getByText(/آذر/)).toBeTruthy();
     expect(within(dialog).getByRole("gridcell", { selected: true }).textContent).toBe("۲۳");
     // Saturday-first week: 1 Azar 1405 (22 Nov 2026) is a Sunday, one blank before it.
-    expect(within(dialog).getAllByRole("columnheader")[0].textContent).toBe("ش");
+    expect(within(dialog).getAllByRole("columnheader")[0]?.textContent).toBe("ش");
     await user.click(within(dialog).getByRole("button", { name: "ماه بعد" }));
     expect(within(dialog).getByText(/دی/)).toBeTruthy();
     await user.click(within(dialog).getByRole("gridcell", { name: "۱" }));
