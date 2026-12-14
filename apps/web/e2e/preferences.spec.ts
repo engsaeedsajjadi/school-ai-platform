@@ -62,7 +62,7 @@ test("language and theme follow the account across devices", async ({ page, brow
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("region", { name: "My account" })).toBeVisible();
   const background = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  expect(background).toBe("rgb(17, 22, 20)");
+  expect(background).toBe("rgb(11, 18, 32)");
   expect(await axeViolations(page)).toEqual([]);
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scrollWidth).toBeLessThanOrEqual(page.viewportSize()!.width);

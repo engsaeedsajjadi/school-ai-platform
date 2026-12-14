@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { AppShell } from "@/components/AppShell";
+import { ShellBreadcrumb } from "@/components/shell/context";
 import { LiveRoomView } from "@/components/live/LiveRoom";
 import { tr } from "@/lib/i18n";
 
@@ -13,11 +13,13 @@ export default function LiveClassPage() {
     <AppShell>
       {() => (
         <>
-          <nav aria-label={tr("مسیر", "Breadcrumb")} className="mx-auto max-w-7xl px-4 pt-4 text-sm">
-            <Link href={`/t/${encodeURIComponent(tenantId)}`} className="text-accent underline">
-              {tr("بازگشت به فضای مدرسه", "Back to the school space")}
-            </Link>
-          </nav>
+          <ShellBreadcrumb
+            items={[
+              { label: tr("پیشخوان", "Dashboard"), href: "/" },
+              { label: tr("فضای مدرسه", "School space"), href: `/t/${encodeURIComponent(tenantId)}`, fullLoad: true },
+              { label: tr("کلاس زنده", "Live class") },
+            ]}
+          />
           <LiveRoomView key={sessionId} tenantId={tenantId} sessionId={sessionId} />
         </>
       )}

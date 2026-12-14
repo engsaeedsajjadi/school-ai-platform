@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/components/AppShell";
+import { ShellBreadcrumb } from "@/components/shell/context";
 import { BillingPanel } from "@/components/billing/BillingPanel";
 import { tr } from "@/lib/i18n";
 
@@ -14,12 +15,13 @@ function Billing() {
     <AppShell>
       {() => (
         <>
-          <nav aria-label={tr("مسیر", "Breadcrumb")} className="mx-auto max-w-5xl px-4 pt-4 text-sm">
-            {/* A full page load, so the workspace gets its own Permissions-Policy (microphone). */}
-            <a href={`/t/${tenantId}`} className="text-accent underline">
-              {tr("بازگشت به فضای سازمان", "Back to the organization")}
-            </a>
-          </nav>
+          <ShellBreadcrumb
+            items={[
+              { label: tr("پیشخوان", "Dashboard"), href: "/" },
+              { label: tr("فضای سازمان", "Organization"), href: `/t/${tenantId}`, fullLoad: true },
+              { label: tr("اشتراک و صورت‌حساب", "Plan and billing") },
+            ]}
+          />
           <BillingPanel tenantId={tenantId} payment={query.get("payment")} invoiceId={query.get("invoice")} />
         </>
       )}

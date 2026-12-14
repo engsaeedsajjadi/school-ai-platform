@@ -30,7 +30,12 @@ export function PageHeader({
   );
 }
 
-export type BreadcrumbItem = { label: string; href?: string };
+export type BreadcrumbItem = {
+  label: string;
+  href?: string;
+  /** Load the address as a full page (the workspace sets its own Permissions-Policy). */
+  fullLoad?: boolean;
+};
 
 /** The trail to this page. The chevron points the reading way: left in Persian, right in English. */
 export function Breadcrumb({ items, label = "مسیر صفحه" }: { items: BreadcrumbItem[]; label?: string }) {
@@ -42,9 +47,15 @@ export function Breadcrumb({ items, label = "مسیر صفحه" }: { items: Brea
           return (
             <li key={`${item.label}-${i}`} className="flex items-center gap-1">
               {item.href && !last ? (
-                <Link href={item.href} className="rounded-sm hover:text-text hover:underline">
-                  {item.label}
-                </Link>
+                item.fullLoad ? (
+                  <a href={item.href} className="rounded-sm hover:text-text hover:underline">
+                    {item.label}
+                  </a>
+                ) : (
+                  <Link href={item.href} className="rounded-sm hover:text-text hover:underline">
+                    {item.label}
+                  </Link>
+                )
               ) : (
                 <span aria-current={last ? "page" : undefined} className={last ? "font-medium text-text" : undefined}>
                   {item.label}

@@ -124,3 +124,16 @@
   - Switch، Check، SearchInput
   - axe بدون هیچ violation برای هر گروه
 - `packages/design-tokens`: ۶ تست، شامل بررسی‌های کنتراست تازه.
+
+## پوسته برنامه
+
+| جزء | فایل | نکته |
+|---|---|---|
+| قاب | `components/AppShell.tsx` | API بیرونی همان `children(user)`؛ پیوند «رفتن به محتوای اصلی»، `#content`؛ در حالت تغییر اجباری رمز، ناوبری پنهان است |
+| زمینه صفحه | `components/shell/context.tsx` | `usePageChrome` و `ShellBreadcrumb`؛ هر صفحه فقط یک تنظیم‌کننده، با مقدار memo‌شده |
+| نوار کناری | `components/shell/Sidebar.tsx` | باز و جمع (در `localStorage`)، گروه‌ها با `role="group"`، `aria-current`، بخش فعال با IntersectionObserver؛ در موبایل همان ناوبری در Drawer |
+| سربرگ | `components/shell/Header.tsx` | مسیر صفحه از md به بالا، در موبایل نام صفحه و پیوند بازگشت؛ دکمه جست‌وجو، زنگ اعلان، زبان و حالت نمایش، نام کاربر، «خروج» |
+| جست‌وجوی سریع | `components/shell/CommandPalette.tsx` | Ctrl+K یا ⌘K؛ فقط صفحه‌ها و بخش‌هایی که کاربر اجازه دارد؛ یکسان‌سازی «ي/ی»، «ك/ک»، نیم‌فاصله و رقم‌ها؛ API جست‌وجوی سراسری وجود ندارد و ساختگی ساخته نشده |
+| فهرست بخش‌ها | `components/tenant/SectionIndex.tsx` | زیر lg، چسبیده زیر سربرگ؛ بخش‌های درون گروه‌ها را هم پیدا می‌کند و بخش تودرتو را نه |
+
+آزمون: `tests/shell.test.tsx` (ناوبری سراسری بدون پیوند غیرمجاز، تطبیق فارسی، نام گروه‌ها و axe، فهرست بخش‌ها درون گروه‌ها، قاب بدون حلقه به‌روزرسانی، Ctrl+K، حالت تغییر اجباری رمز، مسیر صفحه و بازگشت).

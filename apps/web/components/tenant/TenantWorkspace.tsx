@@ -1,7 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  ArrowLeftRight,
+  Baby,
+  BarChart3,
+  BellDot,
+  BellRing,
+  BookOpen,
+  Bot,
+  CalendarCheck,
+  CalendarDays,
+  CalendarRange,
+  ClipboardCheck,
+  ClipboardList,
+  CreditCard,
+  Eraser,
+  FileQuestion,
+  FileSpreadsheet,
+  FileText,
+  Flag,
+  GraduationCap,
+  HeartHandshake,
+  History,
+  Inbox,
+  Library,
+  LifeBuoy,
+  Link2,
+  MapPinned,
+  Megaphone,
+  MessagesSquare,
+  MonitorPlay,
+  Palette,
+  PenLine,
+  Route,
+  School as SchoolIcon,
+  Settings2,
+  ShieldAlert,
+  Sparkles,
+  TrendingUp,
+  UserCheck,
+  UserPlus,
+  Users,
+  UsersRound,
+  Video,
+} from "lucide-react";
 
 import {
   academics,
@@ -27,7 +71,8 @@ import {
   tenantRoles,
 } from "@/lib/messages";
 
-import { Alert, Badge, Button, Card, Field, Select } from "../ui";
+import { usePageChrome, type NavGroup } from "../shell/context";
+import { Alert, Badge, Button, buttonClass, Card, Field, Select } from "../ui";
 import { assignableSchools, validateMember, validateSchool, validateSupportGrant, type Errors } from "./forms";
 import { AIAdminSection } from "./AIAdminSection";
 import { BrandHeader, BrandingSection } from "./BrandingSection";
@@ -76,7 +121,9 @@ function useHashScroll(ready: boolean) {
       if (!id) return;
       let tries = 0;
       const tick = () => {
-        const el = document.getElementById(id) ?? (HASH_FALLBACK[id] ? document.getElementById(HASH_FALLBACK[id]) : null);
+        const found = document.getElementById(id) ?? (HASH_FALLBACK[id] ? document.getElementById(HASH_FALLBACK[id]) : null);
+        // A navigation anchor wraps a section: focus the named section itself, so it is announced.
+        const el = found?.hasAttribute("data-ws-section") ? (found.querySelector<HTMLElement>("section[aria-label]") ?? found) : found;
         if (el) {
           el.scrollIntoView({ block: "start" });
           if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
@@ -126,80 +173,96 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
   const schoolList = schools.kind === "ok" ? schools.data : [];
   const brandTenantWide = a.roles.some((r) => r === "organization_owner" || r === "organization_admin");
 
-  return (
-    <main
-      className={`mx-auto flex max-w-5xl flex-col gap-5 px-4 py-6 ${brand?.primary_color ? "branded" : ""}`}
-      style={brandStyle(brand?.primary_color ?? null)}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          {/* A school's own name only when it set one; otherwise the organization's. */}
-          <BrandHeader
-            brand={brand && { ...brand, display_name: brand.own.display_name ?? (brandSchool ? a.tenant.name : brand.display_name) }}
-            fallbackName={a.tenant.name}
-          />
-          <p className="mt-1 text-sm text-text-muted">
-            {tr("نقش شما:", "Your role:")} {a.roles.map((r) => roleLabels[r] ?? r).join(tr("، ", ", ")) || "—"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {can("tenant.billing.read") ? (
-            <Link
-              href={`/t/${tenantId}/billing`}
-              className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] border border-border px-4 text-sm font-semibold hover:bg-surface-muted"
-            >
-              {tr("اشتراک و صورت‌حساب", "Plan and billing")}
-            </Link>
-          ) : null}
-          {a.via_support_grant ? null : <NotificationBell tenantId={tenantId} version={inboxVersion} />}
-        </div>
-      </div>
-      <SectionIndex />
-      {a.via_support_grant ? (
-        <Alert>
-          {tr(
-            "شما با دسترسی موقت پشتیبانی وارد این فضا شده‌اید. همه بازدیدها ثبت می‌شود و فقط امکان مشاهده دارید.",
-            "You are here through temporary support access. Every view is logged and you can only read.",
-          )}
-        </Alert>
-      ) : null}
-      {a.via_support_grant ? null : <InboxSection tenantId={tenantId} onChanged={() => setInboxVersion((v) => v + 1)} />}
-      {can("guardian.children.read") ? <ChildrenSection tenantId={tenantId} /> : null}
-      {a.roles.includes("parent_guardian") ? <MyLinkRequestsSection tenantId={tenantId} schools={schoolList} /> : null}
-      {!a.via_support_grant && (can("guardian.children.read") || a.roles.includes("teacher") || can("notifications.manage")) ? (
-        <ConversationsSection tenantId={tenantId} />
-      ) : null}
-      {a.roles.includes("student") ? <MyAttendanceSection tenantId={tenantId} /> : null}
-      {a.via_support_grant ? null : <SafetyReportSection tenantId={tenantId} schools={schoolList} />}
-      {can("safeguarding.manage") && !a.via_support_grant ? <SafeguardingQueueSection tenantId={tenantId} schools={schoolList} /> : null}
-      {can("counseling.notes") && !a.via_support_grant ? <CounselingSection tenantId={tenantId} schools={schoolList} /> : null}
-      {can("reports.read") ? <ReportsSection tenantId={tenantId} /> : null}
-      <SchoolsSection
-        tenantId={tenantId}
-        schools={schools}
-        reload={reloadSchools}
-        canManage={can("tenant.schools.manage")}
-      />
-      {a.roles.some((r) => r === "teacher" || r === "student") ? (
-        <MyClassesSection tenantId={tenantId} schools={schoolList} />
-      ) : null}
-      {a.roles.some((r) => r === "teacher" || r === "student") ? (
-        <MyTimetableSection tenantId={tenantId} schools={schoolList} />
-      ) : null}
-      {a.roles.some((r) => r === "teacher" || r === "student") ? (
-        <Card title={tr("یادگیری من", "My learning")}>
-          <p className="text-sm">
+  // One registry of the sections this person can see. Each condition is the one the page used
+  // before the redesign, unchanged; the registry only adds a group, an icon and an anchor, so the
+  // sidebar, the command palette and the page are built from the same list.
+  const noSupport = !a.via_support_grant;
+  const teachOrLearn = a.roles.some((r) => r === "teacher" || r === "student");
+  const isStudent = a.roles.includes("student");
+  const mySchools = brandTenantWide ? schoolList : schoolList.filter((s) => a.school_ids.includes(s.id));
+  const sections: WorkspaceSection[] = [
+    { key: "inbox", group: "overview", show: noSupport, icon: <Inbox />, label: tr("اعلان‌های من", "My notifications"),
+      node: <InboxSection tenantId={tenantId} onChanged={() => setInboxVersion((v) => v + 1)} /> },
+    { key: "children", group: "overview", show: can("guardian.children.read"), icon: <Baby />, label: tr("فرزندان من", "My children"),
+      node: <ChildrenSection tenantId={tenantId} /> },
+    { key: "link-requests", group: "overview", show: a.roles.includes("parent_guardian"), icon: <Link2 />, label: tr("درخواست اتصال به فرزند", "Ask to link a child"),
+      node: <MyLinkRequestsSection tenantId={tenantId} schools={schoolList} /> },
+    { key: "conversations", group: "overview", show: noSupport && (can("guardian.children.read") || a.roles.includes("teacher") || can("notifications.manage")),
+      icon: <MessagesSquare />, label: tr("گفتگو با مدرسه و اولیا", "Conversations"), node: <ConversationsSection tenantId={tenantId} /> },
+    { key: "my-attendance", group: "overview", show: isStudent, icon: <CalendarCheck />, label: tr("حضور و غیاب من", "My attendance"),
+      node: <MyAttendanceSection tenantId={tenantId} /> },
+    { key: "my-classes", group: "teaching", show: teachOrLearn, icon: <BookOpen />, label: tr("کلاس‌های من", "My classes"),
+      node: <MyClassesSection tenantId={tenantId} schools={schoolList} /> },
+    { key: "my-timetable", group: "teaching", show: teachOrLearn, icon: <CalendarDays />, label: tr("برنامه هفتگی من", "My timetable"),
+      node: <MyTimetableSection tenantId={tenantId} schools={schoolList} /> },
+    { key: "my-learning-link", group: "teaching", show: teachOrLearn, icon: <Library />, label: tr("یادگیری من (آفلاین)", "My learning (offline)"),
+      node: (
+        <Card title={tr("یادگیری من", "My learning")} icon={<Library />}>
+          <p className="text-body-sm">
             {tr(
               "محتوای کلاس‌ها، مسیرهای یادگیری و یادداشت‌های شما؛ با ذخیره برای آفلاین، بدون اینترنت هم در دسترس است.",
               "Your classes' content, learning paths and notes; keep items offline to use them without internet.",
             )}{" "}
-            <a href={`/learn?tenant=${encodeURIComponent(tenantId)}`} className="text-accent underline">
+            <a href={`/learn?tenant=${encodeURIComponent(tenantId)}`} className="font-semibold text-primary underline underline-offset-4">
               {tr("رفتن به یادگیری من", "Go to my learning")}
             </a>
           </p>
         </Card>
-      ) : null}
-      {can("tenant.regions.manage") || (regions.kind === "ok" && regions.data.length > 0 && can("tenant.members.manage")) ? (
+      ) },
+    { key: "my-live", group: "teaching", show: teachOrLearn, icon: <MonitorPlay />, label: tr("کلاس‌های زنده من", "My live classes"),
+      node: <MyLiveSection tenantId={tenantId} /> },
+    { key: "live", group: "teaching", show: can("live.manage") || can("live.host"), icon: <Video />, label: tr("کلاس‌های زنده", "Live classes"),
+      node: <LiveSection tenantId={tenantId} schools={schoolList} canManage={can("live.manage")} /> },
+    { key: "attendance", group: "teaching", show: can("attendance.record") || can("attendance.manage"), icon: <UserCheck />, label: tr("حضور و غیاب", "Attendance"),
+      node: <AttendanceSection tenantId={tenantId} schools={schoolList} canManage={can("attendance.manage")} /> },
+    { key: "academics", group: "teaching", show: can("academics.read"), icon: <GraduationCap />, label: tr("ساختار آموزشی", "Academic structure"),
+      node: (
+        <AcademicsSection
+          tenantId={tenantId}
+          schools={schoolList}
+          perms={{ manage: can("academics.manage"), enroll: can("academics.enrollments.manage"), assign: can("academics.assignments.manage") }}
+          membersVersion={membersVersion}
+        />
+      ) },
+    { key: "planning", group: "teaching", show: can("academics.read"), icon: <CalendarRange />, label: tr("برنامه‌ریزی آموزشی", "Academic planning"),
+      node: <PlanningSection tenantId={tenantId} schools={schoolList} canManage={can("academics.planning.manage")} /> },
+    { key: "content", group: "teaching", show: can("lms.content.manage") || can("lms.content.author"), icon: <FileText />, label: tr("محتوای آموزشی", "Learning content"),
+      node: <ContentSection tenantId={tenantId} schools={schoolList} canManage={can("lms.content.manage")} /> },
+    { key: "my-assignments", group: "assessment", show: isStudent, icon: <ClipboardCheck />, label: tr("تکالیف من", "My assignments"),
+      node: <MyAssignmentsSection tenantId={tenantId} /> },
+    { key: "my-exams", group: "assessment", show: isStudent, icon: <PenLine />, label: tr("آزمون‌های من", "My exams"),
+      node: <MyExamsSection tenantId={tenantId} /> },
+    { key: "my-learning", group: "assessment", show: isStudent, icon: <Route />, label: tr("مسیر یادگیری من", "My learning path"),
+      node: <MyLearningSection tenantId={tenantId} /> },
+    { key: "assignments", group: "assessment", show: can("assessment.manage") || can("assessment.author"), icon: <ClipboardList />, label: tr("تکالیف و نمره‌ها", "Assignments and grades"),
+      node: <AssignmentsSection tenantId={tenantId} schools={schoolList} canManage={can("assessment.manage")} /> },
+    { key: "exams", group: "assessment", show: can("assessment.manage") || can("assessment.author"), icon: <FileQuestion />, label: tr("بانک سؤال و آزمون", "Question bank and exams"),
+      node: <ExamsSection tenantId={tenantId} schools={schoolList} canManage={can("assessment.manage")} /> },
+    { key: "learning", group: "assessment", show: can("learning.insights.read") || a.roles.includes("teacher"), icon: <TrendingUp />, label: tr("یادگیری تطبیقی کلاس‌ها", "Adaptive learning"),
+      node: <LearningInsightsSection tenantId={tenantId} schools={schoolList} wholeSchool={can("learning.insights.read")} /> },
+    { key: "ai-tutor", group: "ai", show: teachOrLearn, icon: <Bot />, label: tr("معلم هوشمند", "AI tutor"),
+      node: <AITutorSection tenantId={tenantId} /> },
+    { key: "ai-assistant", group: "ai", show: can("assessment.manage") || can("assessment.author"), icon: <Sparkles />, label: tr("دستیار هوشمند معلم", "Teacher's AI assistant"),
+      node: <AIAssistantSection tenantId={tenantId} schools={schoolList} canManageContent={can("lms.content.manage")} /> },
+    { key: "ai-admin", group: "ai", show: can("ai.manage"), icon: <Settings2 />, label: tr("تنظیمات هوش مصنوعی", "AI settings"),
+      node: <AIAdminSection tenantId={tenantId} /> },
+    { key: "safety-report", group: "care", show: noSupport, icon: <Flag />, label: tr("گزارش رفتار یا محتوای نامناسب", "Report a concern"),
+      node: <SafetyReportSection tenantId={tenantId} schools={schoolList} /> },
+    { key: "safeguarding", group: "care", show: can("safeguarding.manage") && noSupport, icon: <ShieldAlert />, label: tr("گزارش‌های حفاظت از دانش‌آموزان", "Safeguarding reports"),
+      node: <SafeguardingQueueSection tenantId={tenantId} schools={schoolList} /> },
+    { key: "counseling", group: "care", show: can("counseling.notes") && noSupport, icon: <HeartHandshake />, label: tr("یادداشت‌های مشاوره", "Counseling notes"),
+      node: <CounselingSection tenantId={tenantId} schools={schoolList} /> },
+    { key: "broadcasts", group: "comms", show: can("notifications.send") || can("notifications.manage"), icon: <Megaphone />, label: tr("پیام به کلاس‌ها و مدرسه", "Messages to classes"),
+      node: <BroadcastsSection tenantId={tenantId} schools={schoolList} canManage={can("notifications.manage")} /> },
+    { key: "notification-admin", group: "comms", show: can("notifications.manage"), icon: <BellRing />, label: tr("مدیریت اعلان‌ها", "Notification management"),
+      node: <NotificationAdminSection tenantId={tenantId} tenantWide={brandTenantWide} /> },
+    { key: "notification-settings", group: "comms", show: noSupport, icon: <BellDot />, label: tr("تنظیمات اعلان", "Notification settings"),
+      node: <NotificationSettingsSection tenantId={tenantId} /> },
+    { key: "schools", group: "org", show: true, icon: <SchoolIcon />, label: tr("مدارس", "Schools"),
+      node: <SchoolsSection tenantId={tenantId} schools={schools} reload={reloadSchools} canManage={can("tenant.schools.manage")} /> },
+    { key: "regions", group: "org", show: can("tenant.regions.manage") || (regions.kind === "ok" && regions.data.length > 0 && can("tenant.members.manage")),
+      icon: <MapPinned />, label: tr("مناطق", "Regions"),
+      node: (
         <RegionsSection
           tenantId={tenantId}
           regions={regions}
@@ -208,70 +271,9 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
           reloadSchools={reloadSchools}
           canManage={can("tenant.regions.manage")}
         />
-      ) : null}
-      {can("academics.read") ? (
-        <AcademicsSection
-          tenantId={tenantId}
-          schools={schoolList}
-          perms={{
-            manage: can("academics.manage"),
-            enroll: can("academics.enrollments.manage"),
-            assign: can("academics.assignments.manage"),
-          }}
-          membersVersion={membersVersion}
-        />
-      ) : null}
-      {can("academics.read") ? (
-        <PlanningSection tenantId={tenantId} schools={schoolList} canManage={can("academics.planning.manage")} />
-      ) : null}
-      {can("lms.content.manage") || can("lms.content.author") ? (
-        <ContentSection tenantId={tenantId} schools={schoolList} canManage={can("lms.content.manage")} />
-      ) : null}
-      {can("assessment.manage") || can("assessment.author") ? (
-        <AssignmentsSection tenantId={tenantId} schools={schoolList} canManage={can("assessment.manage")} />
-      ) : null}
-      {can("live.manage") || can("live.host") ? (
-        <LiveSection tenantId={tenantId} schools={schoolList} canManage={can("live.manage")} />
-      ) : null}
-      {a.roles.some((r) => r === "teacher" || r === "student") ? <MyLiveSection tenantId={tenantId} /> : null}
-      {can("assessment.manage") || can("assessment.author") ? (
-        <ExamsSection tenantId={tenantId} schools={schoolList} canManage={can("assessment.manage")} />
-      ) : null}
-      {a.roles.includes("student") ? <MyAssignmentsSection tenantId={tenantId} /> : null}
-      {a.roles.includes("student") ? <MyExamsSection tenantId={tenantId} /> : null}
-      {a.roles.includes("student") ? <MyLearningSection tenantId={tenantId} /> : null}
-      {a.roles.some((r) => r === "teacher" || r === "student") ? <AITutorSection tenantId={tenantId} /> : null}
-      {can("learning.insights.read") || a.roles.includes("teacher") ? (
-        <LearningInsightsSection tenantId={tenantId} schools={schoolList} wholeSchool={can("learning.insights.read")} />
-      ) : null}
-      {can("assessment.manage") || can("assessment.author") ? (
-        <AIAssistantSection tenantId={tenantId} schools={schoolList} canManageContent={can("lms.content.manage")} />
-      ) : null}
-      {can("ai.manage") ? <AIAdminSection tenantId={tenantId} /> : null}
-      {can("students.transfer") && !a.via_support_grant ? (
-        <TransfersSection
-          tenantId={tenantId}
-          schools={schoolList}
-          mySchools={brandTenantWide ? schoolList : schoolList.filter((s) => a.school_ids.includes(s.id))}
-          onMoved={() => {
-            // A move changes roles: the member list and every people picker refetch.
-            setImportsVersion((v) => v + 1);
-            setMembersVersion((v) => v + 1);
-          }}
-        />
-      ) : null}
-      {can("data.erase") && !a.via_support_grant ? (
-        <PrivacySection tenantId={tenantId} onErased={() => setMembersVersion((v) => v + 1)} />
-      ) : null}
-      {can("branding.manage") && !a.via_support_grant ? (
-        <BrandingSection
-          tenantId={tenantId}
-          schools={brandTenantWide ? schoolList : schoolList.filter((s) => a.school_ids.includes(s.id))}
-          tenantWide={brandTenantWide}
-          onChanged={() => void reloadBrand()}
-        />
-      ) : null}
-      {can("tenant.members.read") ? (
+      ) },
+    { key: "members", group: "org", show: can("tenant.members.read"), icon: <UsersRound />, label: tr("اعضا", "Members"),
+      node: (
         <MembersSection
           tenantId={tenantId}
           access={a}
@@ -281,8 +283,9 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
           onChanged={() => setMembersVersion((v) => v + 1)}
           externalVersion={importsVersion}
         />
-      ) : null}
-      {can("tenant.members.manage") && schoolList.length > 0 ? (
+      ) },
+    { key: "imports", group: "org", show: can("tenant.members.manage") && schoolList.length > 0, icon: <FileSpreadsheet />, label: tr("ورود گروهی از اکسل", "Bulk import"),
+      node: (
         <ImportsSection
           tenantId={tenantId}
           schools={schoolList}
@@ -291,21 +294,148 @@ export function TenantWorkspace({ tenantId }: { tenantId: string }) {
             setMembersVersion((v) => v + 1);
           }}
         />
-      ) : null}
-      {can("attendance.record") || can("attendance.manage") ? (
-        <AttendanceSection tenantId={tenantId} schools={schoolList} canManage={can("attendance.manage")} />
-      ) : null}
-      {can("notifications.send") || can("notifications.manage") ? (
-        <BroadcastsSection tenantId={tenantId} schools={schoolList} canManage={can("notifications.manage")} />
-      ) : null}
-      {can("notifications.manage") ? <NotificationAdminSection tenantId={tenantId} tenantWide={brandTenantWide} /> : null}
-      {can("tenant.guardians.manage") ? <GuardiansSection tenantId={tenantId} membersVersion={membersVersion} /> : null}
-      {can("tenant.guardians.manage") && schoolList.length > 0 ? <LinkReviewSection tenantId={tenantId} schools={schoolList} /> : null}
-      {can("tenant.consents.read") ? <ConsentHistorySection tenantId={tenantId} /> : null}
-      {can("tenant.support.grant") ? <SupportSection tenantId={tenantId} /> : null}
-      {a.via_support_grant ? null : <NotificationSettingsSection tenantId={tenantId} />}
-    </main>
+      ) },
+    { key: "guardians", group: "org", show: can("tenant.guardians.manage"), icon: <Users />, label: tr("اولیا و دانش‌آموزان", "Guardians and students"),
+      node: <GuardiansSection tenantId={tenantId} membersVersion={membersVersion} /> },
+    { key: "link-review", group: "org", show: can("tenant.guardians.manage") && schoolList.length > 0, icon: <UserPlus />, label: tr("درخواست‌های اتصال اولیا", "Guardian link requests"),
+      node: <LinkReviewSection tenantId={tenantId} schools={schoolList} /> },
+    { key: "transfers", group: "org", show: can("students.transfer") && noSupport, icon: <ArrowLeftRight />, label: tr("جابه‌جایی‌های تحصیلی", "School transfers"),
+      node: (
+        <TransfersSection
+          tenantId={tenantId}
+          schools={schoolList}
+          mySchools={mySchools}
+          onMoved={() => {
+            // A move changes roles: the member list and every people picker refetch.
+            setImportsVersion((v) => v + 1);
+            setMembersVersion((v) => v + 1);
+          }}
+        />
+      ) },
+    { key: "reports", group: "governance", show: can("reports.read"), icon: <BarChart3 />, label: tr("گزارش‌های مدیریتی", "Management reports"),
+      node: <ReportsSection tenantId={tenantId} /> },
+    { key: "consents", group: "governance", show: can("tenant.consents.read"), icon: <History />, label: tr("سابقه رضایت‌های اولیا", "Consent history"),
+      node: <ConsentHistorySection tenantId={tenantId} /> },
+    { key: "privacy", group: "governance", show: can("data.erase") && noSupport, icon: <Eraser />, label: tr("پاک‌سازی اطلاعات فردی", "Personal data erasure"),
+      node: <PrivacySection tenantId={tenantId} onErased={() => setMembersVersion((v) => v + 1)} /> },
+    { key: "branding", group: "governance", show: can("branding.manage") && noSupport, icon: <Palette />, label: tr("برند و ظاهر", "Branding"),
+      node: <BrandingSection tenantId={tenantId} schools={mySchools} tenantWide={brandTenantWide} onChanged={() => void reloadBrand()} /> },
+    { key: "support", group: "governance", show: can("tenant.support.grant"), icon: <LifeBuoy />, label: tr("دسترسی موقت پشتیبانی", "Temporary support access"),
+      node: <SupportSection tenantId={tenantId} /> },
+  ];
+  const visible = sections.filter((x) => x.show);
+  const grouped = SECTION_GROUPS.map((g) => ({ ...g, items: visible.filter((x) => x.group === g.key) })).filter((g) => g.items.length);
+
+  return (
+    <WorkspaceChrome
+      tenantName={a.tenant.name}
+      groups={grouped}
+      tenantId={tenantId}
+      bell={a.via_support_grant ? null : inboxVersion}
+    >
+      <main
+        className={`mx-auto flex w-full max-w-6xl flex-col gap-6 px-3 py-5 sm:px-5 lg:px-8 lg:py-7 ${brand?.primary_color ? "branded" : ""}`}
+        style={brandStyle(brand?.primary_color ?? null)}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            {/* A school's own name only when it set one; otherwise the organization's. */}
+            <BrandHeader
+              brand={brand && { ...brand, display_name: brand.own.display_name ?? (brandSchool ? a.tenant.name : brand.display_name) }}
+              fallbackName={a.tenant.name}
+            />
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-body-sm text-text-muted">
+              {tr("نقش شما:", "Your role:")}
+              {a.roles.length ? a.roles.map((r) => (
+                <Badge key={r} tone="primary">
+                  {roleLabels[r] ?? r}
+                </Badge>
+              )) : "—"}
+            </p>
+          </div>
+          {can("tenant.billing.read") ? (
+            <Link href={`/t/${tenantId}/billing`} className={buttonClass("secondary")}>
+              <CreditCard aria-hidden="true" />
+              {tr("اشتراک و صورت‌حساب", "Plan and billing")}
+            </Link>
+          ) : null}
+        </div>
+        <SectionIndex />
+        {a.via_support_grant ? (
+          <Alert tone="warning">
+            {tr(
+              "شما با دسترسی موقت پشتیبانی وارد این فضا شده‌اید. همه بازدیدها ثبت می‌شود و فقط امکان مشاهده دارید.",
+              "You are here through temporary support access. Every view is logged and you can only read.",
+            )}
+          </Alert>
+        ) : null}
+        {grouped.map((g) => (
+          <div key={g.key} data-ws-group={g.key} className="flex flex-col gap-5">
+            <h2 className="flex items-center gap-3 pt-2 text-caption font-bold tracking-wide text-text-muted">
+              <span>{g.label}</span>
+              <span aria-hidden="true" className="h-px flex-1 bg-border" />
+            </h2>
+            {g.items.map((x) => (
+              <div key={x.key} id={`ws-${x.key}`} data-ws-section={x.key} className="min-w-0">
+                {x.node}
+              </div>
+            ))}
+          </div>
+        ))}
+      </main>
+    </WorkspaceChrome>
   );
+}
+
+type GroupKey = "overview" | "teaching" | "assessment" | "ai" | "care" | "comms" | "org" | "governance";
+
+type WorkspaceSection = { key: string; group: GroupKey; show: boolean; icon: React.ReactNode; label: string; node: React.ReactNode };
+
+const SECTION_GROUPS: { key: GroupKey; label: string }[] = [
+  { key: "overview", label: tr("نمای کلی", "Overview") },
+  { key: "teaching", label: tr("آموزش و کلاس", "Teaching and classes") },
+  { key: "assessment", label: tr("سنجش و یادگیری", "Assessment and learning") },
+  { key: "ai", label: tr("هوش مصنوعی", "AI") },
+  { key: "care", label: tr("ایمنی و مشاوره", "Safety and counseling") },
+  { key: "comms", label: tr("ارتباطات", "Communication") },
+  { key: "org", label: tr("سازمان و افراد", "Organization and people") },
+  { key: "governance", label: tr("گزارش و تنظیمات", "Reports and settings") },
+];
+
+/** Gives the frame this workspace's sections (sidebar and command palette) and its bell. */
+function WorkspaceChrome({
+  tenantName,
+  tenantId,
+  groups,
+  bell,
+  children,
+}: {
+  tenantName: string;
+  tenantId: string;
+  groups: { key: string; label: string; items: WorkspaceSection[] }[];
+  /** The inbox version the bell refetches on, or null where this person has no bell. */
+  bell: number | null;
+  children: React.ReactNode;
+}) {
+  const signature = groups.map((g) => `${g.key}:${g.items.map((i) => i.key).join(",")}`).join("|");
+  const navGroups = useMemo<NavGroup[]>(
+    () => groups.map((g) => ({ key: g.key, label: g.label, items: g.items.map((x) => ({ key: x.key, label: x.label, href: `#ws-${x.key}`, icon: x.icon })) })),
+    // The labels and icons follow the keys; rebuild only when the set of sections changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [signature],
+  );
+  // Built from plain values only: a new element on every render would update the frame every render.
+  const chrome = useMemo(
+    () => ({
+      context: tenantName,
+      groups: navGroups,
+      breadcrumb: [{ label: tr("پیشخوان", "Dashboard"), href: "/" }, { label: tenantName }],
+      headerSlot: bell === null ? null : <NotificationBell tenantId={tenantId} version={bell} />,
+    }),
+    [tenantName, tenantId, navGroups, bell],
+  );
+  usePageChrome(chrome);
+  return <>{children}</>;
 }
 
 // --- Schools --------------------------------------------------------------------------------

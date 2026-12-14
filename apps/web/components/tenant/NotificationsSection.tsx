@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { formatJalaliDateTime, toPersianDigits } from "@/lib/date";
@@ -45,20 +46,23 @@ export function NotificationBell({ tenantId, version }: { tenantId: string; vers
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [tenantId, version]);
+  const unread = count && count > 0 ? count : 0;
   return (
     <a
       href="#inbox"
-      className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-md)] border border-border px-3 text-sm font-semibold hover:bg-surface-muted"
+      className="relative inline-flex size-11 items-center justify-center gap-2 rounded-[var(--radius-md)] text-text-muted transition-colors duration-[var(--motion-fast)] hover:bg-surface-muted hover:text-text xl:w-auto xl:px-3"
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-      </svg>
-      {tr("اعلان‌ها", "Notifications")}
-      {count && count > 0 ? (
+      <Bell aria-hidden="true" className="size-5" />
+      <span className="sr-only text-body-sm font-semibold text-text xl:not-sr-only">{tr("اعلان‌ها", "Notifications")}</span>
+      {unread ? (
         <>
-          <span aria-hidden className="rounded-full bg-primary px-2 py-0.5 text-xs text-on-primary">{num(count > 99 ? 99 : count)}</span>
-          <span className="sr-only">{tr(`: ${num(count)} اعلان خوانده‌نشده`, `: ${count} unread notifications`)}</span>
+          <span
+            aria-hidden
+            className="numeric absolute -top-0.5 end-0.5 min-w-5 rounded-full bg-danger px-1 text-center text-[0.6875rem] leading-5 font-bold text-on-danger ring-2 ring-surface xl:static xl:ring-0"
+          >
+            {num(unread > 99 ? 99 : unread)}
+          </span>
+          <span className="sr-only">{tr(`: ${num(unread)} اعلان خوانده‌نشده`, `: ${unread} unread notifications`)}</span>
         </>
       ) : null}
     </a>

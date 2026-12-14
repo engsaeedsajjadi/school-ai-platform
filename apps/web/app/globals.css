@@ -263,6 +263,12 @@ html:has([data-section-index]) {
 html:has([data-app-shell]) {
   scroll-padding-top: calc(var(--header-height) + 1rem);
 }
+/* Below the desktop breakpoint the section list sticks under the header too. */
+@media (width < 64rem) {
+  html:has([data-app-shell]):has([data-section-index]) {
+    scroll-padding-top: calc(var(--header-height) + 4.75rem);
+  }
+}
 
 :focus-visible {
   outline: 3px solid var(--color-focus);
