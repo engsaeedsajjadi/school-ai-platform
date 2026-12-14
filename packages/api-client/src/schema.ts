@@ -5863,7 +5863,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "students" | "teachers";
+            kind: "students" | "teachers" | "school_setup";
             /**
              * School Id
              * Format: uuid
@@ -8091,7 +8091,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "students" | "teachers";
+            kind: "students" | "teachers" | "school_setup";
             /** Linked Accounts */
             linked_accounts: number;
             /** Rows */
@@ -8101,11 +8101,21 @@ export interface components {
              * Format: uuid
              */
             school_id: string;
+            /** Sheets */
+            sheets?: ("years" | "grades" | "fields" | "subjects" | "classes" | "courses" | "teachers" | "students" | "guardians" | "assignments" | "timetable" | "holidays")[] | null;
             /**
              * Status
              * @enum {string}
              */
             status: "validating" | "validated" | "invalid" | "committing" | "committed" | "failed";
+            /** Summary */
+            summary?: {
+                [key: string]: {
+                    [key: string]: {
+                        [key: string]: number;
+                    };
+                };
+            } | null;
             /** Total Rows */
             total_rows: number;
             /** Valid Rows */
@@ -8139,7 +8149,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "students" | "teachers";
+            kind: "students" | "teachers" | "school_setup";
             /** Linked Accounts */
             linked_accounts: number;
             /**
@@ -8147,11 +8157,21 @@ export interface components {
              * Format: uuid
              */
             school_id: string;
+            /** Sheets */
+            sheets?: ("years" | "grades" | "fields" | "subjects" | "classes" | "courses" | "teachers" | "students" | "guardians" | "assignments" | "timetable" | "holidays")[] | null;
             /**
              * Status
              * @enum {string}
              */
             status: "validating" | "validated" | "invalid" | "committing" | "committed" | "failed";
+            /** Summary */
+            summary?: {
+                [key: string]: {
+                    [key: string]: {
+                        [key: string]: number;
+                    };
+                };
+            } | null;
             /** Total Rows */
             total_rows: number;
             /** Valid Rows */
@@ -8159,6 +8179,10 @@ export interface components {
         };
         /** ImportRowOut */
         ImportRowOut: {
+            /** Data */
+            data?: {
+                [key: string]: string;
+            } | null;
             /** Display Name */
             display_name: string | null;
             /** Email */
@@ -8169,6 +8193,8 @@ export interface components {
             phone: string | null;
             /** Row Number */
             row_number: number;
+            /** Sheet */
+            sheet?: ("years" | "grades" | "fields" | "subjects" | "classes" | "courses" | "teachers" | "students" | "guardians" | "assignments" | "timetable" | "holidays") | null;
             /**
              * Status
              * @enum {string}
@@ -21398,7 +21424,9 @@ export interface operations {
     template_api_v1_tenants__tenant_id__imports_template_get: {
         parameters: {
             query: {
-                kind: "students" | "teachers";
+                kind: "students" | "teachers" | "school_setup";
+                /** @description school_setup only: fill the sheets with a small example school */
+                sample?: boolean;
             };
             header?: never;
             path: {

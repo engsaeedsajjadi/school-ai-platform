@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateTimeField } from "@/components/JalaliDate";
 import { useAuth } from "@/components/AuthProvider";
 import {
   academics,
@@ -408,8 +409,8 @@ function ExamForm({ tenantId, schoolId, teaching, onCreated }: { tenantId: strin
           </label>
           <textarea id="ex-instructions" rows={2} value={d.instructions} onChange={(e) => set({ instructions: e.target.value })} className="w-full rounded-[var(--radius-md)] border border-border bg-surface p-3 text-base" />
         </div>
-        <Field id="ex-opens" type="datetime-local" label={tr("شروع", "Opens")} value={d.opens_at} error={errors.opens_at} onChange={(e) => set({ opens_at: e.target.value })} />
-        <Field id="ex-closes" type="datetime-local" label={tr("پایان", "Closes")} value={d.closes_at} error={errors.closes_at} onChange={(e) => set({ closes_at: e.target.value })} />
+        <JalaliDateTimeField id="ex-opens" label={tr("شروع", "Opens")} value={d.opens_at} error={errors.opens_at} onChange={(v) => set({ opens_at: v })} />
+        <JalaliDateTimeField id="ex-closes" label={tr("پایان", "Closes")} value={d.closes_at} error={errors.closes_at} onChange={(v) => set({ closes_at: v })} />
         <Field id="ex-duration" inputMode="numeric" label={tr("مدت پاسخ‌گویی (دقیقه)", "Time allowed (minutes)")} value={d.duration} error={errors.duration} onChange={(e) => set({ duration: e.target.value })} />
         <Field id="ex-attempts" inputMode="numeric" label={tr("دفعات مجاز شرکت", "Allowed attempts")} value={d.max_attempts} error={errors.max_attempts} onChange={(e) => set({ max_attempts: e.target.value })} />
         <Select id="ex-policy" label={tr("نمره حساب‌شده با چند بار شرکت", "Score counted with several attempts")} value={d.attempt_policy} onChange={(e) => set({ attempt_policy: e.target.value as "best" | "last" })}>

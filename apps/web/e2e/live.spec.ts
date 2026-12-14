@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "./fixtures";
+import { fillJalaliDateTime } from "./jalali";
 
 // A real live class: the API issues LiveKit tokens, two browsers (teacher and student) send
 // fake camera/microphone media through a real LiveKit server, and the class state (chat,
@@ -139,7 +140,7 @@ test("live class: schedule, start, two people connected over LiveKit, interact, 
   const form = card.getByRole("region", { name: "برنامه‌ریزی کلاس زنده" });
   await form.getByLabel("کلاس و درس").selectOption({ index: 1 });
   await form.getByLabel("عنوان").fill("کلاس زنده فتوسنتز");
-  await form.getByLabel("زمان شروع").fill(now());
+  await fillJalaliDateTime(form, "زمان شروع", now());
   await form.getByLabel("مدت (دقیقه)").fill("60");
   await form.getByRole("button", { name: "برنامه‌ریزی" }).click();
   await expect(form.getByRole("status")).toContainText("برنامه‌ریزی شد");
@@ -242,7 +243,7 @@ test("live class extras: private messages, shared files and an admitted guest (R
   const form = card.getByRole("region", { name: "برنامه‌ریزی کلاس زنده" });
   await form.getByLabel("کلاس و درس").selectOption({ index: 1 });
   await form.getByLabel("عنوان").fill("کلاس با مهمان");
-  await form.getByLabel("زمان شروع").fill(now());
+  await fillJalaliDateTime(form, "زمان شروع", now());
   await form.getByLabel("مدت (دقیقه)").fill("60");
   await form.getByRole("button", { name: "برنامه‌ریزی" }).click();
   await expect(form.getByRole("status")).toContainText("برنامه‌ریزی شد");
@@ -355,7 +356,7 @@ test("live class recording: everyone's consent, record, stop, play the file, del
   const form = card.getByRole("region", { name: "برنامه‌ریزی کلاس زنده" });
   await form.getByLabel("کلاس و درس").selectOption({ index: 1 });
   await form.getByLabel("عنوان").fill("کلاس ضبط‌شده");
-  await form.getByLabel("زمان شروع").fill(now());
+  await fillJalaliDateTime(form, "زمان شروع", now());
   await form.getByLabel("مدت (دقیقه)").fill("60");
   await form.getByLabel("ضبط با رضایت شرکت‌کنندگان مجاز باشد").check();
   await form.getByRole("button", { name: "برنامه‌ریزی" }).click();

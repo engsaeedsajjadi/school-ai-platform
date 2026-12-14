@@ -26,7 +26,7 @@ describe("locale-aware text", () => {
     expect(roleLabels.teacher).toBe("Teacher");
     expect(messageFor("forbidden")).toBe("You are not allowed to do this.");
     expect(toPersianDigits(12)).toBe("12");
-    expect(formatJalaliDate("2026-12-10T08:00:00Z")).toBe("10 December 2026");
+    expect(formatJalaliDate("2026-12-10T08:00:00Z")).toBe("19 Azar 1405 AP"); // Jalali in English too (D-111)
     expect(document.documentElement.lang).toBe("en");
     expect(document.documentElement.dir).toBe("ltr");
   });

@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 
+import { JalaliDateField } from "@/components/JalaliDate";
 import type { Child, MyAssignmentRow, MyExamRow, MyTimetableEntry, School } from "@/lib/api";
 import { formatClock, formatJalaliDateTime, parseJalaliDate, toPersianDigits } from "@/lib/date";
 import { activeLocale, tr } from "@/lib/i18n";
@@ -588,7 +589,7 @@ export function MyLinkRequestsSection({ tenantId, schools }: { tenantId: string;
               ))}
             </Select>
             <Field id="lr-number" label={tr("شماره دانش‌آموزی", "Student number")} value={number} error={errors.number} onChange={(e) => setNumber(e.target.value)} />
-            <Field id="lr-birth" label={tr("تاریخ تولد فرزند", "Child's date of birth")} value={birth} error={errors.birth} inputMode="numeric" onChange={(e) => setBirth(e.target.value)} />
+            <JalaliDateField id="lr-birth" label={tr("تاریخ تولد فرزند", "Child's date of birth")} value={birth} error={errors.birth} onChange={(v) => setBirth(v)} />
             <div className="sm:col-span-2">
               <Field id="lr-note" label={tr("توضیح برای مدرسه (اختیاری)", "Note for the school (optional)")} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
             </div>

@@ -19,7 +19,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from school_api.db.base import Base, CreatedAt, UUIDPk, utcnow
 
-IMPORT_KINDS = ("students", "teachers")
+# "school_setup" is one workbook with a sheet per kind of school data (D-112, setup.py).
+IMPORT_KINDS = ("students", "teachers", "school_setup")
 IMPORT_ROLE = {"students": "student", "teachers": "teacher"}
 BATCH_STATUSES = ("validating", "validated", "invalid", "committing", "committed", "failed")
 ROW_STATUSES = ("valid", "invalid", "skipped", "created", "linked")
@@ -82,6 +83,10 @@ class ImportBatch(UUIDPk, CreatedAt, Base):
     credentials_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # school_setup: the sheets the uploader may write (checked again at commit), and the
+    # counts per sheet that validation and commit found.
+    options: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
@@ -93,7 +98,12 @@ class ImportRow(UUIDPk, Base):
     __tablename__ = "import_rows"
     __table_args__ = (
         CheckConstraint(_in("status", ROW_STATUSES), name="status_valid"),
-        UniqueConstraint("batch_id", "row_number"),
+        UniqueConstraint(
+            "batch_id",
+            "sheet",
+            "row_number",
+            postgresql_nulls_not_distinct=True,
+        ),
         Index("ix_import_rows_tenant", "tenant_id"),
     )
 
@@ -103,13 +113,19 @@ class ImportRow(UUIDPk, Base):
     batch_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("import_batches.id", ondelete="CASCADE"), nullable=False
     )
+    # school_setup: the sheet key (e.g. "classes"); None for a one-sheet person import.
+    sheet: Mapped[str | None] = mapped_column(String(32), nullable=True)
     row_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    # A short description of the row for the preview (e.g. the class name).
     display_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
-    # Error or note codes, e.g. ["email_invalid"] or ["existing_account"].
+    # Error or note codes, e.g. ["email_invalid"] or ["existing_account"]; "code:column" names
+    # the column a problem is in.
     issues: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    # school_setup: the row's cells by field, shown in the preview; erased at commit.
+    data: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

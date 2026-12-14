@@ -244,28 +244,49 @@ class Settings(BaseSettings):
     #   openai     any OpenAI-compatible API (Ollama, vLLM, llama.cpp, LocalAI, hosted
     #              gateways) at <base_url>/chat/completions and <base_url>/embeddings
     #   anthropic  the Claude Messages API through the official SDK
+    #   gemini     Google Gemini through its OpenAI-compatible endpoint; base URL, key
+    #              (GEMINI_API_KEY) and model have defaults, see the gemini_* settings below
     # "external" marks a provider that the school does not run itself: data reaches it only
     # when the tenant's AI policy allows external providers, and with personal data removed.
-    ai_primary_kind: Literal["openai", "anthropic"] | None = None
+    ai_primary_kind: Literal["openai", "anthropic", "gemini"] | None = None
     ai_primary_base_url: str | None = Field(default=None, pattern=r"^https?://")
     ai_primary_api_key: SecretStr | None = None
     ai_primary_model: str | None = None
     ai_primary_external: bool = True
     ai_primary_price_input_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
     ai_primary_price_output_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
-    ai_fallback_kind: Literal["openai", "anthropic"] | None = None
+    ai_fallback_kind: Literal["openai", "anthropic", "gemini"] | None = None
     ai_fallback_base_url: str | None = Field(default=None, pattern=r"^https?://")
     ai_fallback_api_key: SecretStr | None = None
     ai_fallback_model: str | None = None
     ai_fallback_external: bool = True
     ai_fallback_price_input_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
     ai_fallback_price_output_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
-    ai_embedding_kind: Literal["openai"] | None = None
+    ai_embedding_kind: Literal["openai", "gemini"] | None = None
     ai_embedding_base_url: str | None = Field(default=None, pattern=r"^https?://")
     ai_embedding_api_key: SecretStr | None = None
     ai_embedding_model: str | None = None
     ai_embedding_external: bool = True
     ai_embedding_price_input_per_mtok: Decimal = Field(default=Decimal(0), ge=0)
+    # Google Gemini (D-110). With GEMINI_API_KEY set and no AI slot configured, Gemini fills
+    # all three slots: the primary and fallback chat models and the embedding model below.
+    # A slot of kind gemini takes its base URL, key and model from here unless its own
+    # SCHOOL_AI_<SLOT>_* values are set. Gemini is always an external provider: the
+    # organization's AI policy must allow external providers before any data reaches it.
+    gemini_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SCHOOL_GEMINI_API_KEY", "GEMINI_API_KEY", "gemini_api_key"),
+    )
+    gemini_base_url: str = Field(
+        default="https://generativelanguage.googleapis.com/v1beta/openai", pattern=r"^https?://"
+    )
+    gemini_chat_model: str = Field(default="gemini-3.8-flash", min_length=1, max_length=128)
+    gemini_fallback_model: str = Field(
+        default="gemini-3.5-flash-lite", min_length=1, max_length=128
+    )
+    gemini_embedding_model: str = Field(
+        default="gemini-embedding-001", min_length=1, max_length=128
+    )
     ai_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     # Cap on one answer. Thinking models spend part of it reasoning before they answer.
     ai_max_output_tokens: int = Field(default=4096, ge=256, le=64_000)
@@ -357,6 +378,7 @@ class Settings(BaseSettings):
                 raise ValueError("SCHOOL_BILLING_ALLOW_INSECURE_ENDPOINTS is for tests only")
             if self.smtp_host and self.smtp_security == "none":
                 raise ValueError("SCHOOL_SMTP_SECURITY=none is not allowed in production")
+        self._apply_gemini_defaults()
         for slot in ("primary", "fallback", "embedding"):
             kind = getattr(self, f"ai_{slot}_kind")
             if kind is None:
@@ -367,6 +389,10 @@ class Settings(BaseSettings):
                 raise ValueError(f"SCHOOL_AI_{slot.upper()}_BASE_URL is required for openai")
             if kind == "anthropic" and getattr(self, f"ai_{slot}_api_key") is None:
                 raise ValueError(f"SCHOOL_AI_{slot.upper()}_API_KEY is required for anthropic")
+            if kind == "gemini" and getattr(self, f"ai_{slot}_api_key") is None:
+                raise ValueError(
+                    f"GEMINI_API_KEY is required for SCHOOL_AI_{slot.upper()}_KIND=gemini"
+                )
         for slot in ("stt", "tts"):
             if getattr(self, f"ai_{slot}_kind") == "openai":
                 if not getattr(self, f"ai_{slot}_base_url"):
@@ -378,6 +404,31 @@ class Settings(BaseSettings):
         if (self.livekit_api_key is None) != (self.livekit_api_secret is None):
             raise ValueError("Set both LIVEKIT_API_KEY and LIVEKIT_API_SECRET, or neither")
         return self
+
+    def _apply_gemini_defaults(self) -> None:
+        """Fill the AI slots that use Gemini from the gemini_* settings (D-110)."""
+        slots = ("primary", "fallback", "embedding")
+        if self.gemini_api_key is not None and all(
+            getattr(self, f"ai_{slot}_kind") is None for slot in slots
+        ):
+            for slot in slots:
+                object.__setattr__(self, f"ai_{slot}_kind", "gemini")
+        models = {
+            "primary": self.gemini_chat_model,
+            "fallback": self.gemini_fallback_model,
+            "embedding": self.gemini_embedding_model,
+        }
+        for slot in slots:
+            if getattr(self, f"ai_{slot}_kind") != "gemini":
+                continue
+            if not getattr(self, f"ai_{slot}_base_url"):
+                object.__setattr__(self, f"ai_{slot}_base_url", self.gemini_base_url)
+            if getattr(self, f"ai_{slot}_api_key") is None:
+                object.__setattr__(self, f"ai_{slot}_api_key", self.gemini_api_key)
+            if not getattr(self, f"ai_{slot}_model"):
+                object.__setattr__(self, f"ai_{slot}_model", models[slot])
+            # Google runs it, not the school: never treated as a school-run server.
+            object.__setattr__(self, f"ai_{slot}_external", True)
 
     @property
     def email_configured(self) -> bool:
